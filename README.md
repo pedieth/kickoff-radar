@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Big Polymarket football trades as they happen, with each wallet's football track record.</b><br>
-  <a href="https://kickoff-radar.pedieth.workers.dev">Open the app</a> ·
+  <a href="https://kickoff.pedi.loc.cc">Open the app</a> ·
   <a href="https://farcaster.xyz/pk">Farcaster mini app by @pk</a>
 </p>
 
