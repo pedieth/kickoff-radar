@@ -3,7 +3,7 @@
 export const GAMMA = 'https://gamma-api.polymarket.com';
 export const DATA = 'https://data-api.polymarket.com/v2';
 
-const RELAY = 'https://kickoff-radar.pedieth.workers.dev/pm';
+const RELAY = 'https://kickoff.pedi.loc.cc/pm';
 // the relay is only for networks that can't reach polymarket; direct is tried again after this
 export const RELAY_COOLDOWN = 5 * 60e3;
 let relayUntil = 0;
