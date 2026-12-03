@@ -56,9 +56,10 @@ const parseJsonArr = (v) => {
 };
 
 /**
- * Outcomes to show for a match event.
+ * Moneyline outcomes for a match event, or [] when it has none.
  * 3-way (home/draw/away as three Yes/No markets): one row per market, its "Yes" side.
- * Otherwise: the outcomes of the first market.
+ * A single moneyline market with team outcomes: its outcomes.
+ * Never falls back to another market: a spread or an exact-score Yes/No is not a match price.
  * Returns [{label, conditionId, outcomeIndex, price}]
  */
 export function matchOutcomes(event) {
@@ -82,18 +83,26 @@ export function matchOutcomes(event) {
       price: Number(parseJsonArr(m.outcomePrices)[0]),
     }));
   }
-  const m = ml[0] || markets[0];
+  const m = ml[0];
   if (!m) return [];
   const names = parseJsonArr(m.outcomes);
+  if (names.some((n) => /^(yes|no)$/i.test(n))) return [];
   const prices = parseJsonArr(m.outcomePrices);
   return names.map((n, i) => ({ label: n, conditionId: m.conditionId, outcomeIndex: i, price: Number(prices[i]) }));
 }
 
-const SUFFIX = /-(more-markets|exact-score|halftime-result|player-props|total-corners|.*-props)$/;
+// every event of one game shares the slug up to its date: "epl-tot-ful-2026-12-03", "...-total-corners", "...-first-to-score"
+export function gameKey(slug) {
+  const s = String(slug || '').toLowerCase();
+  const m = s.match(/^(.+?-\d{4}-\d{2}-\d{2})(?:-|$)/);
+  return m ? m[1] : s;
+}
 
 /**
- * Group Gamma soccer events into matches (main event + "more markets" siblings share a gameId).
- * Keeps matches kicking off between now-windowBack and now+windowAhead, ranked by summed 24h volume.
+ * Group Gamma soccer events into matches (the 1X2 event plus its "more markets", corners... siblings).
+ * Siblings are keyed by the slug up to the date, since some (total corners) carry no gameId.
+ * A group without a moneyline event is dropped: its side markets can't give a match price.
+ * Keeps matches kicking off between now-backH and now+aheadH, ranked by summed 24h volume.
  */
 export function groupMatches(events, nowMs, { backH = 4, aheadH = 24 } = {}) {
   const groups = new Map();
@@ -101,17 +110,18 @@ export function groupMatches(events, nowMs, { backH = 4, aheadH = 24 } = {}) {
     const tags = (e.tags || []).map((t) => t.slug);
     const isGame = tags.includes('games') || e.gameId != null;
     if (!isGame) continue;
-    const key = e.gameId != null ? `g${e.gameId}` : String(e.slug).replace(SUFFIX, '');
+    const key = gameKey(e.slug);
     const g = groups.get(key) || { key, events: [], vol24: 0, main: null };
     g.events.push(e);
     g.vol24 += Number(e.volume24hr) || 0;
-    const hasMl = (e.markets || []).some((m) => m.sportsMarketType === 'moneyline');
-    if (hasMl && (!g.main || !SUFFIX.test(e.slug))) g.main = e;
+    const base = key === String(e.slug).toLowerCase();
+    if (matchOutcomes(e).length >= 2 && (!g.main || base)) g.main = e;
     groups.set(key, g);
   }
   const out = [];
   for (const g of groups.values()) {
-    const main = g.main || g.events.find((e) => !SUFFIX.test(e.slug)) || g.events[0];
+    const main = g.main;
+    if (!main) continue;
     const mkt = (main.markets || [])[0] || {};
     const kickoff = parseDate(mkt.gameStartTime) || parseDate(main.startTime) || parseDate(main.endDate);
     if (Number.isNaN(kickoff)) continue;
@@ -133,6 +143,15 @@ export function groupMatches(events, nowMs, { backH = 4, aheadH = 24 } = {}) {
     });
   }
   return out.sort((a, b) => b.vol24 - a.vol24);
+}
+
+/** A boot step that runs once when it succeeds, and again on the next call when it failed. */
+export function onceOk(fn) {
+  let p = null;
+  return () => {
+    p ||= Promise.resolve().then(fn).catch((e) => { p = null; throw e; });
+    return p;
+  };
 }
 
 /**

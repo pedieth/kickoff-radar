@@ -125,6 +125,6 @@ test('Today reads ESPN from the CORS-open host first, with cache-busted imports'
   const app = readFileSync(new URL('../docs/js/app.js', import.meta.url), 'utf8');
   assert.match(espn, /HOSTS = \['https:\/\/site\.web\.api\.espn\.com'/);
   assert.match(today, /espn\.js\?v=2/);
-  assert.match(app, /today\.js\?v=2/);
-  assert.match(readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), /js\/app\.js\?v=12/);
+  assert.match(app, /today\.js\?v=3/);
+  assert.match(readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), /js\/app\.js\?v=13/);
 });
