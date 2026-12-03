@@ -7,7 +7,7 @@ const app = readFileSync(new URL('../docs/js/app.js', import.meta.url), 'utf8');
 test('every Polymarket request has a deadline', () => {
   assert.match(api, /function fetchT\(/);
   assert.doesNotMatch(api, /return await fetch\(url\)/);
-  assert.match(api, /return fetchT\(relayUrl\(url\)/);
+  assert.match(api, /await fetchT\(relayUrl\(url\), \d+\)/);
 });
 test('wallet records load in parallel', () => {
   assert.match(app, /SCORE_WORKERS = [4-9]/);
