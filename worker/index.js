@@ -27,6 +27,12 @@ const manifest = () => ({
   },
 });
 
+// the only polymarket endpoints the app calls; anything else is not relayed
+const RELAY_PATHS = {
+  gamma: new Set(['/sports', '/events/keyset']),
+  data: new Set(['/v2/trades', '/v2/positions']),
+};
+
 export default {
   async fetch(req) {
     const url = new URL(req.url);
@@ -37,6 +43,7 @@ export default {
     const pm = url.pathname.match(/^\/pm\/(gamma|data)(\/.*)$/);
     if (pm) {
       if (req.method !== 'GET') return new Response('method not allowed', { status: 405 });
+      if (!RELAY_PATHS[pm[1]].has(pm[2])) return new Response('not found', { status: 404, headers: { 'access-control-allow-origin': '*' } });
       const base = pm[1] === 'gamma' ? 'https://gamma-api.polymarket.com' : 'https://data-api.polymarket.com';
       const up = await fetch(base + pm[2] + url.search, { headers: { accept: 'application/json' }, cf: { cacheTtl: 5 } });
       const out = new Response(up.body, { status: up.status, headers: { 'content-type': up.headers.get('content-type') || 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
