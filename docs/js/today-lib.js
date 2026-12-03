@@ -232,6 +232,8 @@ export function orientOutcomes(outcomes, homeName, awayName) {
   if (teams.length === 2) {
     const straight = teamSim(homeName, teams[0].label) + teamSim(awayName, teams[1].label);
     const swapped = teamSim(homeName, teams[1].label) + teamSim(awayName, teams[0].label);
+    // outcomes that name neither team (Yes/No, Over/Under) are not a home/away price
+    if (!straight && !swapped) return res;
     [res.home, res.away] = swapped > straight ? [teams[1], teams[0]] : [teams[0], teams[1]];
   }
   return res;

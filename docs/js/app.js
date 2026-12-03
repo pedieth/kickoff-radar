@@ -1,11 +1,11 @@
-import { fetchSports, fetchSoccerEvents, fetchBigTrades, fetchWalletPositions } from './api.js?v=6';
+import { fetchSports, fetchSoccerEvents, fetchBigTrades, fetchWalletPositions } from './api.js?v=7';
 import {
   soccerLeagueCodes, isFootballTrade, tradeUsd, walletScore,
   isStrong, fmtUsd, fmtPct, timeAgo, tradeKey,
-  castText, composeUrl, eventUrl, RADAR_URL,
-} from './lib.js?v=4';
+  castText, composeUrl, eventUrl, RADAR_URL, onceOk,
+} from './lib.js?v=5';
 import { composeCast } from './miniapp.js?v=3';
-import { initToday, showToday, hideToday, onMinChange } from './today.js?v=2';
+import { initToday, showToday, hideToday, onMinChange } from './today.js?v=3';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,15 +26,12 @@ const state = {
 
 /* ---------- shared bootstrap ---------- */
 
-let ready;
-function boot() {
-  ready ||= (async () => {
-    const [sports, events] = await Promise.all([fetchSports(localStorage), fetchSoccerEvents()]);
-    state.leagues = soccerLeagueCodes(sports);
-    state.known = new Set(events.map((e) => String(e.slug).toLowerCase()));
-  })();
-  return ready;
-}
+// a failed boot (429, timeout) is retried on the next poll instead of being cached
+const boot = onceOk(async () => {
+  const [sports, events] = await Promise.all([fetchSports(localStorage), fetchSoccerEvents()]);
+  state.leagues = soccerLeagueCodes(sports);
+  state.known = new Set(events.map((e) => String(e.slug).toLowerCase()));
+});
 
 /* ---------- Whales ---------- */
 

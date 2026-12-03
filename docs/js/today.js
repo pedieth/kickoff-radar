@@ -1,18 +1,20 @@
 // Today tab: every big match of the day with form, table, head-to-head, lineups,
 // the Polymarket price and the big trades on it. Insight only, never picks.
-import { fetchSoccerEvents, fetchEventTrades } from './api.js?v=6';
-import { groupMatches, sideShare, fmtUsd, fmtPct, tradeUsd, tradeKey, SETTLED_LO, SETTLED_HI } from './lib.js?v=4';
+import { fetchSoccerEventsInWindow, fetchEventTrades } from './api.js?v=7';
+import { groupMatches, sideShare, fmtUsd, fmtPct, tradeUsd, tradeKey, SETTLED_LO, SETTLED_HI } from './lib.js?v=5';
 import { fetchScoreboard, fetchSummary } from './espn.js?v=2';
 import {
   parseEspnEvent, isPostponed, groupByLeague, localDayStart, espnDates,
   pairMarkets, orientOutcomes, impliedShares, parseSummary,
-} from './today-lib.js?v=1';
+} from './today-lib.js?v=2';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dshort = (ms) => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short', year: '2-digit' });
 const SCORE_MS = 60_000;
 const MARKET_MS = 120_000;
+const BACK_H = 30; // markets cover yesterday evening through the day after tomorrow
+const AHEAD_H = 60;
 
 let ctx;
 const st = {
@@ -38,39 +40,43 @@ const $ = (s) => ctx.root.querySelector(s);
 
 async function loadMarkets(force = false) {
   if (!force && Date.now() - st.pmAt < MARKET_MS && st.pmList.length) return;
-  const events = await fetchSoccerEvents({ pages: 4 });
+  const now = Date.now();
+  const events = await fetchSoccerEventsInWindow(now - BACK_H * 3600e3, now + AHEAD_H * 3600e3);
   st.pmEvents = new Map(events.map((e) => [String(e.id), e]));
-  st.pmList = groupMatches(events, Date.now(), { backH: 30, aheadH: 60 });
+  st.pmList = groupMatches(events, now, { backH: BACK_H, aheadH: AHEAD_H });
   st.pmAt = Date.now();
 }
 
 async function load({ quiet = false } = {}) {
-  if (st.loading) return;
+  if (st.loading) return; // a day switch is picked up when the running load finishes
   st.loading = true;
+  const day = st.day;
   const status = $('#today-status');
   if (!quiet) status.textContent = 'Loading matches…';
   try {
-    const start = localDayStart(Date.now(), st.day);
-    const end = localDayStart(Date.now(), st.day + 1);
+    const start = localDayStart(Date.now(), day);
+    const end = localDayStart(Date.now(), day + 1);
     const [raw] = await Promise.all([
       fetchScoreboard(espnDates(start, end)),
       loadMarkets().catch(() => null), // prices are a bonus; the fixtures still show without them
     ]);
+    if (st.day !== day) return; // the finally block loads the new day
     st.matches = raw.map(parseEspnEvent).filter((m) => m.kickoff >= start && m.kickoff < end && !isPostponed(m));
     st.pm = pairMarkets(st.matches, st.pmList);
     for (const m of st.matches) {
       const p = st.pm.get(m.id);
       if (p && m.league.order === 999 && m.league.name === 'Other competitions' && p.league) m.league = { ...m.league, id: 0, name: String(p.league).toUpperCase() };
     }
-    st.loadedDay = st.day;
+    st.loadedDay = day;
     render();
     const withMkt = st.matches.filter((m) => st.pm.has(m.id) && shown(m)).length;
     const n = st.matches.filter(shown).length;
     status.textContent = `${n} match${n === 1 ? '' : 'es'} · ${withMkt} on Polymarket · updated ${hm(Date.now())}`;
   } catch (err) {
-    status.textContent = `Couldn't load matches (${err.message}), retrying…`;
+    if (st.day === day) status.textContent = `Couldn't load matches (${err.message}), retrying…`;
   } finally {
     st.loading = false;
+    if (st.day !== day) load();
   }
 }
 
@@ -294,10 +300,11 @@ async function openMatch(el, id) {
 
 /* ---------- refresh ---------- */
 
+// a finished match doesn't change, but one whose cached body was dropped still needs rebuilding
 async function refreshOpen() {
   for (const id of [...st.open]) {
     const m = st.matches.find((x) => x.id === id);
-    if (!m || m.state === 'post') continue;
+    if (!m || (m.state === 'post' && st.bodies.has(id))) continue;
     try {
       const html = await buildBody(m);
       st.bodies.set(id, html);
