@@ -6,7 +6,7 @@ const HOST = 'https://kickoff-radar.pedieth.workers.dev';
 const ACCOUNT_ASSOCIATION = {
   header: 'eyJmaWQiOjE2NDQ3LCJ0eXBlIjoiY3VzdG9keSIsImtleSI6IjB4RWJDNTU1MTA4OTdhOTMyQjk1N2U5YzExNjlhQzQwN2FGOTFFNmI0RCJ9',
   payload: 'eyJkb21haW4iOiJraWNrb2ZmLXJhZGFyLnBlZGlldGgud29ya2Vycy5kZXYifQ',
-  signature: 'eT5Fvcu6VOfM7RFdXbpxg/sWE557crsJLMtGkN2TCG4iWGprs1kqepjKZSm/n+V5bkQPYCNzM7Mh6qktxUW2khs=',
+  signature: 'eT5Fvcu6VOfM7RFdXbpxg_sWE557crsJLMtGkN2TCG4iWGprs1kqepjKZSm_n-V5bkQPYCNzM7Mh6qktxUW2khs',
 };
 
 const manifest = () => ({
@@ -21,9 +21,15 @@ const manifest = () => ({
     splashImageUrl: `${HOST}/img/splash.png`,
     splashBackgroundColor: '#0b0f14',
     subtitle: 'Big football trades, live',
-    description: "Big Polymarket football trades as they happen, with each wallet's football track record. Market activity, not betting advice.",
-    primaryCategory: 'sports',
+    description: "Big Polymarket football trades as they happen, plus the football track record of every wallet. Market activity, not betting advice.",
+    primaryCategory: 'entertainment',
     tags: ['football', 'soccer', 'polymarket', 'whales'],
+    "tagline": "Football whale trades, live",
+        "heroImageUrl": "https://iili.io/nyNdcQe.jpg",
+            "screenshotUrls": ["https://iili.io/nyNdUaR.jpg", "https://iili.io/nyNdLnn.jpg", "https://iili.io/nyNdZ6G.jpg"],
+                "ogTitle": "Kickoff Radar",
+                    "ogDescription": "Big Polymarket football trades as they happen, with each wallet track record.",
+                        "ogImageUrl": "https://iili.io/nyNdcQe.jpg"
   },
 });
 
