@@ -26,8 +26,10 @@ Plain HTML, CSS and JavaScript. No framework, no build step, no backend, no API 
 
 Everything runs in the browser against Polymarket's public APIs:
 
-- **Gamma API** (`gamma-api.polymarket.com`) – `/events/keyset?tag_slug=soccer` sorted by 24h volume gives the open football events. Events for the same game (main market, "more markets", exact score…) share a `gameId`, so their volume is summed per match. `/sports` gives the league codes tagged as soccer, which is how trades are recognised as football (event slugs start with the league code, e.g. `epl-ars-che-2026-11-08`).
-- **Data API v2** (`data-api.polymarket.com/v2`) – `/trades` for the global big-trade feed (`filter_type=CASH`) and per-event trades; `/positions` (`CLOSED` and `REDEEMABLE`) for wallet records.
+- **Gamma API** (`gamma-api.polymarket.com`) – `/events/keyset?tag_slug=soccer` gives the open football events. The Today tab reads every event kicking off from 30 hours ago to 60 hours ahead (`end_date_min`/`end_date_max`), with no volume cutoff. Events for the same game (main market, "more markets", exact score, corners…) share the slug up to its date, so their volume is summed per match. The match price always comes from the 1X2 (moneyline) event; a game without one shows no price. `/sports` gives the league codes tagged as soccer, which is how trades are recognised as football (event slugs start with the league code, e.g. `epl-ars-che-2026-11-08`).
+- **Data API v2** (`data-api.polymarket.com/v2`) – `/trades` for the global big-trade feed (`filter_type=CASH`) and per-event trades, with a `_` parameter that changes every 30 seconds so the CDN never serves a stale page; `/positions` (`CLOSED` and `REDEEMABLE`) for wallet records.
+
+If Polymarket can't be reached directly (a network or CORS error), requests go through the worker relay at `/pm/gamma` and `/pm/data` for five minutes, then direct is tried again. A timeout or a 429 never moves the app onto the relay.
 
 One definition, so the numbers are not a mystery:
 
@@ -50,9 +52,9 @@ node --test
 
 ## Deploy
 
-`.github/workflows/pages.yml` runs the tests and publishes `docs/` to GitHub Pages on every push to `main`.
+`.github/workflows/pages.yml` runs the tests and publishes `docs/` to GitHub Pages on every push to `main`. `.github/workflows/test.yml` runs the tests on every push and pull request.
 
-`worker/index.js` is a small Cloudflare Worker that serves the same site from the root of `kickoff-radar.pedieth.workers.dev` and adds `/.well-known/farcaster.json`, the manifest Farcaster needs for the mini app.
+`worker/index.js` is a small Cloudflare Worker that serves the same site from the root of `kickoff-radar.pedieth.workers.dev` (it proxies GitHub Pages, so static changes go live through Pages), adds `/.well-known/farcaster.json`, the manifest Farcaster needs for the mini app, and relays the four Polymarket endpoints the app uses. CI does not deploy the worker: changes to `worker/index.js` need `wrangler deploy`.
 
 ## Disclaimer
 
