@@ -1,10 +1,10 @@
 // Live check against the public APIs: node scripts/smoke.mjs
-import { fetchSports, fetchSoccerEvents, fetchEventTrades, fetchBigTrades, fetchWalletPositions } from '../docs/js/api.js';
+import { fetchSports, fetchSoccerEventsInWindow, fetchEventTrades, fetchBigTrades, fetchWalletPositions } from '../docs/js/api.js';
 import { soccerLeagueCodes, groupMatches, sideShare, isFootballTrade, tradeUsd, walletScore, fmtUsd, fmtPct, timeAgo } from '../docs/js/lib.js';
 
 const now = Date.now();
 const leagues = soccerLeagueCodes(await fetchSports());
-const events = await fetchSoccerEvents();
+const events = await fetchSoccerEventsInWindow(now - 4 * 3600e3, now + 24 * 3600e3);
 const known = new Set(events.map((e) => e.slug));
 const matches = groupMatches(events, now);
 console.log(`${leagues.size} soccer leagues, ${events.length} open soccer events, ${matches.length} matches in window\n`);
@@ -23,8 +23,13 @@ for (const m of matches.slice(0, 3)) {
 const big = (await fetchBigTrades(1000)).filter((t) => isFootballTrade(t, leagues, known));
 console.log(`\n${big.length} football trades >= $1000 in latest global page`);
 for (const t of big.slice(0, 3)) {
-  const { positions, truncated } = await fetchWalletPositions(t.proxy_wallet);
-  const sc = walletScore(positions, leagues, known);
   console.log(`${fmtUsd(tradeUsd(t))} ${t.side} ${t.outcome} @ ${t.price} | ${t.title} | ${timeAgo(t.timestamp)} | ${t.proxy_wallet}`);
-  console.log(`   football: ${sc.resolved} resolved, win ${fmtPct(sc.winRate)}, pnl ${fmtUsd(sc.pnl)}${truncated ? ' (recent positions only)' : ''}`);
+  // a rate-limited wallet lookup (429) skips that record instead of ending the run
+  try {
+    const { positions, truncated } = await fetchWalletPositions(t.proxy_wallet);
+    const sc = walletScore(positions, leagues, known);
+    console.log(`   football: ${sc.resolved} resolved, win ${fmtPct(sc.winRate)}, pnl ${fmtUsd(sc.pnl)}${truncated ? ' (recent positions only)' : ''}`);
+  } catch (err) {
+    console.log(`   football record unavailable (${err.message})`);
+  }
 }
