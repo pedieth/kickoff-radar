@@ -1,8 +1,8 @@
 // Today tab: every big match of the day with form, table, head-to-head, lineups,
 // the Polymarket price and the big trades on it. Insight only, never picks.
-import { fetchSoccerEventsInWindow, fetchEventTrades } from './api.js?v=7';
-import { groupMatches, sideShare, fmtUsd, fmtPct, tradeUsd, tradeKey, SETTLED_LO, SETTLED_HI } from './lib.js?v=5';
-import { fetchScoreboard, fetchSummary } from './espn.js?v=2';
+import { fetchGames, fetchEventTrades } from './api.js?v=8';
+import { groupMatches, sideShare, fmtUsd, fmtPct, tradeUsd, tradeKey, SETTLED_LO, SETTLED_HI } from './lib.js?v=6';
+import { fetchScoreboard, fetchSummary } from './espn.js?v=3';
 import {
   parseEspnEvent, isPostponed, groupByLeague, localDayStart, espnDates,
   pairMarkets, orientOutcomes, impliedShares, parseSummary,
@@ -13,8 +13,11 @@ const hm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute
 const dshort = (ms) => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short', year: '2-digit' });
 const SCORE_MS = 60_000;
 const MARKET_MS = 120_000;
-const BACK_H = 30; // markets cover yesterday evening through the day after tomorrow
-const AHEAD_H = 60;
+// 2026-12-05: nothing live and nothing kicking off soon, so the list only needs a refresh every few minutes
+const QUIET_MS = 5 * 60_000;
+const SOON_MS = 15 * 60_000;
+// markets are fetched for the chosen day only (plus a few hours each side for late kickoffs and pairing)
+const PAD_H = 4;
 
 let ctx;
 const st = {
@@ -24,7 +27,10 @@ const st = {
   pm: new Map(),        // espnId -> polymarket match
   pmEvents: new Map(),  // gamma event id -> raw event
   pmAt: 0,
+  pmDay: null,          // which day pmList belongs to
+  pmCache: new Map(),   // day -> {at, events, list}, so switching back and forth is instant
   pmList: [],
+  lastLoad: 0,
   open: new Set(),
   bodies: new Map(),    // espnId -> rendered body html
   trades: new Map(),    // tradeKey -> trade, for the cast button
@@ -38,13 +44,22 @@ const $ = (s) => ctx.root.querySelector(s);
 
 /* ---------- data ---------- */
 
-async function loadMarkets(force = false) {
-  if (!force && Date.now() - st.pmAt < MARKET_MS && st.pmList.length) return;
+async function loadMarkets(day, force = false) {
+  const c = st.pmCache.get(day);
+  if (!force && c && Date.now() - c.at < MARKET_MS) {
+    st.pmEvents = c.events; st.pmList = c.list; st.pmAt = c.at; st.pmDay = day;
+    return;
+  }
   const now = Date.now();
-  const events = await fetchSoccerEventsInWindow(now - BACK_H * 3600e3, now + AHEAD_H * 3600e3);
-  st.pmEvents = new Map(events.map((e) => [String(e.id), e]));
-  st.pmList = groupMatches(events, now, { backH: BACK_H, aheadH: AHEAD_H });
-  st.pmAt = Date.now();
+  const from = localDayStart(now, day) - PAD_H * 3600e3;
+  const to = localDayStart(now, day + 1) + PAD_H * 3600e3;
+  const events = await fetchGames(from, to);
+  const pmEvents = new Map(events.map((e) => [String(e.id), e]));
+  // groupMatches keeps kickoffs inside [now - backH, now + aheadH]; cover the whole padded window
+  const pmList = groupMatches(events, now, { backH: Math.max(0, (now - from) / 3600e3) + 1, aheadH: Math.max(0, (to - now) / 3600e3) + 1 });
+  st.pmCache.set(day, { at: Date.now(), events: pmEvents, list: pmList });
+  if (st.pmCache.size > 2) st.pmCache.delete(st.pmCache.keys().next().value);
+  st.pmEvents = pmEvents; st.pmList = pmList; st.pmAt = Date.now(); st.pmDay = day;
 }
 
 async function load({ quiet = false } = {}) {
@@ -58,9 +73,11 @@ async function load({ quiet = false } = {}) {
     const end = localDayStart(Date.now(), day + 1);
     const [raw] = await Promise.all([
       fetchScoreboard(espnDates(start, end)),
-      loadMarkets().catch(() => null), // prices are a bonus; the fixtures still show without them
+      loadMarkets(day).catch(() => null), // prices are a bonus; the fixtures still show without them
     ]);
     if (st.day !== day) return; // the finally block loads the new day
+    if (st.pmDay !== day) { st.pmList = []; st.pmEvents = new Map(); } // never pair one day's fixtures with another day's prices
+    st.lastLoad = Date.now();
     st.matches = raw.map(parseEspnEvent).filter((m) => m.kickoff >= start && m.kickoff < end && !isPostponed(m));
     st.pm = pairMarkets(st.matches, st.pmList);
     for (const m of st.matches) {
@@ -314,8 +331,15 @@ async function refreshOpen() {
   }
 }
 
+// live games or a kickoff in the next 15 minutes: refresh every minute; otherwise every 5 minutes
+function busy() {
+  const now = Date.now();
+  return st.matches.some((m) => m.state === 'in' || (m.state === 'pre' && m.kickoff - now < SOON_MS && m.kickoff - now > -SOON_MS));
+}
+
 function tick() {
   if (document.visibilityState !== 'visible' || ctx.root.hidden) return;
+  if (!busy() && st.lastLoad && Date.now() - st.lastLoad < QUIET_MS) return;
   load({ quiet: true }).then(refreshOpen);
 }
 

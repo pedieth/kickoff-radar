@@ -1,11 +1,11 @@
-import { fetchSports, fetchSoccerEvents, fetchBigTrades, fetchWalletPositions } from './api.js?v=7';
+import { fetchSlugs, fetchBigTrades, fetchWalletPositions } from './api.js?v=8';
 import {
-  soccerLeagueCodes, isFootballTrade, tradeUsd, walletScore,
+  isFootballTrade, tradeUsd, walletScore,
   isStrong, fmtUsd, fmtPct, timeAgo, tradeKey,
   castText, composeUrl, eventUrl, RADAR_URL, onceOk,
-} from './lib.js?v=5';
+} from './lib.js?v=6';
 import { composeCast } from './miniapp.js?v=3';
-import { initToday, showToday, hideToday, onMinChange } from './today.js?v=3';
+import { initToday, showToday, hideToday, onMinChange } from './today.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,10 +27,12 @@ const state = {
 /* ---------- shared bootstrap ---------- */
 
 // a failed boot (429, timeout) is retried on the next poll instead of being cached
+// 2026-12-05: league codes + known slugs come as one small cached list (worker, 30 min localStorage),
+// not ~4 MB of gamma events on every open
 const boot = onceOk(async () => {
-  const [sports, events] = await Promise.all([fetchSports(localStorage), fetchSoccerEvents()]);
-  state.leagues = soccerLeagueCodes(sports);
-  state.known = new Set(events.map((e) => String(e.slug).toLowerCase()));
+  const { leagues, known } = await fetchSlugs(localStorage);
+  state.leagues = leagues;
+  state.known = known;
 });
 
 /* ---------- Whales ---------- */

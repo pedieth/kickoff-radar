@@ -26,9 +26,23 @@ async function getJson(path, ms) {
   throw lastErr;
 }
 
+// 2026-12-05: the site's worker serves a slim, 30 s cached copy of each scoreboard (~1.9 MB -> ~150 KB of JSON)
+const API = 'https://kickoff-radar.pages.dev/api';
+async function scoreboardDay(d) {
+  try {
+    const res = await fetchT(`${API}/scores?date=${d}`, 9000);
+    if (!res.ok) throw new Error(`${res.status}`);
+    const j = await res.json();
+    if (!Array.isArray(j.events)) throw new Error('bad scores');
+    return j;
+  } catch {
+    return getJson(`/scoreboard?dates=${d}&limit=400`); // straight from ESPN, as before
+  }
+}
+
 /** All soccer events ESPN lists for the given Eastern dates (YYYYMMDD), de-duplicated. */
 export async function fetchScoreboard(dates) {
-  const pages = await Promise.allSettled(dates.map((d) => getJson(`/scoreboard?dates=${d}&limit=400`)));
+  const pages = await Promise.allSettled(dates.map((d) => scoreboardDay(d)));
   if (pages.every((p) => p.status === 'rejected')) throw new Error(pages[0].reason?.message || 'scores unavailable');
   const seen = new Map();
   for (const p of pages) if (p.status === 'fulfilled') for (const e of p.value.events || []) seen.set(String(e.id), e);
