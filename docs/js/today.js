@@ -2,7 +2,7 @@
 // the Polymarket price and the big trades on it. Insight only, never picks.
 import { fetchGames, fetchEventTrades } from './api.js?v=8';
 import { groupMatches, sideShare, fmtUsd, fmtPct, tradeUsd, tradeKey, SETTLED_LO, SETTLED_HI } from './lib.js?v=6';
-import { fetchScoreboard, fetchSummary } from './espn.js?v=3';
+import { fetchScoreboard, fetchSummary } from './espn.js?v=4';
 import {
   parseEspnEvent, isPostponed, groupByLeague, localDayStart, espnDates,
   pairMarkets, orientOutcomes, impliedShares, parseSummary,

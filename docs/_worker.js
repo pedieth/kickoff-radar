@@ -10,7 +10,10 @@
 const HOST = 'https://kickoff-radar.pages.dev';
 const GAMMA = 'https://gamma-api.polymarket.com';
 const DATA = 'https://data-api.polymarket.com';
-const ESPN = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/all';
+// server side needs no CORS, so try both ESPN hosts (site.web.api answered 403 to the Pages worker on 2026-12-05)
+const ESPN_HOSTS = ['https://site.api.espn.com', 'https://site.web.api.espn.com'];
+const ESPN_PATH = '/apis/site/v2/sports/soccer/all';
+const UA = 'Mozilla/5.0 (compatible; KickoffRadar/1.0; +https://kickoff-radar.pages.dev)';
 const SOCCER_TAG_ID = '100350';
 
 const manifest = () => ({
@@ -49,7 +52,7 @@ const json = (body, maxAge, status = 200) => new Response(JSON.stringify(body), 
 });
 
 async function upJson(url) {
-  const r = await fetch(url, { headers: { accept: 'application/json' } });
+  const r = await fetch(url, { headers: { accept: 'application/json', 'user-agent': UA } });
   if (!r.ok) throw new Error(`upstream ${r.status}`);
   return r.json();
 }
@@ -174,7 +177,11 @@ const slimEspn = (e) => {
 };
 
 async function buildScores(date) {
-  const d = await upJson(`${ESPN}/scoreboard?dates=${date}&limit=400`);
+  let d, err;
+  for (const h of ESPN_HOSTS) {
+    try { d = await upJson(`${h}${ESPN_PATH}/scoreboard?dates=${date}&limit=400`); break; } catch (e) { err = e; }
+  }
+  if (!d) throw err;
   return { t: Date.now(), events: (d.events || []).map(slimEspn) };
 }
 
