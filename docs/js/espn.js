@@ -28,7 +28,11 @@ async function getJson(path, ms) {
 
 // 2026-12-05: the site's worker serves a slim, 30 s cached copy of each scoreboard (~1.9 MB -> ~150 KB of JSON)
 const API = 'https://kickoff-radar.pages.dev/api';
+// 2026-12-05: ESPN answers 403 to Cloudflare's servers, so after one failure skip the worker for 30 min
+const SKIP_MS = 30 * 60e3;
+let workerSkipUntil = 0;
 async function scoreboardDay(d) {
+  if (Date.now() < workerSkipUntil) return getJson(`/scoreboard?dates=${d}&limit=400`);
   try {
     const res = await fetchT(`${API}/scores?date=${d}`, 9000);
     if (!res.ok) throw new Error(`${res.status}`);
@@ -36,6 +40,7 @@ async function scoreboardDay(d) {
     if (!Array.isArray(j.events)) throw new Error('bad scores');
     return j;
   } catch {
+    workerSkipUntil = Date.now() + SKIP_MS;
     return getJson(`/scoreboard?dates=${d}&limit=400`); // straight from ESPN, as before
   }
 }
