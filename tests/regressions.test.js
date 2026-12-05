@@ -86,7 +86,7 @@ test('B3: trade requests carry a cache-buster that changes every 30 s', async ()
 /* ---------- B4: the relay is a fallback, not a trap ---------- */
 
 const DIRECT = 'https://data-api.polymarket.com/v2/positions?user=0x1';
-const isRelay = (u) => String(u).startsWith('https://kickoff.pedi.loc.cc/pm/');
+const isRelay = (u) => String(u).startsWith('https://kickoff-radar.pages.dev/pm/');
 
 test('B4: a 429 from the relay sends the next request direct again', async () => {
   const calls = [];

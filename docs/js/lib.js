@@ -242,7 +242,7 @@ export const tradeKey = (t) => `${t.transaction_hash}:${t.token_id}:${t.proxy_wa
 
 /* ---------- share a fill on Farcaster ---------- */
 
-export const RADAR_URL = 'https://kickoff.pedi.loc.cc/';
+export const RADAR_URL = 'https://kickoff-radar.pages.dev/';
 
 /** Polymarket event page for a trade, or the radar itself if the slug is missing. */
 export function eventUrl(t) {

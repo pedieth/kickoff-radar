@@ -2,7 +2,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { el, installGlobals, settle, json } from './helpers/fake-dom.js';
-import { keyset, mainEvent, sideEvent, futures } from './helpers/gamma.js';
+import { keyset, moneyline, mainEvent, sideEvent, futures } from './helpers/gamma.js';
 import { localDayStart } from '../docs/js/today-lib.js';
 
 before(() => installGlobals());
@@ -38,7 +38,9 @@ function setup({ gate } = {}) {
     const u = String(url);
     if (u.includes('espn.com') && u.includes('/scoreboard')) { if (gate) await gate; return json({ events: ESPN }); }
     if (u.includes('espn.com') && u.includes('/summary')) return json({});
+    if (u.includes('pages.dev/api/')) return json({}, 503); // worker down: the app goes straight to gamma and ESPN
     if (u.includes('/events/keyset')) return keyset(GAMMA, u);
+    if (u.includes('gamma-api.polymarket.com/markets')) return moneyline(GAMMA, u);
     if (u.includes('/v2/trades')) return json({ data: [], pagination: {} });
     return json({}, 404);
   };

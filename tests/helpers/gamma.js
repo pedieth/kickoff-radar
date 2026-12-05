@@ -42,3 +42,13 @@ export function sideEvent({ id, slug, home, away, kickoff, vol = 50000, kind = '
 export function futures(n, { vol = 500, end = Date.now() + 200 * 86400e3 } = {}) {
   return Array.from({ length: n }, (_, i) => ({ id: `f${i}`, slug: `future-${i}`, title: `Future ${i}`, volume24hr: vol, endDate: iso(end), tags: [{ slug: 'soccer' }], markets: [] }));
 }
+
+/** A stand-in for gamma /markets?sports_market_types=moneyline: the moneyline markets of events in the end-date window, 100 a page. */
+export function moneyline(events, url) {
+  const q = new URL(url).searchParams;
+  const lo = q.get('end_date_min'), hi = q.get('end_date_max');
+  let list = events.filter((e) => (!lo || Date.parse(e.endDate) >= Date.parse(lo)) && (!hi || Date.parse(e.endDate) <= Date.parse(hi)));
+  const rows = list.flatMap((e) => (e.markets || []).filter((m) => m.sportsMarketType === q.get('sports_market_types')).map((m) => ({ ...m, description: 'x'.repeat(50), events: [{ id: e.id, slug: e.slug }] })));
+  const off = Number(q.get('offset') || 0), limit = Number(q.get('limit')) || 100;
+  return json(rows.slice(off, off + limit));
+}

@@ -1,0 +1,247 @@
+// Cloudflare Pages worker for kickoff-radar.pages.dev.
+// Serves the static site, the Farcaster manifest, the Polymarket relay (same allowlist as before)
+// and three small cached endpoints so phones never download Polymarket's full event JSON:
+//   /api/slugs   league codes + known soccer slugs for the Trades feed (was ~4 MB / 59 MB JSON per open)
+//   /api/events     one page of slim soccer events (no markets) for a time window (Today tab)
+//   /api/moneyline  one page of slim 1X2 markets for the same window (Today tab)
+//   /api/scores  slim ESPN scoreboard for the given dates (Today tab)
+// Every endpoint is edge-cached; the app falls back to calling Polymarket/ESPN directly if one fails.
+
+const HOST = 'https://kickoff-radar.pages.dev';
+const GAMMA = 'https://gamma-api.polymarket.com';
+const DATA = 'https://data-api.polymarket.com';
+const ESPN = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/all';
+const SOCCER_TAG_ID = '100350';
+
+const manifest = () => ({
+  miniapp: {
+    version: '1',
+    name: 'Kickoff Radar',
+    iconUrl: `${HOST}/img/icon.png`,
+    homeUrl: `${HOST}/`,
+    imageUrl: `${HOST}/img/embed.png`,
+    buttonTitle: 'Open Radar',
+    splashImageUrl: `${HOST}/img/splash.png`,
+    splashBackgroundColor: '#0b0f14',
+    subtitle: 'Big football trades, live',
+    description: 'Big Polymarket football trades as they happen, plus the football track record of every wallet. Market activity, not betting advice.',
+    primaryCategory: 'entertainment',
+    tags: ['football', 'soccer', 'polymarket', 'whales'],
+    tagline: 'Football whale trades, live',
+    heroImageUrl: 'https://iili.io/nyNdcQe.jpg',
+    screenshotUrls: ['https://iili.io/nyNdUaR.jpg', 'https://iili.io/nyNdLnn.jpg', 'https://iili.io/nyNdZ6G.jpg'],
+    ogTitle: 'Kickoff Radar',
+    ogDescription: 'Big Polymarket football trades as they happen, with each wallet track record.',
+    ogImageUrl: 'https://iili.io/nyNdcQe.jpg',
+  },
+});
+
+// the only polymarket endpoints the app calls; anything else is not relayed
+const RELAY_PATHS = {
+  gamma: new Set(['/sports', '/events/keyset']),
+  data: new Set(['/v2/trades', '/v2/positions']),
+};
+
+const CORS = { 'access-control-allow-origin': '*' };
+const json = (body, maxAge, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': status === 200 ? `public, max-age=${maxAge}` : 'no-store' },
+});
+
+async function upJson(url) {
+  const r = await fetch(url, { headers: { accept: 'application/json' } });
+  if (!r.ok) throw new Error(`upstream ${r.status}`);
+  return r.json();
+}
+
+const qs = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== '')).toString();
+
+async function pageEvents(params, maxPages) {
+  const out = [];
+  let cursor = '';
+  for (let i = 0; i < maxPages; i++) {
+    const d = await upJson(`${GAMMA}/events/keyset?${qs({ tag_slug: 'soccer', closed: 'false', limit: 100, include_markets: 'false', ...params, after_cursor: cursor })}`);
+    const ev = d.events || [];
+    out.push(...ev);
+    cursor = d.next_cursor;
+    if (!cursor || ev.length < 100) break;
+    if (params.order === 'volume24hr' && (Number(ev[ev.length - 1]?.volume24hr) || 0) < 1000) break;
+  }
+  return out;
+}
+
+/* ---------- /api/slugs ---------- */
+
+async function buildSlugs() {
+  const [sports, events] = await Promise.all([
+    upJson(`${GAMMA}/sports`),
+    pageEvents({ order: 'volume24hr', ascending: 'false' }, 4),
+  ]);
+  const leagues = new Set();
+  for (const s of sports || []) {
+    const tags = String(s.tags || '').split(',').map((t) => t.trim());
+    if (tags.includes(SOCCER_TAG_ID) && s.sport) leagues.add(String(s.sport).toLowerCase());
+  }
+  return { t: Date.now(), leagues: [...leagues], known: [...new Set(events.map((e) => String(e.slug).toLowerCase()))] };
+}
+
+/* ---------- /api/events + /api/moneyline ---------- */
+
+const slimMarket = (m) => ({
+  conditionId: m.conditionId,
+  closed: !!m.closed,
+  sportsMarketType: m.sportsMarketType,
+  groupItemTitle: m.groupItemTitle || '',
+  question: m.question || '',
+  outcomes: m.outcomes,
+  outcomePrices: m.outcomePrices,
+  oneDayPriceChange: m.oneDayPriceChange ?? null,
+  gameStartTime: m.gameStartTime || null,
+});
+
+const slimEvent = (e, markets) => ({
+  id: e.id,
+  slug: e.slug,
+  title: e.title,
+  tags: (e.tags || []).map((t) => ({ slug: t.slug })),
+  gameId: e.gameId ?? null,
+  volume24hr: Number(e.volume24hr) || 0,
+  startTime: e.startTime || null,
+  endDate: e.endDate || null,
+  live: !!e.live,
+  ended: !!e.ended,
+  score: e.score || '',
+  period: e.period || '',
+  seriesSlug: e.seriesSlug || '',
+  sport: e.sport?.name ? { name: e.sport.name } : null,
+  teams: (e.teams || []).map((t) => ({ name: t.name, ordering: t.ordering })),
+  markets,
+});
+
+// one gamma page per request, so a cache miss never parses more than ~1 MB inside the worker
+async function buildEventsPage(from, to, cursor) {
+  const d = await upJson(`${GAMMA}/events/keyset?${qs({ tag_slug: 'soccer', closed: 'false', limit: 100, include_markets: 'false', end_date_min: new Date(from).toISOString(), end_date_max: new Date(to).toISOString(), after_cursor: cursor })}`);
+  const ev = d.events || [];
+  return { events: ev.map((e) => slimEvent(e, [])), next: ev.length === 100 && d.next_cursor ? d.next_cursor : null };
+}
+
+async function buildMoneylinePage(from, to, offset) {
+  const d = await upJson(`${GAMMA}/markets?${qs({ limit: 100, offset, sports_market_types: 'moneyline', tag_id: SOCCER_TAG_ID, closed: 'false', end_date_min: new Date(from).toISOString(), end_date_max: new Date(to).toISOString() })}`);
+  const list = Array.isArray(d) ? d : [];
+  return { markets: list.map((m) => ({ eventId: String(m.events?.[0]?.id ?? ''), ...slimMarket(m) })), more: list.length === 100 };
+}
+
+/* ---------- /api/scores ---------- */
+
+const slimSide = (c) => ({
+  homeAway: c.homeAway,
+  team: c.team ? { id: c.team.id, displayName: c.team.displayName, name: c.team.name, shortDisplayName: c.team.shortDisplayName, abbreviation: c.team.abbreviation, logo: c.team.logo } : null,
+  form: c.form || '',
+  records: (c.records || []).slice(0, 1).map((r) => ({ summary: r.summary })),
+  score: c.score ?? '',
+  winner: !!c.winner,
+});
+
+const slimDetail = (d) => ({
+  scoringPlay: !!d.scoringPlay,
+  redCard: !!d.redCard,
+  penaltyKick: !!d.penaltyKick,
+  ownGoal: !!d.ownGoal,
+  team: d.team ? { id: d.team.id } : null,
+  clock: d.clock ? { displayValue: d.clock.displayValue } : null,
+  athletesInvolved: (d.athletesInvolved || []).slice(0, 1).map((a) => ({ shortName: a.shortName, displayName: a.displayName })),
+});
+
+const slimStatus = (s) => (s ? { displayClock: s.displayClock, type: s.type ? { state: s.type.state, completed: s.type.completed, shortDetail: s.type.shortDetail, detail: s.type.detail, name: s.type.name } : null } : null);
+
+const slimEspn = (e) => {
+  const comp = (e.competitions || [])[0] || {};
+  return {
+    id: e.id,
+    uid: e.uid,
+    date: e.date,
+    season: e.season ? { slug: e.season.slug } : null,
+    status: slimStatus(e.status),
+    venue: e.venue ? { displayName: e.venue.displayName } : null,
+    links: (e.links || []).filter((l) => (l.rel || []).includes('summary')).slice(0, 1).map((l) => ({ rel: l.rel, href: l.href })),
+    competitions: [{
+      competitors: (comp.competitors || []).map(slimSide),
+      details: (comp.details || []).filter((d) => d.scoringPlay || d.redCard).map(slimDetail),
+      status: slimStatus(comp.status),
+      venue: comp.venue ? { fullName: comp.venue.fullName } : null,
+    }],
+  };
+};
+
+async function buildScores(date) {
+  const d = await upJson(`${ESPN}/scoreboard?dates=${date}&limit=400`);
+  return { t: Date.now(), events: (d.events || []).map(slimEspn) };
+}
+
+/* ---------- edge cache ---------- */
+
+async function cached(req, ctx, key, maxAge, build) {
+  const cache = caches.default;
+  const k = new Request(new URL(key, req.url).toString());
+  const hit = await cache.match(k);
+  if (hit) return hit;
+  let body;
+  try { body = await build(); } catch (e) { return json({ error: String(e.message || e) }, 0, 502); }
+  const res = json(body, maxAge);
+  ctx.waitUntil(cache.put(k, res.clone()));
+  return res;
+}
+
+const HOUR = 3600e3;
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    const p = url.pathname;
+
+    if (p === '/.well-known/farcaster.json') {
+      return Response.json(manifest(), { headers: { ...CORS, 'cache-control': 'max-age=300' } });
+    }
+
+    if (p.startsWith('/api/')) {
+      if (req.method !== 'GET') return new Response('method not allowed', { status: 405, headers: CORS });
+      if (p === '/api/slugs') return cached(req, ctx, '/__c/slugs/v1', 900, buildSlugs);
+      if (p === '/api/events' || p === '/api/moneyline') {
+        const from = Number(url.searchParams.get('from')), to = Number(url.searchParams.get('to'));
+        // whole hours only, so every phone in a timezone shares one cached copy
+        if (!Number.isFinite(from) || !Number.isFinite(to) || from % HOUR || to % HOUR || to <= from || to - from > 40 * HOUR || Math.abs(from - Date.now()) > 72 * HOUR) {
+          return json({ error: 'bad window' }, 0, 400);
+        }
+        if (p === '/api/events') {
+          const cursor = url.searchParams.get('cursor') || '';
+          if (cursor.length > 200) return json({ error: 'bad cursor' }, 0, 400);
+          return cached(req, ctx, `/__c/events/v1/${from}/${to}/${encodeURIComponent(cursor)}`, 90, () => buildEventsPage(from, to, cursor));
+        }
+        const offset = Number(url.searchParams.get('offset') || 0);
+        if (!Number.isInteger(offset) || offset < 0 || offset % 100 || offset > 3000) return json({ error: 'bad offset' }, 0, 400);
+        return cached(req, ctx, `/__c/ml/v1/${from}/${to}/${offset}`, 90, () => buildMoneylinePage(from, to, offset));
+      }
+      if (p === '/api/scores') {
+        const date = url.searchParams.get('date') || '';
+        if (!/^\d{8}$/.test(date)) return json({ error: 'bad date' }, 0, 400);
+        return cached(req, ctx, `/__c/scores/v1/${date}`, 30, () => buildScores(date));
+      }
+      return new Response('not found', { status: 404, headers: CORS });
+    }
+
+    // polymarket api relay, for networks that block polymarket directly
+    const pm = p.match(/^\/pm\/(gamma|data)(\/.*)$/);
+    if (pm) {
+      if (req.method !== 'GET') return new Response('method not allowed', { status: 405 });
+      if (!RELAY_PATHS[pm[1]].has(pm[2])) return new Response('not found', { status: 404, headers: CORS });
+      const base = pm[1] === 'gamma' ? GAMMA : DATA;
+      const up = await fetch(base + pm[2] + url.search, { headers: { accept: 'application/json' }, cf: { cacheTtl: 5 } });
+      const out = new Response(up.body, { status: up.status, headers: { 'content-type': up.headers.get('content-type') || 'application/json', ...CORS, 'cache-control': 'no-store' } });
+      const ra = up.headers.get('retry-after');
+      if (ra) { out.headers.set('retry-after', ra); out.headers.set('access-control-expose-headers', 'retry-after'); }
+      return out;
+    }
+
+    return env.ASSETS.fetch(req);
+  },
+};
