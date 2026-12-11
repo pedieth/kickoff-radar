@@ -26,16 +26,16 @@ Plain HTML, CSS and JavaScript. No framework, no build step, no API keys. A smal
 
 Everything runs in the browser against Polymarket's public APIs:
 
-- **Gamma API** (`gamma-api.polymarket.com`) – `/events/keyset?tag_slug=soccer` gives the open football events. The Today tab reads every event kicking off on the chosen day (plus 4 hours each side) (`end_date_min`/`end_date_max`), with no volume cutoff. Events for the same game (main market, "more markets", exact score, corners…) share the slug up to its date, so their volume is summed per match. The match price always comes from the 1X2 (moneyline) event; a game without one shows no price. `/sports` gives the league codes tagged as soccer, which is how trades are recognised as football (event slugs start with the league code, e.g. `epl-ars-che-2026-11-08`).
-- **Data API v2** (`data-api.polymarket.com/v2`) – `/trades` for the global big-trade feed (`filter_type=CASH`) and per-event trades, with a `_` parameter that changes every 30 seconds so the CDN never serves a stale page; `/positions` (`CLOSED` and `REDEEMABLE`) for wallet records.
+- **Gamma API** (`gamma-api.polymarket.com`): `/events/keyset?tag_slug=soccer` gives the open football events. The Today tab reads every event kicking off on the chosen day (plus 4 hours each side) (`end_date_min`/`end_date_max`), with no volume cutoff. Events for the same game (main market, "more markets", exact score, corners…) share the slug up to its date, so their volume is summed per match. The match price always comes from the 1X2 (moneyline) event; a game without one shows no price. `/sports` gives the league codes tagged as soccer, which is how trades are recognised as football (event slugs start with the league code, e.g. `epl-ars-che-2026-11-08`).
+- **Data API v2** (`data-api.polymarket.com/v2`): `/trades` for the global big-trade feed (`filter_type=CASH`) and per-event trades, with a `_` parameter that changes every 30 seconds so the CDN never serves a stale page; `/positions` (`CLOSED` and `REDEEMABLE`) for wallet records.
 
-### Light lists (2026-12-05)
+### Light lists
 
-The app used to pull ~4 MB (~59 MB of JSON) from gamma on every open just to learn ~400 football slugs, and the Today tab ~7 MB more every two minutes. Now:
+The app used to pull about 4 MB from gamma on every open (around 59 MB of JSON once decompressed) just to learn ~400 football slugs, and the Today tab ~7 MB more every two minutes. Now:
 
-- **`/api/slugs`** – league codes + known soccer slugs, ~15 KB, cached 15 min at the edge and 30 min in `localStorage`.
-- **`/api/events`** and **`/api/moneyline`** – one gamma page each (events without markets, then only the 1X2 markets) for the chosen day, slimmed to the fields the app reads, cached 90 s. Each call parses at most one gamma page, so the worker stays well inside its CPU budget.
-- **`/api/scores`** – a slim ESPN scoreboard, cached 30 s.
+- **`/api/slugs`**: league codes + known soccer slugs, ~15 KB, cached 15 min at the edge and 30 min in `localStorage`.
+- **`/api/events`** and **`/api/moneyline`**: one gamma page each (events without markets, then only the 1X2 markets) for the chosen day, slimmed to the fields the app reads, cached 90 s. Each call parses at most one gamma page, so the worker stays well inside its CPU budget.
+- **`/api/scores`**: a slim ESPN scoreboard, cached 30 s.
 - Today refreshes every minute only while a game is live or about to kick off, otherwise every 5 minutes.
 
 If the worker can't be reached, the app makes the same calls straight to gamma (with `include_markets=false`) and ESPN, so nothing breaks; it is just heavier.
@@ -46,7 +46,7 @@ If Polymarket can't be reached directly (a network or CORS error), requests go t
 
 One definition, so the numbers are not a mystery:
 
-- **Football record** – a wallet's positions on football markets that have settled at 0 or 1. A bet counts as won if its total PnL is positive. For very active wallets only the most recent 2,000 closed positions are read, marked "(recent)". If a record can't be fetched it shows "—" rather than a guess. Records are cached in `localStorage` for 4 hours and fetched only for rows that scroll into view, two at a time.
+- **Football record**: a wallet's positions on football markets that have settled at 0 or 1. A bet counts as won if its total PnL is positive. For very active wallets only the most recent 2,000 closed positions are read, marked "(recent)". If a record can't be fetched it shows "—" rather than a guess. Records are cached in `localStorage` for 4 hours and fetched only for rows that scroll into view, two at a time.
 
 ## Run locally
 
