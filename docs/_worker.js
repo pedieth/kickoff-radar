@@ -17,6 +17,11 @@ const UA = 'Mozilla/5.0 (compatible; KickoffRadar/1.0; +https://kickoff-radar.pa
 const SOCCER_TAG_ID = '100350';
 
 const manifest = () => ({
+  accountAssociation: {
+    header: 'eyJmaWQiOjE2NDQ3LCJ0eXBlIjoiY3VzdG9keSIsImtleSI6IjB4RWJDNTU1MTA4OTdhOTMyQjk1N2U5YzExNjlhQzQwN2FGOTFFNmI0RCJ9',
+    payload: 'eyJkb21haW4iOiJraWNrb2ZmLXJhZGFyLnBhZ2VzLmRldiJ9',
+    signature: '5gKIz9q3yYBzKGC+wQ10LD/+8U78w6Pe9bOaapdlkLYxE80Y8ewEtEKbChGz7RjdbDf6xHYcoVT2OqyEK4wYKxs=',
+  },
   miniapp: {
     version: '1',
     name: 'Kickoff Radar',
