@@ -4,7 +4,7 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeo
 
 const sdkReady = (async () => {
   try {
-    const { sdk } = await withTimeout(import('https://esm.sh/@farcaster/miniapp-sdk@0.4.0'), 4000);
+    const { sdk } = await withTimeout(import('https://esm.sh/@farcaster/miniapp-sdk@0.4.0?bundle'), 4000);
     if (await withTimeout(sdk.isInMiniApp(), 1500)) { await sdk.actions.ready(); return sdk; }
   } catch { /* plain browser or cdn unreachable */ }
   return null;
