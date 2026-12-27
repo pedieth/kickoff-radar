@@ -521,8 +521,8 @@ test('Combo tab shows today\'s tiers, the 30-day record and a graded history day
   assert.match(list.innerHTML, /Last 30 days:<\/b> 70% legs hit \(7\/10\) · 25% combos hit \(1\/4\)/);
   // collapsed: one row per day with tier chips (today shows total odds)
   assert.match(list.innerHTML, /Today/);
-  assert.match(list.innerHTML, /Easy 1\.73/);
-  assert.match(list.innerHTML, /Extreme 2\.10/);
+  assert.match(list.innerHTML, /Easy<\/span> <b>1\.73<\/b>/);
+  assert.match(list.innerHTML, /Extreme<\/span> <b>2\.10<\/b>/);
   assert.doesNotMatch(list.innerHTML, /Double chance 1X/, 'picks hidden until the day is tapped');
   assert.match(list.innerHTML, /Sun 20 Dec 2026/);
   assert.match(list.innerHTML, /History/);
@@ -543,9 +543,51 @@ test('Combo tab shows today\'s tiers, the 30-day record and a graded history day
   // open the past day
   const day = el({ dataset: { date: '2026-12-20' } });
   await tap('.cb-hhead', el({ closest: (s) => (s === '.cb-hday' ? day : null) }));
-  assert.match(list.innerHTML, /✅/);
-  assert.match(list.innerHTML, /❌ Lost/);
+  assert.match(list.innerHTML, /cb-st r-won">✓ Won/);
+  assert.match(list.innerHTML, /cb-tres r-lost">✗ Lost/);
   assert.match(list.innerHTML, /FT 2-0/);
+  assert.doesNotMatch(list.innerHTML, /[✅❌⏳—]/u, 'no emoji marks, no em dashes');
+});
+
+test('Combo tab polish: chance, aria tabs, league badge, live badge, copy button copies plain picks', async () => {
+  const { el, installGlobals, settle } = await import('./helpers/fake-dom.js');
+  installGlobals();
+  const id = L.comboDay(Date.now()).id;
+  const leg = (extra = {}) => ({ matchId: '1', home: 'Sampdoria', away: 'Hellas Verona', homeShort: 'Sampdoria', awayShort: 'Verona', league: 'Italian Serie B', kickoff: Date.now() + 3600e3, pick: 'Over 0.5 goals', odds: 1.1, result: 'pending', ...extra });
+  const today = { date: id, label: 'Sun 27 Dec', tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg(), leg({ kickoff: Date.now() - 20 * 60e3, home: 'Arsenal', homeShort: 'Arsenal', pick: 'Home win', odds: 1.25 })], total: 1.38, prob: 0.679, result: 'pending' }, { id: 'value', name: 'Medium', lo: 1.4, hi: 1.6, legs: [], total: 1, prob: 1 }] };
+  globalThis.fetch = upstream({ raw: { 'index.json': { days: [{ date: id, tiers: [] }] }, [`${id}.json`]: today } });
+  let copied = null;
+  Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText: async (t) => { copied = t; } } }, configurable: true, writable: true });
+  const mod = await import('../docs/js/combo.js?ui=2');
+  const root = el();
+  mod.initCombo({ root });
+  mod.showCombo();
+  await settle();
+  const list = root.querySelector('#combo-list');
+  const tday = el({ dataset: { date: id } });
+  const tap = async (sel, node) => { await list.fire('click', { target: { closest: (s) => (s === sel ? node : null) } }); await settle(); };
+  await tap('.cb-hhead', el({ closest: (s) => (s === '.cb-hday' ? tday : null) }));
+  const h = list.innerHTML;
+  assert.match(h, /role="tablist" aria-label="Combo tier"/);
+  assert.match(h, new RegExp(`id="cbt-${id}-banker"[^>]*aria-selected="true" aria-controls="cbp-${id}" tabindex="0"`));
+  assert.match(h, /data-tier="value" aria-selected="false" aria-controls="[^"]+" tabindex="-1"/);
+  assert.match(h, new RegExp(`role="tabpanel" id="cbp-${id}" aria-labelledby="cbt-${id}-banker"`));
+  assert.match(h, /<small>Total odds<\/small><b>1\.38<\/b>/);
+  assert.match(h, /<small>Chance<\/small><b>68%<\/b>/);
+  assert.match(h, /class="cb-lg">Serie B</, 'league badge drops the country');
+  assert.match(h, /cb-st r-live"><i><\/i>Live/);
+  assert.match(h, /class="cb-copy" data-tier="banker" aria-label="Copy Easy picks"/);
+  assert.doesNotMatch(h, /—/, 'no em dashes');
+  await tap('.cb-copy', el({ dataset: { tier: 'banker' }, closest: (s) => (s === '.cb-hday' ? tday : null) }));
+  assert.equal(copied, 'Kickoff Radar Easy combo, Sun 27 Dec\nSampdoria v Verona: Over 0.5 goals @ 1.10\nArsenal v Verona: Home win @ 1.25\nTotal odds 1.38');
+  assert.doesNotMatch(copied, /https?:|bet365|draftkings/i, 'copied text has no links');
+  assert.match(list.innerHTML, /cb-copy done[^>]*aria-label="Copied"/);
+  assert.match(root.querySelector('#combo-status').textContent, /Easy picks copied/);
+  // empty tier: friendly line, no chance or copy
+  await tap('.cb-tab', el({ dataset: { tier: 'value' }, closest: (s) => (s === '.cb-hday' ? tday : null) }));
+  assert.match(list.innerHTML, /No picks in this range today\./);
+  assert.doesNotMatch(list.innerHTML, /cb-copy/);
+  assert.equal(mod.comboText({ name: 'Hard', total: 3.2, legs: [] }, ''), 'Kickoff Radar Hard combo\nTotal odds 3.20');
 });
 
 test('index.html: Combo replaces Today, Trades untouched, footer disclaimer, credit', async () => {
