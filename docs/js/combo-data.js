@@ -12,10 +12,11 @@
 //   sport(path, dates)  -> ESPN scoreboard events of another sport, e.g. 'basketball/nba' (daily Action only;
 //                          dates omitted = the current tournaments, used for tennis)
 //   nbaInjuries()       -> ESPN NBA injuries JSON (daily Action only)
+//   absences(team)      -> parseBbsAbsences() result for one football team, BigBallsData (daily Action only, needs a key)
 import { parseEspnEvent, espnDates, splitTitle } from './today-lib.js?v=2';
 import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
-  findMatch, parseClubElo, analyseMatch, selectCombo,
+  findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors,
 } from './combo-lib.js?v=5';
 import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther } from './combo-sports.js?v=1';
 
@@ -194,6 +195,8 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
     });
   }).filter(Boolean);
 
+  const absTeams = src.absences ? await settle(addAbsences(analyses, src.absences, concurrency)) : 0;
+
   const other = await settle(gatherOther(src, { now, end, learned })) || [];
   const tiers = selectCombo([...analyses, ...other], { seed: day });
   return {
@@ -205,12 +208,31 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
     stats: {
       matches: matches.length, analysed: analyses.length,
       sharp: analyses.filter((a) => a.sharpSrc === 'Betfair Exchange' || a.sharpSrc === 'market average').length,
-      polymarket: pm.size, injuries: !!fpl, weather: wx.size, clubElo: !!elo?.length,
+      polymarket: pm.size, injuries: !!fpl, absences: absTeams || 0, weather: wx.size, clubElo: !!elo?.length,
       learned: learned?.adj?.size ? learned.version : 0,
       basketball: other.filter((a) => a.sport === 'basketball').length, tennis: other.filter((a) => a.sport === 'tennis').length,
       counts: Object.fromEntries(tiers.map((t) => [t.id, t.legs.length])),
     },
   };
+}
+
+/**
+ * BigBallsData absences for top-five-league and MLS matches, written to every leg's info-only factors (f.absH,
+ * f.absA, f.absAge) so the weekly learn step can judge them. Probabilities are never changed. At most 60 teams
+ * (one request each); a team that fails or is unknown is skipped. Returns how many teams answered.
+ */
+export async function addAbsences(analyses, get, concurrency = 4) {
+  const list = analyses.filter((a) => ABSENCE_LEAGUES.has(a.match?.league?.id));
+  const teams = [...new Set(list.flatMap((a) => [a.match.home.name, a.match.away.name]))].slice(0, 60);
+  if (!teams.length) return 0;
+  const got = await pool(teams, Math.min(4, concurrency), (t) => settle(get(t)));
+  const by = new Map(teams.map((t, i) => [t, got[i] || null]));
+  for (const a of list) {
+    const f = absenceFactors(by.get(a.match.home.name), by.get(a.match.away.name));
+    if (!Object.keys(f).length) continue;
+    for (const l of a.legs) l.f = { ...(l.f || {}), ...f };
+  }
+  return got.filter(Boolean).length;
 }
 
 export { TIERS };

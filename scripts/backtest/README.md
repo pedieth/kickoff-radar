@@ -74,3 +74,18 @@ last 7 days -1.7e-4 (also in train), last 14 days -0.6e-4, rest days +0.1e-4, fo
 held out. The 7-day load nudge lowered held-out Hard and Extreme combos (19.2 -> 18.8, 24.5 -> 23.8), so no factor is
 added; they are shown as info and recorded for the learn loop. Not testable for free: tennis home country (no
 nationality in the data), weather, NBA injuries history, Polymarket alternate lines.
+
+## Injuries, lineups and other open data (evaluated 2026-12-27)
+
+| Source | License / terms | Verdict |
+|---|---|---|
+| BigBallsData `/v1/injuries` (free key, top 5 leagues + MLS) | own terms: derived outputs may be published, raw fields may not be republished | **Shipped log-only.** Free football feed is retrospective (who missed the team's latest held match; no status, reason or fixture) and point-in-time history (`/v1/as-of/injuries`) is paid (Edge), so no leak-free backtest is possible. Counts go to `sig.f` (`absH`, `absA`, `absAge`) for the learn loop; probabilities untouched. Names not shown (terms, and "missed last match" is not "out"). |
+| FPL bootstrap-static (EPL) | public API | Kept as is (already in production, capped nudge). |
+| martineastwood/penaltyblog (Dixon-Coles, pi/Elo ratings) | MIT | Not added: the repo already fits a Dixon-Coles grid, and a ratings blend lost to market-only on held-out data (table above). |
+| probberechts/soccerdata (FBref, Understat, Sofascore, ESPN scrapers) | Apache-2.0 code; scraped sites' terms forbid or limit automated use | Not used: Sofascore/FBref/Transfermarkt terms, Python plus scraping in the Action is fragile, and xG is already priced by the market. |
+| amosbastian/understat | MIT code, Understat data has no license | Not used (same reason, no data license). |
+| JaseZiv/worldfootballR | no license file on GitHub; R, FBref/Transfermarkt scraping | Not used. |
+| Transfermarkt injury scrapers (salimt/football-datasets etc.) | no license; Transfermarkt terms forbid scraping | Not used. |
+| Sofascore lineup scrapers / APIs | MIT wrappers around an unofficial API whose terms forbid it | Not used. |
+| JeffSackmann tennis_atp / tennis_wta (for tennis Elo) | CC BY-NC-SA (non-commercial, not on our allowed list); tennis_atp answers 404 on GitHub now | Not used. Tennis form/load factors already tested above: no gain. |
+| mxufc29/nbainjuries (official NBA injury report PDFs, historical) | MIT | Not added yet: the only history route for NBA injuries, but NBA is Extreme-only, the DraftKings closing line already prices the report, and parsing thousands of PDFs (Java/tabula) does not fit this pass. ESPN NBA injuries stay info-only. |

@@ -26,6 +26,8 @@ jobs:
           node-version: 22
       - run: node --test
       - run: node scripts/combo-daily.mjs
+        env:
+          BBS_API_KEY: ${{ secrets.BBS_API_KEY }}
       # share image for /tips/YYYY-MM-DD link previews (docs/data/combos/YYYY-MM-DD.png); never blocks the publish
       - name: share image
         continue-on-error: true

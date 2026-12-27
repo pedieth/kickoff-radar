@@ -707,3 +707,67 @@ test('Combo tab says it mixes football, tennis and basketball', async () => {
   const html = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
   assert.match(html, /class="cb-sports"[^<]*<span[^>]*>⚽ 🎾 🏀<\/span> Football, tennis and basketball, mixed into one daily combo/);
 });
+
+/* ---------- BigBallsData absences (log-only) ---------- */
+
+test('absences: parses both BigBallsData shapes, its time format, and treats no rows as unknown', () => {
+  const now = Date.UTC(2026, 11, 27, 18, 0);
+  const j = { data: { injuries: { value: [{ display_name: 'B. Saka' }, { full_name: 'M. Zubimendi' }, {}], fetchedAt: 'x' } }, meta: { as_of: 'Sun 2026-12-20 8:00 PM (UTC+03:30)' } };
+  const a = L.parseBbsAbsences(j, now);
+  assert.equal(a.n, 2);
+  assert.deepEqual(a.names, ['B. Saka', 'M. Zubimendi']);
+  assert.equal(a.asOf, Date.UTC(2026, 11, 20, 16, 30));
+  near(a.ageDays, 7.1, 0.051);
+  assert.equal(L.parseBbsAbsences({ data: { injuries: [{ display_name: 'X' }] }, meta: {} }, now).ageDays, null);
+  assert.equal(L.parseBbsAbsences({ data: { injuries: { value: [] } } }, now), null);
+  assert.equal(L.parseBbsAbsences({ error: { code: 'unauthorized' } }, now), null);
+  assert.equal(L.parseBbsAbsences(null, now), null);
+  assert.equal(L.bbsTime('Fri 2026-12-18 11:00 AM (UTC-05:00)'), Date.UTC(2026, 11, 18, 16, 0));
+  assert.equal(L.bbsTime('12:00 AM'), null);
+  assert.equal(L.bbsTime('2026-12-26T17:30:00.000Z'), Date.UTC(2026, 11, 26, 17, 30));
+  assert.deepEqual(L.absenceFactors(a, null), { absH: 2, absAge: a.ageDays });
+  assert.deepEqual(L.absenceFactors(null, null), {});
+});
+
+test('absences: log-only (no probability, odds or pick changes), recorded in sig.f, and fail-safe', async () => {
+  globalThis.fetch = upstream();
+  const { serverSources, bbsAbsences } = await import('../docs/js/combo-sources.js');
+  const now = KO0 + 60e3;
+  const strip = (c) => c.tiers.map((t) => t.legs.map(({ sig, ...l }) => ({ ...l, sig: { ...sig, f: undefined } })));
+  const base = await gatherCombo(serverSources(), { now });
+  const asked = [];
+  const withAbs = await gatherCombo(serverSources({ absences: async (t) => { asked.push(t); return { n: 3, names: ['A', 'B', 'C'], asOf: now - 864e5, ageDays: 1 }; } }), { now });
+  assert.ok(asked.length > 0 && asked.length <= 60);
+  assert.deepEqual(strip(withAbs), strip(base), 'the cap is zero: absences never move a leg');
+  const legs = withAbs.tiers.flatMap((t) => t.legs);
+  assert.ok(legs.length && legs.every((l) => l.sig.f?.absH === 3 && l.sig.f?.absA === 3 && l.sig.f?.absAge === 1));
+  assert.equal(withAbs.stats.absences, new Set(asked).size);
+  // source down, throwing, or answering junk: same combo as without it
+  for (const absences of [async () => { throw new Error('down'); }, async () => null, async () => ({})]) {
+    const c = await gatherCombo(serverSources({ absences }), { now });
+    assert.deepEqual(c.tiers, base.tiers);
+  }
+  // the real adapter: bearer key, team in the query, a 401 or a network error throws (and is then skipped)
+  let seen = null;
+  const get = bbsAbsences('k1', async (url, opt) => { seen = { url, opt }; return { data: { injuries: { value: [{ display_name: 'X' }] } }, meta: {} }; });
+  assert.equal((await get('Paris Saint-Germain')).n, 1);
+  assert.match(seen.url, /\/v1\/injuries\?sport=football&team=Paris%20Saint-Germain$/);
+  assert.equal(seen.opt.headers.authorization, 'Bearer k1');
+  await assert.rejects(bbsAbsences('k', async () => { throw new Error('upstream 401'); })('X'));
+  const c = await gatherCombo(serverSources({ absences: bbsAbsences('k', async () => { throw new Error('upstream 401'); }) }), { now });
+  assert.deepEqual(c.tiers, base.tiers);
+});
+
+test('absences: only top-five leagues and MLS are asked, at most 60 teams', async () => {
+  const { addAbsences } = await import('../docs/js/combo-data.js');
+  const mk = (id, lg) => ({ match: { league: { id: lg }, home: { name: `H${id}` }, away: { name: `A${id}` } }, legs: [{ key: '1X2:H', prob: 0.5 }] });
+  const list = [...Array.from({ length: 40 }, (_, i) => mk(i, 700)), mk(99, 775)];
+  const asked = [];
+  const n = await addAbsences(list, async (t) => { asked.push(t); return { n: 1, names: ['x'], asOf: null, ageDays: null }; });
+  assert.equal(asked.length, 60);
+  assert.equal(n, 60);
+  assert.ok(!asked.includes('H99'));
+  assert.equal(list[40].legs[0].f, undefined);
+  assert.equal(list[0].legs[0].prob, 0.5);
+  assert.deepEqual(list[0].legs[0].f, { absH: 1, absA: 1 });
+});

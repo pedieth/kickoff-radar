@@ -7,7 +7,7 @@ import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gatherCombo } from '../docs/js/combo-data.js';
-import { serverSources, fetchWeather } from '../docs/js/combo-sources.js';
+import { serverSources, fetchWeather, bbsAbsences } from '../docs/js/combo-sources.js';
 import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned } from '../docs/js/combo-lib.js';
 import { nbaFinal, tennisFinal } from '../docs/js/combo-sports.js';
 
@@ -112,7 +112,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = i > 0 ? process.argv[i + 1] : fileURLToPath(new URL('../docs/data/combos', import.meta.url));
   const learned = await readLearned(fileURLToPath(new URL('../docs/data/learned.json', import.meta.url)));
   console.log(learned?.adj.size ? `learned adjustment v${learned.version} (${learned.date}), ${learned.adj.size} cells` : 'no learned adjustment');
-  const idx = await runDaily({ dir, learned, src: serverSources({ weather: fetchWeather, sports: true }) });
+  // BigBallsData absences (info-only, needs the BBS_API_KEY secret); without a key nothing changes
+  const key = process.env.BBS_API_KEY || '';
+  console.log(key ? 'absences: BigBallsData (log-only)' : 'absences: no BBS_API_KEY, skipped');
+  const idx = await runDaily({ dir, learned, src: serverSources({ weather: fetchWeather, sports: true, absences: key ? bbsAbsences(key) : null }) });
   const r = idx.record.all;
   console.log(`record: ${r.legsWon}/${r.legs} legs, ${r.combosWon}/${r.combos} combos`);
 }

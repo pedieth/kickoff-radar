@@ -456,6 +456,49 @@ export function teamAbsences(fpl, teamName) {
 
 export const injuryElo = (missing) => Math.min(80, 300 * (missing || 0));
 
+/* ---------- BigBallsData absences (log-only) ---------- */
+
+/** ESPN league ids BigBallsData covers for absences: the top five leagues and MLS. */
+export const ABSENCE_LEAGUES = new Set([700, 740, 720, 730, 710, 770]);
+
+/** BigBallsData's "Sun 2026-12-27 8:00 PM (UTC+03:30)" (or ISO) -> ms, else null. */
+export function bbsTime(s) {
+  const m = /(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})\s*(AM|PM)\s*\(UTC([+-])(\d{2}):(\d{2})\)/i.exec(String(s || ''));
+  if (!m) { const t = Date.parse(s); return Number.isFinite(t) && /\d{4}-\d{2}-\d{2}T/.test(String(s)) ? t : null; }
+  let h = Number(m[4]) % 12;
+  if (/pm/i.test(m[6])) h += 12;
+  const off = (m[7] === '-' ? -1 : 1) * (Number(m[8]) * 60 + Number(m[9]));
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), h, Number(m[5])) - off * 60e3;
+}
+
+/**
+ * One team's /v1/injuries?sport=football&team=... answer -> {n, names, asOf, ageDays} or null.
+ * The free feed is mostly retrospective (who missed the team's latest held match, injuries and suspensions alike),
+ * so it is recorded as an info-only factor and never moves a probability. No rows = unknown (null), not "nobody out",
+ * because a team name the source does not know also answers with no rows.
+ */
+export function parseBbsAbsences(j, now = Date.now()) {
+  const inj = j?.data?.injuries;
+  const rows = Array.isArray(inj) ? inj : Array.isArray(inj?.value) ? inj.value : null;
+  if (!rows) return null;
+  const names = rows.map((r) => String(r?.display_name || r?.full_name || r?.player?.name || '').trim()).filter(Boolean);
+  if (!names.length) return null;
+  const asOf = bbsTime(j?.meta?.as_of) ?? bbsTime(inj?.fetchedAt);
+  const ageDays = asOf != null ? Math.max(0, Math.round((now - asOf) / 864e5 * 10) / 10) : null;
+  return { n: names.length, names: names.slice(0, 30), asOf, ageDays };
+}
+
+/** Info-only factors for one football match from per-team absences (BigBallsData): {absH, absA, absAge}. */
+export function absenceFactors(home, away) {
+  const f = {};
+  const ok = (x) => Number.isFinite(x?.n) && x.n > 0;
+  if (ok(home)) f.absH = home.n;
+  if (ok(away)) f.absA = away.n;
+  const ages = [ok(home) ? home.ageDays : null, ok(away) ? away.ageDays : null].filter(Number.isFinite);
+  if (ages.length) f.absAge = Math.max(...ages);
+  return f;
+}
+
 /* ---------- ClubElo ---------- */
 
 /** ClubElo CSV (Rank,Club,Country,Level,Elo,From,To) -> [{club, country, elo}]. */

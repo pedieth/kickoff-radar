@@ -1,6 +1,6 @@
 // Server-side data adapter for the Daily Combo (Pages worker and the daily GitHub Action).
 // Plain fetch, no CORS concerns. Browsers use their own adapter in combo.js.
-import { slimFpl, wxAt } from './combo-lib.js?v=5';
+import { slimFpl, wxAt, parseBbsAbsences } from './combo-lib.js?v=5';
 
 export const GAMMA = 'https://gamma-api.polymarket.com';
 // site.api first: site.web.api answered 403 to the Pages worker on 2026-12-05
@@ -11,13 +11,14 @@ export const FPL_URL = 'https://fantasy.premierleague.com/api/bootstrap-static/'
 export const CLUBELO_URL = 'http://api.clubelo.com/';
 export const GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 export const METEO_URL = 'https://api.open-meteo.com/v1/forecast';
+export const BBS_URL = 'https://api.bigballsdata.com/v1/injuries';
 const UA = 'Mozilla/5.0 (compatible; KickoffRadar/1.0; +https://kickoff-radar.pages.dev)';
 
-async function up(url, { type = 'json', ms = 12000 } = {}) {
+async function up(url, { type = 'json', ms = 12000, headers = {} } = {}) {
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), ms);
   try {
-    const r = await fetch(url, { headers: { accept: type === 'json' ? 'application/json' : 'text/csv,text/plain,*/*', 'user-agent': UA }, redirect: 'follow', signal: ac.signal });
+    const r = await fetch(url, { headers: { accept: type === 'json' ? 'application/json' : 'text/csv,text/plain,*/*', 'user-agent': UA, ...headers }, redirect: 'follow', signal: ac.signal });
     if (!r.ok) throw new Error(`upstream ${r.status} ${url}`);
     return type === 'json' ? r.json() : r.text();
   } finally { clearTimeout(t); }
@@ -82,8 +83,13 @@ export async function fetchWeather(venues, get = up) {
   return out;
 }
 
+/** One football team's absences from BigBallsData (free key, daily Action only). Throws when the source fails. */
+export function bbsAbsences(key, get = up) {
+  return async (team) => parseBbsAbsences(await get(`${BBS_URL}?sport=football&team=${encodeURIComponent(team)}`, { ms: 8000, headers: { authorization: `Bearer ${key}` } }));
+}
+
 /** The `src` adapter gatherCombo() expects. `fpl` can be swapped for a cached copy. */
-export function serverSources({ fpl = fetchFplSlim, weather = null, sports = false } = {}) {
+export function serverSources({ fpl = fetchFplSlim, weather = null, sports = false, absences = null } = {}) {
   return {
     async scoreboard(dates) {
       const pages = await Promise.allSettled(dates.map((d) => espn(`/scoreboard?dates=${d}&limit=400`)));
@@ -96,6 +102,7 @@ export function serverSources({ fpl = fetchFplSlim, weather = null, sports = fal
     clubElo: (date) => up(`${CLUBELO_URL}${date}`, { type: 'text', ms: 6000 }),
     fpl,
     ...(weather ? { weather } : {}),
+    ...(absences ? { absences } : {}),
     // other sports only in the daily Action (keeps the worker light)
     ...(sports ? {
       sport: espnSport,

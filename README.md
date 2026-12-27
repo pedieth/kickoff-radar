@@ -64,7 +64,8 @@ How each pick's probability is made (`docs/js/combo-lib.js`):
 3. **Stats model.** A port of [The Open Model](https://github.com/Hicruben/theopenmodel) `lib/model.ts` (MIT) in `docs/js/model.js`: rating → expected goals → Dixon-Coles. Ratings come from ClubElo when it answers, else from ESPN's table (goal difference per game) and last-five form, with a scoring-tempo factor from the last five games.
 4. **Blend.** final = 70% market + 30% model.
 5. **Injuries** (Premier League only): FPL `bootstrap-static` absentees, weighted by each player's share of his team's top-11 points and ownership, lower that team's rating (up to 80 Elo) and add 30% of the resulting change again on top. Key absentees are named in the reason ("Arsenal: Saka out"). No injury data exists for other leagues, so nothing is said there.
-6. **Line movement.** DraftKings open → close on the moneyline and total: 30% of the implied-probability move toward the pick is added (capped at ±2 points).
+6. **Absences, log-only** (top five leagues and MLS): the daily Action asks [BigBallsData](https://bigballsdata.com/injuries-api) (free key, repo secret `BBS_API_KEY`) who each team was missing at its latest held match, injuries and suspensions alike. The free feed is retrospective and has no point-in-time history, so it can't be backtested: the counts are stored in each leg's `sig.f` (`absH`, `absA`, `absAge` in days) for the weekly learn step, and never change a probability or a pick. No key, an error or an unknown team name changes nothing.
+7. **Line movement.** DraftKings open → close on the moneyline and total: 30% of the implied-probability move toward the pick is added (capped at ±2 points).
 
 Picks: every leg with an offered price (lowest quote across Bet365, DraftKings and Polymarket) inside a tier's range is a candidate. Legs priced clearly worse than our probability (expected value below −5%) are dropped. Tiers take turns picking their most likely remaining leg (probabilities within 0.5 points count as a tie, broken by expected value, then the bigger competition, then a hash seeded by the combo day). Inside a tier, a second leg from the same competition is only taken when nothing else is left.
 
@@ -100,7 +101,7 @@ The live site is the Cloudflare Pages project `kickoff-radar` (kickoff-radar.pag
 
 Shows market activity, not betting advice. Big wallets can be wrong or hedging.
 
-Data from Polymarket's public APIs. Not affiliated with Polymarket.
+Data from Polymarket's public APIs, ESPN, football-data.co.uk, FPL, ClubElo, Open-Meteo and BigBallsData (absences). Not affiliated with any of them.
 
 ## License
 
