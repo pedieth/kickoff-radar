@@ -82,7 +82,7 @@ export function pairFd(matches, rows) {
  * opts: { now, maxSummaries (40), concurrency (6) }
  */
 export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, concurrency = 6 } = {}) {
-  const { id: day, start, end } = comboDay(now);
+  const { id: day, start, picksEnd: end } = comboDay(now);
   const raw = await src.scoreboard(espnDates(now, end));
   const seen = new Set();
   const matches = [];

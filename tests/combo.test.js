@@ -307,6 +307,7 @@ test('combo day starts at 09:30 UTC and lasts 24 hours', () => {
   assert.equal(d.id, '2026-12-27');
   assert.equal(d.start, at(9, 30));
   assert.equal(d.end, Date.UTC(2026, 11, 28, 9, 30));
+  assert.equal(d.picksEnd, Date.UTC(2026, 11, 28, 2, 30), 'picks only until 06:00 Iran time next morning');
   assert.equal(L.comboDay(Date.UTC(2026, 11, 28, 9, 29)).id, '2026-12-27');
   assert.equal(L.comboDay(Date.UTC(2027, 0, 1, 0, 5)).id, '2026-12-31', 'across the new year');
   // 13:00 in Tehran (UTC+3:30, no DST) is 09:30 UTC in winter and summer
@@ -399,7 +400,7 @@ function upstream({ raw = {}, log = [] } = {}) {
   };
 }
 
-test('gatherCombo: the same data gives the same 12 legs, one per match, inside the combo day', async () => {
+test('gatherCombo: the same data gives the same legs, one per match, inside the combo day', async () => {
   globalThis.fetch = upstream();
   const { serverSources } = await import('../docs/js/combo-sources.js');
   const now = KO0 + 60e3;
@@ -407,7 +408,8 @@ test('gatherCombo: the same data gives the same 12 legs, one per match, inside t
   const b = await gatherCombo(serverSources(), { now });
   assert.deepEqual(a, b);
   assert.equal(a.date, '2026-12-27');
-  assert.deepEqual(a.window, [KO0, KO0 + 86400e3]);
+  assert.deepEqual(a.window, [KO0, KO0 + 17 * 3600e3]);
+  for (const l of a.tiers.flatMap((t) => t.legs)) assert.ok(l.kickoff < KO0 + 17 * 3600e3, 'nothing after 06:00 Iran time');
   const legs = a.tiers.flatMap((t) => t.legs);
   assert.equal(new Set(legs.map((l) => l.matchId)).size, legs.length);
   for (const t of a.tiers) for (const l of t.legs) assert.ok(l.odds >= t.lo && l.odds <= t.hi && l.reason && l.kickoff > now);

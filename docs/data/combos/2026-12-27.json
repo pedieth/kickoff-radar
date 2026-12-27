@@ -1,10 +1,10 @@
 {
  "v": 1,
  "date": "2026-12-27",
- "publishedAt": 1798382671686,
+ "publishedAt": 1798383731045,
  "window": [
   1798363800000,
-  1798450200000
+  1798425000000
  ],
  "tiers": [
   {
@@ -32,24 +32,6 @@
      "result": "pending"
     },
     {
-     "matchId": "401878905",
-     "league": "Belgian Pro League",
-     "home": "Racing Genk",
-     "away": "Lommel SK",
-     "homeShort": "Genk",
-     "awayShort": "Lommel SK",
-     "kickoff": 1798383600000,
-     "key": "OU:1.5:O",
-     "market": "Total goals",
-     "pick": "Over 1.5 goals",
-     "odds": 1.14,
-     "src": "Polymarket",
-     "prob": 0.869,
-     "ev": -0.007,
-     "reason": "Over 1.5 in 5/5 Genk and 4/5 Lommel SK games · market 87%, model 85%",
-     "result": "pending"
-    },
-    {
      "matchId": "401878904",
      "league": "Belgian Pro League",
      "home": "KAA Gent",
@@ -68,9 +50,9 @@
      "result": "pending"
     }
    ],
-   "total": 1.45,
-   "prob": 0.665,
-   "short": 0,
+   "total": 1.28,
+   "prob": 0.765,
+   "short": 2,
    "result": "pending"
   },
   {
@@ -98,26 +80,26 @@
      "result": "pending"
     },
     {
-     "matchId": "401892113",
-     "league": "A-League",
-     "home": "Sydney FC",
-     "away": "Macarthur FC",
-     "homeShort": "Sydney FC",
-     "awayShort": "Macarthur",
-     "kickoff": 1798444800000,
-     "key": "OU:3.5:U",
-     "market": "Total goals",
-     "pick": "Under 3.5 goals",
-     "odds": 1.48,
+     "matchId": "401879195",
+     "league": "Premier League",
+     "home": "Manchester United",
+     "away": "Nottingham Forest",
+     "homeShort": "Man Utd",
+     "awayShort": "Nottm Forest",
+     "kickoff": 1798389000000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.6,
      "src": "Polymarket",
-     "prob": 0.676,
-     "ev": 0.001,
-     "reason": "Under 3.5 in 3/5 Sydney FC and 4/5 Macarthur games · market 67%, model 70%",
+     "prob": 0.619,
+     "ev": -0.01,
+     "reason": "Both scored in 5/5 Man Utd and 4/5 Nottm Forest games · line moving our way · market 61%, model 61%",
      "result": "pending"
     }
    ],
-   "total": 2.07,
-   "prob": 0.501,
+   "total": 2.24,
+   "prob": 0.459,
    "short": 2,
    "result": "pending"
   },
@@ -146,45 +128,27 @@
      "result": "pending"
     },
     {
-     "matchId": "401879195",
+     "matchId": "401878735",
      "league": "Premier League",
-     "home": "Manchester United",
-     "away": "Nottingham Forest",
-     "homeShort": "Man Utd",
-     "awayShort": "Nottm Forest",
-     "kickoff": 1798389000000,
-     "key": "DC:X2",
-     "market": "Double chance",
-     "pick": "Double chance X2 (Nottm Forest or draw)",
-     "odds": 1.73,
-     "src": "Bet365",
-     "prob": 0.565,
-     "ev": -0.024,
-     "reason": "Nottm Forest 2W 3D 0L in last 5 · 20th v 13th in the table · market 52%, model 67%",
-     "result": "pending"
-    },
-    {
-     "matchId": "401912622",
-     "league": "AFC Champions League Elite",
-     "home": "Al Nassr",
-     "away": "Al Wasl",
-     "homeShort": "Al Nassr",
-     "awayShort": "Al Wasl",
-     "kickoff": 1798387200000,
-     "key": "OU:3.5:U",
-     "market": "Total goals",
-     "pick": "Under 3.5 goals",
-     "odds": 1.87,
-     "src": "DraftKings",
-     "prob": 0.516,
-     "ev": -0.036,
-     "reason": "Under 3.5 in 3/5 Al Nassr and 1/5 Al Wasl games · line moving against · market 50%, model 57%",
+     "home": "Crystal Palace",
+     "away": "Arsenal",
+     "homeShort": "C Palace",
+     "awayShort": "Arsenal",
+     "kickoff": 1798398000000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.9,
+     "src": "Polymarket",
+     "prob": 0.537,
+     "ev": 0.023,
+     "reason": "Both scored in 4/5 C Palace and 5/5 Arsenal games · C Palace: Mitchell doubtful, Mateta out · market 54%, model 59%",
      "result": "pending"
     }
    ],
-   "total": 5.63,
-   "prob": 0.178,
-   "short": 0,
+   "total": 3.31,
+   "prob": 0.327,
+   "short": 2,
    "result": "pending"
   },
   {
@@ -210,44 +174,26 @@
      "ev": -0.031,
      "reason": "Under 2.5 in 4/5 Cesena and 4/5 Pisa games · market 47%, model 54%",
      "result": "pending"
-    },
-    {
-     "matchId": "401878735",
-     "league": "Premier League",
-     "home": "Crystal Palace",
-     "away": "Arsenal",
-     "homeShort": "C Palace",
-     "awayShort": "Arsenal",
-     "kickoff": 1798398000000,
-     "key": "BTTS:N",
-     "market": "Both teams to score",
-     "pick": "Both teams to score: no",
-     "odds": 2.11,
-     "src": "Polymarket",
-     "prob": 0.46,
-     "ev": -0.032,
-     "reason": "A clean sheet in 1/5 C Palace and 0/5 Arsenal games · C Palace: Mitchell doubtful, Mateta out · market 46%, model 41%",
-     "result": "pending"
     }
    ],
-   "total": 4.22,
-   "prob": 0.223,
-   "short": 2,
+   "total": 2,
+   "prob": 0.485,
+   "short": 1,
    "result": "pending"
   }
  ],
  "stats": {
-  "matches": 11,
-  "analysed": 10,
-  "sharp": 8,
-  "polymarket": 9,
+  "matches": 8,
+  "analysed": 8,
+  "sharp": 7,
+  "polymarket": 7,
   "injuries": true,
   "clubElo": false,
   "counts": {
-   "banker": 3,
+   "banker": 2,
    "value": 2,
-   "bold": 3,
-   "wild": 2
+   "bold": 2,
+   "wild": 1
   }
  },
  "label": "Sun 27 Dec 2026"

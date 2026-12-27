@@ -651,11 +651,14 @@ function outLeg(l) {
  * and covers kickoffs until 09:30 UTC the next day. id = the UTC date the window starts on.
  */
 export const PUBLISH_UTC = { h: 9, m: 30 };
+/** Picks only use games kicking off before 02:30 UTC next day = 06:00 Iran time (Pedi, 2026-12-27). */
+export const PICKS_END_UTC = { h: 2, m: 30 };
 export function comboDay(now) {
   const d = new Date(now);
   let start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), PUBLISH_UTC.h, PUBLISH_UTC.m);
   if (now < start) start -= 86400e3;
-  return { id: utcDate(start), start, end: start + 86400e3 };
+  const picksEnd = Date.UTC(new Date(start).getUTCFullYear(), new Date(start).getUTCMonth(), new Date(start).getUTCDate() + 1, PICKS_END_UTC.h, PICKS_END_UTC.m);
+  return { id: utcDate(start), start, end: start + 86400e3, picksEnd };
 }
 
 /** Matches the combo may use: not started, kicking off after `now` and before `end`, not postponed. */
