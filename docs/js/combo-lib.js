@@ -194,6 +194,40 @@ export function moveToward(key, mv) {
 
 export const lineNudge = (move) => Math.max(-0.02, Math.min(0.02, 0.3 * move));
 
+/* ---------- learned calibration (docs/data/learned.json, written weekly by scripts/learn/learn.mjs) ---------- */
+
+export const LEARN_CAP = 0.03;    // no learned adjustment ever moves a leg's probability by more than 3 points
+
+/** Calibration cell of a leg: market key (O/U lines kept apart) x odds band (tier id). Null outside the tiers. */
+export function learnCell(key, odds) {
+  const t = TIERS.find((x) => inTier(odds, x));
+  return t ? `${key}|${t.id}` : null;
+}
+
+/**
+ * Validate a parsed learned.json. Anything missing, malformed or out of range -> null (= no adjustment), so a bad
+ * file can never break or skew the daily combo. Returns {version, date, n, adj: Map(cell -> capped number)}.
+ */
+export function loadLearned(d) {
+  try {
+    if (!d || typeof d !== 'object' || d.v !== 1 || !d.adj || typeof d.adj !== 'object' || Array.isArray(d.adj)) return null;
+    const adj = new Map();
+    for (const [cell, v] of Object.entries(d.adj)) {
+      if (typeof v !== 'number' || !Number.isFinite(v) || !/^[A-Z0-9]+:[A-Za-z0-9.:]+\|[a-z]+$/.test(cell)) return null;
+      adj.set(cell, Math.max(-LEARN_CAP, Math.min(LEARN_CAP, v)));
+    }
+    return { version: Number(d.version) || 0, date: String(d.date || ''), n: Number(d.n) || 0, adj };
+  } catch { return null; }
+}
+
+/** Learned nudge for one leg (0 without a valid file or for a cell it doesn't cover). */
+export function learnedAdj(learned, key, odds) {
+  if (!learned?.adj?.size) return 0;
+  const c = learnCell(key, odds);
+  const v = c ? learned.adj.get(c) : 0;
+  return Number.isFinite(v) ? Math.max(-LEARN_CAP, Math.min(LEARN_CAP, v)) : 0;
+}
+
 /* ---------- weather (Open-Meteo forecast, daily Action only) ---------- */
 
 export const WX_WIND = 40;   // km/h at 10 m: strong wind
@@ -534,7 +568,7 @@ export function fitXg(x12, over25, totalHint = 2.6) {
 /**
  * Every leg of one match with an offered price, each with its final probability.
  * ctx: { match, summary, sharp ({x12, over25, src}), pm ({offers, x12, over25}), fpl, elo (ClubElo list),
- *        weather ({wind, rain, snow} at kickoff, optional) }
+ *        weather ({wind, rain, snow} at kickoff, optional), learned (loadLearned() result, optional) }
  */
 export function analyseMatch(ctx) {
   const { summary } = ctx;
@@ -587,11 +621,12 @@ export function analyseMatch(ctx) {
     const injury = pS != null && pS0 != null ? 0.3 * (pS - pS0) : 0;
     const move = moveToward(key, mv);
     const weather = weatherNudge(key, ctx.weather);
+    const learn = learnedAdj(ctx.learned, key, r2(off.odds));
     let p = pS != null ? W_MARKET * pM + W_MODEL * pS : pM;
-    p = Math.max(0.01, Math.min(0.99, p + injury + lineNudge(move) + weather));
+    p = Math.max(0.01, Math.min(0.99, p + injury + lineNudge(move) + weather + learn));
     legs.push({
       key, odds: r2(off.odds), src: off.src,
-      prob: p, market: pM, model: pS, injury, move, weather,
+      prob: p, market: pM, model: pS, injury, move, weather, learn,
       ev: p * off.odds - 1,
     });
   }
@@ -693,6 +728,8 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
   });
 }
 
+const r3 = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : 0);
+
 function outLeg(l) {
   const m = l.a.match;
   return {
@@ -700,6 +737,8 @@ function outLeg(l) {
     kickoff: m.kickoff, key: l.key, market: marketName(l.key), pick: legLabel(l.key, m.home.short, m.away.short),
     odds: l.odds, src: l.src, prob: Math.round(l.prob * 1000) / 1000, ev: Math.round(l.ev * 1000) / 1000,
     reason: reasonFor(l, l.a),
+    // the parts of prob, kept so the weekly learning step can tell which signals helped
+    sig: { market: r3(l.market), injury: r3(l.injury), weather: r3(l.weather), line: r3(lineNudge(l.move || 0)), learn: r3(l.learn) },
   };
 }
 

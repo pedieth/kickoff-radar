@@ -643,3 +643,20 @@ test('weather: gatherCombo asks src.weather for venue cities and survives it fai
   assert.ok(asked.length > 0 && asked.every((v) => v.city === 'London' && v.country === 'England' && v.kickoff > now));
   assert.equal(windy.stats.weather, asked.length);
 });
+
+test('learned.json: the daily build adds the learned nudge to a leg\'s probability; none without a file', () => {
+  const base = L.analyseMatch({ match: pl(), summary: plSummary() });
+  const leg = base.legs.find((l) => L.learnCell(l.key, l.odds));
+  assert.ok(leg, 'a leg inside a tier band');
+  const learned = L.loadLearned({ v: 1, version: 1, date: '2026-12-28', adj: { [L.learnCell(leg.key, leg.odds)]: 0.02 } });
+  const a = L.analyseMatch({ match: pl(), summary: plSummary(), learned });
+  const b = a.legs.find((l) => l.key === leg.key);
+  near(b.prob, leg.prob + 0.02, 1e-9);
+  assert.equal(b.learn, 0.02);
+  assert.equal(leg.learn, 0);
+  const off = L.analyseMatch({ match: pl(), summary: plSummary(), learned: L.loadLearned({ v: 1, adj: 'broken' }) });
+  assert.deepEqual(off.legs.map((l) => l.prob), base.legs.map((l) => l.prob));
+  // published legs carry the parts of prob, so the weekly step can judge each signal
+  const [t] = L.selectCombo([a], { seed: 'x' }).filter((x) => x.legs.length);
+  assert.ok(t.legs[0].sig && 'weather' in t.legs[0].sig && 'learn' in t.legs[0].sig);
+});

@@ -1,0 +1,103 @@
+{
+ "v": 1,
+ "version": 0,
+ "date": "2026-12-27",
+ "n": 0,
+ "adj": {},
+ "checkedAt": "2026-12-27",
+ "checkedResults": 30269,
+ "lastCheck": "Easy combo hit fell (59.1% vs 65.1%)",
+ "heldOut": {
+  "from": "2026-08-25",
+  "to": "2026-12-23",
+  "matches": 2701,
+  "before": {
+   "days": 102,
+   "legs": 11517,
+   "logLoss": 0.63111,
+   "brier": 0.2206,
+   "tiers": {
+    "banker": {
+     "name": "Easy",
+     "legs": 173,
+     "legsWon": 146,
+     "combos": 43,
+     "combosWon": 28,
+     "legRate": 0.8439,
+     "comboRate": 0.6512
+    },
+    "value": {
+     "name": "Medium",
+     "legs": 209,
+     "legsWon": 143,
+     "combos": 57,
+     "combosWon": 19,
+     "legRate": 0.6842,
+     "comboRate": 0.3333
+    },
+    "bold": {
+     "name": "Hard",
+     "legs": 235,
+     "legsWon": 135,
+     "combos": 70,
+     "combosWon": 16,
+     "legRate": 0.5745,
+     "comboRate": 0.2286
+    },
+    "wild": {
+     "name": "Extreme",
+     "legs": 152,
+     "legsWon": 63,
+     "combos": 69,
+     "combosWon": 10,
+     "legRate": 0.4145,
+     "comboRate": 0.1449
+    }
+   }
+  },
+  "after": {
+   "days": 102,
+   "legs": 11517,
+   "logLoss": 0.6309,
+   "brier": 0.2205,
+   "tiers": {
+    "banker": {
+     "name": "Easy",
+     "legs": 234,
+     "legsWon": 197,
+     "combos": 66,
+     "combosWon": 39,
+     "legRate": 0.8419,
+     "comboRate": 0.5909
+    },
+    "value": {
+     "name": "Medium",
+     "legs": 222,
+     "legsWon": 145,
+     "combos": 66,
+     "combosWon": 17,
+     "legRate": 0.6532,
+     "comboRate": 0.2576
+    },
+    "bold": {
+     "name": "Hard",
+     "legs": 244,
+     "legsWon": 138,
+     "combos": 72,
+     "combosWon": 13,
+     "legRate": 0.5656,
+     "comboRate": 0.1806
+    },
+    "wild": {
+     "name": "Extreme",
+     "legs": 150,
+     "legsWon": 71,
+     "combos": 64,
+     "combosWon": 11,
+     "legRate": 0.4733,
+     "comboRate": 0.1719
+    }
+   }
+  }
+ }
+}

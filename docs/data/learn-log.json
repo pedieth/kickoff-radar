@@ -1,0 +1,329 @@
+{
+ "v": 1,
+ "runs": [
+  {
+   "date": "2026-12-27",
+   "adopted": false,
+   "why": "Easy combo hit fell (59.1% vs 65.1%)",
+   "n": 220187,
+   "own": 0,
+   "heldOut": {
+    "from": "2026-08-25",
+    "to": "2026-12-23",
+    "before": {
+     "days": 102,
+     "legs": 11517,
+     "logLoss": 0.63111,
+     "brier": 0.2206,
+     "tiers": {
+      "banker": {
+       "name": "Easy",
+       "legs": 173,
+       "legsWon": 146,
+       "combos": 43,
+       "combosWon": 28,
+       "legRate": 0.8439,
+       "comboRate": 0.6512
+      },
+      "value": {
+       "name": "Medium",
+       "legs": 209,
+       "legsWon": 143,
+       "combos": 57,
+       "combosWon": 19,
+       "legRate": 0.6842,
+       "comboRate": 0.3333
+      },
+      "bold": {
+       "name": "Hard",
+       "legs": 235,
+       "legsWon": 135,
+       "combos": 70,
+       "combosWon": 16,
+       "legRate": 0.5745,
+       "comboRate": 0.2286
+      },
+      "wild": {
+       "name": "Extreme",
+       "legs": 152,
+       "legsWon": 63,
+       "combos": 69,
+       "combosWon": 10,
+       "legRate": 0.4145,
+       "comboRate": 0.1449
+      }
+     }
+    },
+    "after": {
+     "days": 102,
+     "legs": 11517,
+     "logLoss": 0.6309,
+     "brier": 0.2205,
+     "tiers": {
+      "banker": {
+       "name": "Easy",
+       "legs": 234,
+       "legsWon": 197,
+       "combos": 66,
+       "combosWon": 39,
+       "legRate": 0.8419,
+       "comboRate": 0.5909
+      },
+      "value": {
+       "name": "Medium",
+       "legs": 222,
+       "legsWon": 145,
+       "combos": 66,
+       "combosWon": 17,
+       "legRate": 0.6532,
+       "comboRate": 0.2576
+      },
+      "bold": {
+       "name": "Hard",
+       "legs": 244,
+       "legsWon": 138,
+       "combos": 72,
+       "combosWon": 13,
+       "legRate": 0.5656,
+       "comboRate": 0.1806
+      },
+      "wild": {
+       "name": "Extreme",
+       "legs": 150,
+       "legsWon": 71,
+       "combos": 64,
+       "combosWon": 11,
+       "legRate": 0.4733,
+       "comboRate": 0.1719
+      }
+     }
+    }
+   },
+   "candidate": {
+    "1X2:A|banker": 0.0234,
+    "1X2:A|bold": 0.0264,
+    "1X2:A|value": 0.0152,
+    "1X2:A|wild": 0.0154,
+    "1X2:H|banker": 0.03,
+    "1X2:H|bold": 0.0161,
+    "1X2:H|value": 0.0162,
+    "1X2:H|wild": 0.009,
+    "DC:12|banker": 0.01,
+    "DC:12|value": -0.0118,
+    "DC:1X|banker": 0.01,
+    "DC:1X|bold": -0.0044,
+    "DC:1X|value": -0.0076,
+    "DC:1X|wild": -0.03,
+    "DC:X2|banker": 0.0157,
+    "DC:X2|bold": -0.0056,
+    "DC:X2|value": 0.002,
+    "DC:X2|wild": -0.0273,
+    "OU:2.5:O|banker": 0.0033,
+    "OU:2.5:O|bold": 0.0061,
+    "OU:2.5:O|value": 0.0183,
+    "OU:2.5:O|wild": -0.0044,
+    "OU:2.5:U|bold": 0.0012,
+    "OU:2.5:U|value": 0.0102,
+    "OU:2.5:U|wild": -0.011
+   }
+  }
+ ],
+ "report": {
+  "date": "2026-12-27",
+  "byMarket": {
+   "DC": {
+    "n": 59647,
+    "hit": 0.6836,
+    "predicted": 0.6815,
+    "gap": 0.0021
+   },
+   "OU:2.5:O": {
+    "n": 22744,
+    "hit": 0.5155,
+    "predicted": 0.5119,
+    "gap": 0.0036
+   },
+   "OU:2.5:U": {
+    "n": 20891,
+    "hit": 0.4933,
+    "predicted": 0.4971,
+    "gap": -0.0039
+   },
+   "1X2:H": {
+    "n": 14860,
+    "hit": 0.5299,
+    "predicted": 0.5128,
+    "gap": 0.0171
+   },
+   "1X2:A": {
+    "n": 6216,
+    "hit": 0.5124,
+    "predicted": 0.4867,
+    "gap": 0.0257
+   },
+   "1X2:D": {
+    "n": 2,
+    "hit": 0.5,
+    "predicted": 0.3277,
+    "gap": 0.1723
+   }
+  },
+  "byTier": {
+   "banker": {
+    "n": 37351,
+    "hit": 0.7733,
+    "predicted": 0.7605,
+    "gap": 0.0128
+   },
+   "wild": {
+    "n": 37338,
+    "hit": 0.4299,
+    "predicted": 0.4354,
+    "gap": -0.0055
+   },
+   "bold": {
+    "n": 26048,
+    "hit": 0.5337,
+    "predicted": 0.5287,
+    "gap": 0.005
+   },
+   "value": {
+    "n": 23623,
+    "hit": 0.6363,
+    "predicted": 0.6303,
+    "gap": 0.006
+   }
+  },
+  "byLeague": {
+   "E2": {
+    "n": 10573,
+    "hit": 0.588,
+    "predicted": 0.5821,
+    "gap": 0.0059
+   },
+   "E3": {
+    "n": 10569,
+    "hit": 0.5769,
+    "predicted": 0.5774,
+    "gap": -0.0005
+   },
+   "E1": {
+    "n": 10227,
+    "hit": 0.5793,
+    "predicted": 0.5791,
+    "gap": 0.0002
+   },
+   "SP2": {
+    "n": 8116,
+    "hit": 0.5909,
+    "predicted": 0.583,
+    "gap": 0.0079
+   },
+   "I2": {
+    "n": 6875,
+    "hit": 0.5692,
+    "predicted": 0.5685,
+    "gap": 0.0006
+   },
+   "E0": {
+    "n": 6794,
+    "hit": 0.601,
+    "predicted": 0.6083,
+    "gap": -0.0074
+   },
+   "I1": {
+    "n": 6515,
+    "hit": 0.5959,
+    "predicted": 0.5918,
+    "gap": 0.004
+   },
+   "F2": {
+    "n": 6452,
+    "hit": 0.5803,
+    "predicted": 0.5764,
+    "gap": 0.0039
+   },
+   "SP1": {
+    "n": 6431,
+    "hit": 0.6106,
+    "predicted": 0.5988,
+    "gap": 0.0119
+   },
+   "T1": {
+    "n": 6266,
+    "hit": 0.6098,
+    "predicted": 0.5957,
+    "gap": 0.0141
+   },
+   "D2": {
+    "n": 6159,
+    "hit": 0.5957,
+    "predicted": 0.5854,
+    "gap": 0.0103
+   },
+   "B1": {
+    "n": 6099,
+    "hit": 0.6004,
+    "predicted": 0.5925,
+    "gap": 0.0079
+   },
+   "F1": {
+    "n": 5749,
+    "hit": 0.5977,
+    "predicted": 0.598,
+    "gap": -0.0003
+   },
+   "N1": {
+    "n": 5453,
+    "hit": 0.6143,
+    "predicted": 0.618,
+    "gap": -0.0036
+   },
+   "D1": {
+    "n": 5353,
+    "hit": 0.6239,
+    "predicted": 0.6175,
+    "gap": 0.0064
+   },
+   "P1": {
+    "n": 5124,
+    "hit": 0.6089,
+    "predicted": 0.5921,
+    "gap": 0.0168
+   },
+   "SC0": {
+    "n": 3960,
+    "hit": 0.6018,
+    "predicted": 0.5995,
+    "gap": 0.0023
+   },
+   "G1": {
+    "n": 3890,
+    "hit": 0.5959,
+    "predicted": 0.5857,
+    "gap": 0.0102
+   },
+   "SC1": {
+    "n": 3755,
+    "hit": 0.5816,
+    "predicted": 0.5837,
+    "gap": -0.002
+   }
+  },
+  "own": {
+   "legs": 0,
+   "byMarket": {},
+   "signals": {
+    "weather": {
+     "n": 0
+    },
+    "injury": {
+     "n": 0
+    },
+    "line": {
+     "n": 0
+    }
+   }
+  }
+ }
+}

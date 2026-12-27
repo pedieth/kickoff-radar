@@ -1,7 +1,7 @@
 // Combo tab: today's Daily Combo (published once a day at 09:30 UTC = 13:00 Iran time) and every past combo, graded.
 // The daily GitHub Action commits each day to docs/data/combos/; this tab reads those files from GitHub
 // (no deploy needed) and only asks the worker when today's file isn't there yet.
-import { comboDay, dayLabel, tierResult, TIERS } from './combo-lib.js?v=3';
+import { comboDay, dayLabel, tierResult, TIERS } from './combo-lib.js?v=4';
 
 export const COMBOS_RAW = 'https://raw.githubusercontent.com/pedieth/kickoff-radar/main/docs/data/combos';
 const API = 'https://kickoff-radar.pages.dev/api';
@@ -15,7 +15,7 @@ const pct = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`);
 const fx = (x) => Number(x).toFixed(2);
 
 let ctx;
-const st = { at: 0, loading: false, index: null, today: null, days: new Map(), open: new Set(), tier: new Map() };
+const st = { at: 0, loading: false, index: null, today: null, learned: null, days: new Map(), open: new Set(), tier: new Map() };
 
 function fetchT(url, ms = 9000) {
   const ac = new AbortController();
@@ -96,6 +96,18 @@ function recordLine(rec) {
   return `<p class="cb-rec"><b>Last 30 days:</b> ${pct(rec.legRate)} legs hit (${rec.legsWon}/${rec.legs}) · ${pct(rec.comboRate)} combos hit (${rec.combosWon}/${rec.combos})</p>`;
 }
 
+const LEARNED_RAW = COMBOS_RAW.replace(/\/combos$/, '/learned.json');
+const shortDate = (id) => { const t = Date.parse(`${id}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', timeZone: 'UTC' }) : ''; };
+const num = (n) => Number(n).toLocaleString('en-US');
+
+/** One quiet line about the weekly learning step, or '' when learned.json is missing or odd. */
+export function learnLine(d) {
+  if (!d || d.v !== 1) return '';
+  if (d.version > 0 && d.results > 0 && d.date) return `<p class="cb-learn muted small">Model learned from ${num(d.results)} results · updated ${esc(shortDate(d.date))}</p>`;
+  if (d.checkedResults > 0 && d.checkedAt) return `<p class="cb-learn muted small">Model checked against ${num(d.checkedResults)} results · ${esc(shortDate(d.checkedAt))}</p>`;
+  return '';
+}
+
 function todayHtml() {
   const cd = comboDay(Date.now());
   const d = st.today;
@@ -115,7 +127,7 @@ function historyHtml() {
 
 function render() {
   const el = ctx.root.querySelector('#combo-list');
-  el.innerHTML = `${recordLine(st.index?.record?.last30)}${todayHtml()}${historyHtml()}`;
+  el.innerHTML = `${recordLine(st.index?.record?.last30)}${learnLine(st.learned)}${todayHtml()}${historyHtml()}`;
 }
 
 /* ---------- data ---------- */
@@ -127,8 +139,12 @@ async function load({ quiet = false } = {}) {
   if (!quiet) status.textContent = 'Loading combo…';
   try {
     const id = comboDay(Date.now()).id;
-    const [idx, today] = await Promise.all([getJson(rawUrl('index.json')).catch(() => null), loadToday(id)]);
+    const [idx, today, learned] = await Promise.all([
+      getJson(rawUrl('index.json')).catch(() => null), loadToday(id),
+      getJson(`${LEARNED_RAW}?t=${Math.floor(Date.now() / STALE_MS)}`, 5000).catch(() => null),
+    ]);
     if (idx && Array.isArray(idx.days)) st.index = idx;
+    if (learned) st.learned = learned;
     st.today = today;
     st.at = Date.now();
     render();

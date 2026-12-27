@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gatherCombo } from '../docs/js/combo-data.js';
 import { serverSources, fetchWeather } from '../docs/js/combo-sources.js';
-import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel } from '../docs/js/combo-lib.js';
+import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned } from '../docs/js/combo-lib.js';
 
 const FINISH_MS = 2.5 * 3600e3;        // a match is worth checking this long after kickoff
 const GIVE_UP_MS = 4 * 86400e3;        // a match with no result four days after kickoff is void (postponed)
@@ -64,7 +64,12 @@ export function buildIndex(days, now) {
   };
 }
 
-export async function runDaily({ now = Date.now(), dir, src, log = console.log } = {}) {
+/** docs/data/learned.json, validated. Missing, unreadable or invalid -> null (the combo then uses no adjustment). */
+export async function readLearned(file) {
+  try { return loadLearned(JSON.parse(await readFile(file, 'utf8'))); } catch { return null; }
+}
+
+export async function runDaily({ now = Date.now(), dir, src, learned = null, log = console.log } = {}) {
   await mkdir(dir, { recursive: true });
   const names = (await readdir(dir)).filter((f) => ID_RE.test(f)).sort();
   const days = [];
@@ -76,7 +81,7 @@ export async function runDaily({ now = Date.now(), dir, src, log = console.log }
   }
   const cd = comboDay(now);
   if (!days.some((d) => d.date === cd.id)) {
-    const day = asPublished(await gatherCombo(src, { now }));
+    const day = asPublished(await gatherCombo(src, { now, learned }));
     await writeJson(join(dir, `${cd.id}.json`), day);
     days.push(day);
     log(`published ${cd.id}: ${day.tiers.map((t) => `${t.name} ${t.legs.length}`).join(', ')}`);
@@ -89,7 +94,9 @@ export async function runDaily({ now = Date.now(), dir, src, log = console.log }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const i = process.argv.indexOf('--dir');
   const dir = i > 0 ? process.argv[i + 1] : fileURLToPath(new URL('../docs/data/combos', import.meta.url));
-  const idx = await runDaily({ dir, src: serverSources({ weather: fetchWeather }) });
+  const learned = await readLearned(fileURLToPath(new URL('../docs/data/learned.json', import.meta.url)));
+  console.log(learned?.adj.size ? `learned adjustment v${learned.version} (${learned.date}), ${learned.adj.size} cells` : 'no learned adjustment');
+  const idx = await runDaily({ dir, learned, src: serverSources({ weather: fetchWeather }) });
   const r = idx.record.all;
   console.log(`record: ${r.legsWon}/${r.legs} legs, ${r.combosWon}/${r.combos} combos`);
 }

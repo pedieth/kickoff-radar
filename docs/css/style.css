@@ -261,6 +261,7 @@ dialog h3 { margin: 0 0 4px; font-size: 16px; }
 
 /* combo tab */
 .cb-rec { margin: 0 2px 10px; padding: 8px 12px; font-size: 12.5px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.cb-learn { margin: -4px 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cb-h { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.1px; }
 .cb-hist-h { margin: 20px 2px 4px; }
 .cb-hday { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 8px; overflow: hidden; }

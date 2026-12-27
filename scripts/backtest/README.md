@@ -32,3 +32,14 @@ instead of the grid fit (mixed), MIN_EV other than -0.05 (worse or empties tiers
 consistently off: every league within +-2 pts of market, signs flip between train and test).
 Pinnacle (PS) is not in fixtures.csv any more, so it can't be used live; on history PS, market average and
 Betfair are within 0.006 log loss of each other (1X2: PS 0.9966, Avg 0.9971, BFE 1.0024).
+
+## Weekly learning loop (2026-12-27)
+
+`scripts/learn/learn.mjs` (workflow `learn.yml`, Monday 04:00 UTC) refetches these files plus our own graded combos,
+holds out the last 120 days, fits one number per market key x odds band (shrunk: sum(won - p) / (n + 500), cap
++-3 pts, cells under 30 results stay 0) and scores it against the current `docs/data/learned.json` with the
+production `selectCombo`. It is adopted only if held-out log loss is lower and no tier's leg or combo hit rate is
+lower; otherwise the file keeps its adjustment and only its check stamp changes. `docs/data/learn-log.json` keeps the
+last 26 runs and realized-vs-predicted tables per market, tier, league and (own legs) per signal.
+First run (held out 25 Aug to 23 Dec 2026): candidate log loss 0.63090 vs 0.63111, but Easy combos 59.1% vs 65.1%,
+so not adopted; the shipped file is neutral.
