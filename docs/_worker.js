@@ -4,8 +4,13 @@
 //   /api/slugs   league codes + known soccer slugs for the Trades feed (was ~4 MB / 59 MB JSON per open)
 //   /api/events     one page of slim soccer events (no markets) for a time window (Today tab)
 //   /api/moneyline  one page of slim 1X2 markets for the same window (Today tab)
-//   /api/scores  slim ESPN scoreboard for the given dates (Today tab)
+//   /api/scores  slim ESPN scoreboard for the given dates
+//   /api/fpl     Premier League injuries and suspensions from FPL, slimmed (Combo tab)
+//   /api/combo   the current Daily Combo: the GitHub Action's published file (Combo tab)
 // Every endpoint is edge-cached; the app falls back to calling Polymarket/ESPN directly if one fails.
+
+import { fetchFplSlim } from './js/combo-sources.js?v=1';
+import { comboDay } from './js/combo-lib.js?v=1';
 
 const HOST = 'https://kickoff-radar.pages.dev';
 const GAMMA = 'https://gamma-api.polymarket.com';
@@ -15,6 +20,8 @@ const ESPN_HOSTS = ['https://site.api.espn.com', 'https://site.web.api.espn.com'
 const ESPN_PATH = '/apis/site/v2/sports/soccer/all';
 const UA = 'Mozilla/5.0 (compatible; KickoffRadar/1.0; +https://kickoff-radar.pages.dev)';
 const SOCCER_TAG_ID = '100350';
+// the daily GitHub Action commits each day's combo and its grading here (scripts/combo-daily.mjs)
+const COMBOS_RAW = 'https://raw.githubusercontent.com/pedieth/kickoff-radar/main/docs/data/combos';
 
 const manifest = () => ({
   accountAssociation: {
@@ -190,6 +197,24 @@ async function buildScores(date) {
   return { t: Date.now(), events: (d.events || []).map(slimEspn) };
 }
 
+/* ---------- /api/fpl + /api/combo ---------- */
+
+async function publishedDay(id) {
+  try {
+    const r = await fetch(`${COMBOS_RAW}/${id}.json`, { headers: { accept: 'application/json', 'user-agent': UA }, cf: { cacheTtl: 300 } });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d?.date === id && Array.isArray(d.tiers) ? d : null;
+  } catch { return null; }
+}
+
+// The combo is published once a day by the GitHub Action and never recomputed here (keeps the worker light).
+async function buildCombo() {
+  const day = await publishedDay(comboDay(Date.now()).id);
+  if (!day) throw new Error('combo not published yet');
+  return { ...day, published: true };
+}
+
 /* ---------- edge cache ---------- */
 
 async function cached(req, ctx, key, maxAge, build) {
@@ -232,6 +257,12 @@ export default {
         const offset = Number(url.searchParams.get('offset') || 0);
         if (!Number.isInteger(offset) || offset < 0 || offset % 100 || offset > 3000) return json({ error: 'bad offset' }, 0, 400);
         return cached(req, ctx, `/__c/ml/v1/${from}/${to}/${offset}`, 90, () => buildMoneylinePage(from, to, offset));
+      }
+      if (p === '/api/fpl') return cached(req, ctx, '/__c/fpl/v1', 3600, fetchFplSlim);
+      if (p === '/api/combo') {
+        // re-checked every 10 min, so the Action's file replaces a stand-in build soon after it lands
+        const slot = Math.floor(Date.now() / 600e3);
+        return cached(req, ctx, `/__c/combo/v2/${comboDay(Date.now()).id}/${slot}`, 600, () => buildCombo());
       }
       if (p === '/api/scores') {
         const date = url.searchParams.get('date') || '';

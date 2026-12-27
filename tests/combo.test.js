@@ -1,0 +1,540 @@
+// Daily Combo: odds, model, tiers, selection, injuries, line movement, the 09:30 UTC combo day, grading,
+// the daily job and the worker endpoint. All offline (mocked fetch).
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as L from '../docs/js/combo-lib.js';
+import * as M from '../docs/js/model.js';
+import { gatherCombo, pairPm } from '../docs/js/combo-data.js';
+import { runDaily, gradeDay } from '../scripts/combo-daily.mjs';
+import { json } from './helpers/fake-dom.js';
+
+const realFetch = globalThis.fetch;
+afterEach(() => { globalThis.fetch = realFetch; });
+const near = (a, b, eps = 1e-3) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
+
+/* ---------- fixtures ---------- */
+
+const frac = (d) => `${Math.round((d - 1) * 100)}/100`;
+const amer = (d) => (d >= 2 ? `+${Math.round((d - 1) * 100)}` : `${Math.round(-100 / (d - 1))}`);
+
+/** An ESPN /summary with Bet365 + DraftKings odds, last-5 form and a table. */
+function summary({ hId = '1', aId = '2', hName = 'Home FC', aName = 'Away FC', b365 = {}, dk = null, formH = 'WWWWD', formA = 'LLDLW', ranks = [1, 18], league = 'English Premier League', status } = {}) {
+  const t = (k, d) => (d ? { [k]: { value: frac(d) } } : {});
+  const games = (id, form) => [...form].map((r, i) => ({ gameResult: r, homeTeamId: id, score: r === 'W' ? '2-0' : r === 'D' ? '1-1' : '0-1', gameDate: `2026-12-0${i + 1}T15:00Z`, opponent: { displayName: 'X', abbreviation: 'X' } }));
+  const row = (id, rank) => ({ id, team: id, stats: [['rank', rank], ['gamesPlayed', 16], ['wins', 8], ['ties', 4], ['losses', 4], ['pointDifferential', rank < 10 ? '+15' : '-12'], ['points', 28]].map(([name, v]) => ({ name, displayValue: String(v) })) });
+  const odds = [{ provider: { name: 'Bet 365' }, bettingOdds: { teamOdds: {
+    ...t('preMatchFullTimeResultHome', b365.H), ...t('preMatchFullTimeResultDraw', b365.D), ...t('preMatchFullTimeResultAway', b365.A),
+    ...t('preMatchDoubleChanceHomeOrDraw', b365['1X']), ...t('preMatchDoubleChanceDrawOrAway', b365.X2), ...t('preMatchDoubleChanceHomeOrAway', b365['12']),
+    ...(b365.line ? { preMatchOverUnderHandicap: { value: String(b365.line) }, ...t('preMatchGoalLineOver', b365.O), ...t('preMatchGoalLineUnder', b365.U) } : {}),
+  } } }];
+  if (dk) odds.push({ provider: { name: 'DraftKings' }, moneyline: dk.ml, total: dk.total });
+  return {
+    header: { league: { name: league }, competitions: [{ status: { type: status || { name: 'STATUS_SCHEDULED', completed: false } }, competitors: [{ homeAway: 'home', score: '0' }, { homeAway: 'away', score: '0' }] }] },
+    lastFiveGames: [{ team: { id: hId, displayName: hName }, events: games(hId, formH) }, { team: { id: aId, displayName: aName }, events: games(aId, formA) }],
+    seasonseries: [],
+    standings: { groups: [{ standings: { entries: [row(hId, ranks[0]), row(aId, ranks[1])] } }] },
+    odds,
+  };
+}
+
+const match = (id, home, away, kickoff, leagueId = 700) => ({
+  id: String(id), league: { id: leagueId, name: 'Premier League', order: leagueId === 700 ? 1 : 30, top: true }, kickoff, state: 'pre', statusName: 'STATUS_SCHEDULED',
+  home: { id: `${id}1`, name: home, short: home }, away: { id: `${id}2`, name: away, short: away },
+});
+
+const espnEvent = (id, home, away, kickoff, uidLeague = 700, state = 'pre') => ({
+  id: String(id), uid: `s:600~l:${uidLeague}~e:${id}`, date: new Date(kickoff).toISOString(),
+  status: { type: { state, name: state === 'pre' ? 'STATUS_SCHEDULED' : 'STATUS_FULL_TIME' } },
+  competitions: [{ competitors: [
+    { homeAway: 'home', team: { id: `${id}1`, displayName: home, shortDisplayName: home } },
+    { homeAway: 'away', team: { id: `${id}2`, displayName: away, shortDisplayName: away } },
+  ] }],
+});
+
+/* ---------- odds ---------- */
+
+test('odds conversion: fractional, american, decimal, polymarket price', () => {
+  near(L.fracToDec('21/20'), 2.05);
+  near(L.fracToDec('1/4'), 1.25);
+  assert.equal(L.fracToDec('EVS'), 2);
+  assert.equal(L.fracToDec('2.75'), null);
+  near(L.amerToDec('+105'), 2.05);
+  near(L.amerToDec(-155), 1 + 100 / 155);
+  assert.equal(L.amerToDec('+50'), null);
+  near(L.priceToDec(0.8), 1.25);
+  assert.equal(L.priceToDec(0), null);
+  near(L.implied(1.25), 0.8);
+  const p = L.devig([2.05, 3.7, 3.4]);
+  near(p.reduce((a, b) => a + b, 0), 1, 1e-9);
+  assert.ok(p[0] > p[2] && p[2] > p[1]);
+  assert.equal(L.devig([2, NaN, 3]), null);
+});
+
+test('polymarket price: mid of a tight book; placeholders, wide spreads and thin books are skipped', () => {
+  near(L.pmPrice({ bestBid: 0.77, bestAsk: 0.79, liquidityNum: 7000 }), 0.78);
+  assert.equal(L.pmPrice({ outcomePrices: '["0.5","0.5"]', liquidityNum: 0 }), null, '0.5/0.5 placeholder');
+  assert.equal(L.pmPrice({ bestBid: 0.55, bestAsk: 0.74, liquidityNum: 9000 }), null, 'wide spread');
+  assert.equal(L.pmPrice({ bestBid: 0.6, bestAsk: 0.62, liquidityNum: 100 }), null, 'thin');
+  assert.equal(L.pmPrice({ bestBid: 0.6, bestAsk: 0.62, liquidityNum: 9000, acceptingOrders: false }), null);
+});
+
+test('ESPN offers: Bet365 fractional and DraftKings american; quarter goal lines are ignored', () => {
+  const s = summary({ b365: { H: 1.25, D: 6, A: 11, '1X': 1.05, line: 2.75, O: 1.8, U: 2 }, dk: { ml: { home: { close: { odds: '-300' } } }, total: { over: { close: { line: 'o2.5', odds: '-150' } }, under: { close: { line: 'u2.5', odds: '+120' } } } } });
+  const o = L.espnOffers(s);
+  near(o.find((x) => x.key === '1X2:H' && x.src === 'Bet365').odds, 1.25);
+  near(o.find((x) => x.key === '1X2:H' && x.src === 'DraftKings').odds, 1 + 100 / 300);
+  assert.ok(!o.some((x) => x.key.startsWith('OU:2.75')));
+  assert.ok(o.some((x) => x.key === 'OU:2.5:O' && x.src === 'DraftKings'));
+  const best = L.bestOffers(o);
+  assert.equal(best.get('1X2:H').src, 'Bet365', 'the lower (more conservative) quote wins');
+});
+
+/* ---------- model (The Open Model port) ---------- */
+
+test('model port: same formulas as theopenmodel lib/model.ts', () => {
+  assert.equal(M.DC_RHO, -0.13);
+  near(M.expectedGoals(1600, 1500, 65), 1.35 + 165 / 400, 1e-9);
+  assert.equal(M.expectedGoals(2400, 1000), 3.5, 'clamped');
+  const p = M.matchProb(1700, 1700);
+  near(p.home + p.draw + p.away, 1, 1e-9);
+  assert.ok(p.home > p.away, 'home advantage');
+  near(p.xgHome, 1.35 + 65 / 400, 1e-9);
+  near(p.xgAway, 1.35 - 32.5 / 400, 1e-9);
+  const m = M.marketsFromXg(1.6, 1.1);
+  near(m.dc1x, m.home + m.draw, 1e-12);
+  assert.ok(m.over['0.5'] > m.over['1.5'] && m.over['1.5'] > m.over['2.5'] && m.over['2.5'] > m.over['3.5']);
+  assert.ok(m.over1h['0.5'] < m.over['0.5']);
+  near(m.dnbHome + m.dnbAway, 1, 1e-12);
+});
+
+test('fitXg recovers the expected goals behind a market', () => {
+  const m = M.marketsFromXg(1.9, 0.8);
+  const f = L.fitXg([m.home, m.draw, m.away], m.over['2.5']);
+  near(f.lambda, 1.9, 0.03);
+  near(f.mu, 0.8, 0.03);
+});
+
+/* ---------- football-data ---------- */
+
+test('football-data: CSV, UK time to UTC (GMT and BST), Betfair Exchange first then the average', () => {
+  const rows = L.parseCsv('\uFEFFDiv,Date,Time,HomeTeam,AwayTeam,BFEH,BFED,BFEA,AvgH,AvgD,AvgA,BFE>2.5,BFE<2.5,Avg>2.5,Avg<2.5\nE0,27/12/2026,16:30,Man United,Nott\'m Forest,2.08,3.95,3.7,2,3.8,3.6,1.68,2.4,1.61,2.3\nE0,27/12/2026,19:00,Crystal Palace,Arsenal,,,,6.69,4.9,1.5,,,1.55,2.4\n');
+  assert.equal(rows.length, 2);
+  assert.equal(L.londonToUtc('27/12/2026', '16:30'), Date.UTC(2026, 11, 27, 16, 30));
+  assert.equal(L.londonToUtc('15/08/2026', '15:00'), Date.UTC(2026, 7, 15, 14, 0), 'BST is UTC+1');
+  const a = L.sharpFromFd(rows[0]);
+  assert.equal(a.x12Src, 'Betfair Exchange');
+  near(a.x12.reduce((s, x) => s + x, 0), 1, 1e-9);
+  const b = L.sharpFromFd(rows[1]);
+  assert.equal(b.x12Src, 'market average');
+  assert.ok(b.over25 > 0.5);
+  const ms = [match(1, 'Manchester United', 'Nottingham Forest', Date.UTC(2026, 11, 27, 16, 30)), match(2, 'Crystal Palace', 'Arsenal', Date.UTC(2026, 11, 27, 19))];
+  assert.equal(L.findMatch(ms, 'Man United', "Nott'm Forest", Date.UTC(2026, 11, 27, 16, 30)).id, '1');
+  assert.equal(L.findMatch(ms, 'Man United', "Nott'm Forest", Date.UTC(2026, 11, 28, 16, 30)), null, 'kickoff too far');
+});
+
+/* ---------- tiers and selection ---------- */
+
+test('four tiers in order with their odds ranges, inclusive', () => {
+  assert.deepEqual(L.TIERS.map((t) => [t.name, t.lo, t.hi]), [['Easy', 1.1, 1.3], ['Medium', 1.4, 1.6], ['Hard', 1.7, 1.9], ['Extreme', 2, 2.4]]);
+  const [banker, , , wild] = L.TIERS;
+  assert.ok(L.inTier(1.1, banker) && L.inTier(1.3, banker));
+  assert.ok(!L.inTier(1.31, banker) && !L.inTier(1.09, banker));
+  assert.ok(L.inTier(2.4, wild) && !L.inTier(2.41, wild) && !L.inTier(1.99, wild));
+});
+
+// many matches, each with a leg in every tier: probability equal to implied plus a per-match bonus
+function fakeAnalyses(n, { seedShift = 0 } = {}) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const m = match(100 + i, `H${i}`, `A${i}`, 1e12 + i * 6e5, i % 3 ? 700 : 740);
+    m.league = { ...m.league, id: [700, 740, 730][i % 3], name: ['EPL', 'LaLiga', 'Serie A'][i % 3] };
+    const legs = [1.2, 1.5, 1.8, 2.2].map((odds, k) => {
+      const prob = 1 / odds + ((i * 7 + k * 3 + seedShift) % 11) / 200;
+      return { key: ['DC:1X', 'OU:1.5:O', '1X2:H', 'BTTS:Y'][k], odds, src: 'Bet365', prob, market: prob, model: prob, injury: 0, move: 0, ev: prob * odds - 1 };
+    });
+    legs.push({ key: 'OU:0.5:O', odds: 1.02, src: 'Polymarket', prob: 0.97, market: 0.97, model: 0.97, injury: 0, move: 0, ev: 0 }); // no tier
+    out.push({ match: m, legs, st: null, inj: { home: null, away: null } });
+  }
+  return out;
+}
+
+test('selection: 3 legs per tier, odds in range, one leg per match across all tiers, most likely first', () => {
+  const tiers = L.selectCombo(fakeAnalyses(20), { seed: '2026-12-27' });
+  assert.equal(tiers.length, 4);
+  const ids = tiers.flatMap((t) => t.legs.map((l) => l.matchId));
+  assert.equal(ids.length, 12);
+  assert.equal(new Set(ids).size, 12, 'no match twice');
+  for (const t of tiers) {
+    assert.equal(t.legs.length, 3);
+    for (const l of t.legs) assert.ok(l.odds >= t.lo && l.odds <= t.hi, `${l.odds} in ${t.name}`);
+    near(t.total, Math.round(t.legs.reduce((p, l) => p * l.odds, 1) * 100) / 100, 1e-9);
+    assert.equal(new Set(t.legs.map((l) => l.league)).size, 3, 'different competitions inside a tier when possible');
+  }
+  // round-robin: Banker takes the most likely banker leg of all
+  const all = fakeAnalyses(20).flatMap((a) => a.legs.filter((l) => l.odds === 1.2).map((l) => l.prob));
+  near(tiers[0].legs[0].prob, Math.round(Math.max(...all) * 1000) / 1000, 1e-9);
+});
+
+test('selection: fewer than 3 qualifying legs shows what exists', () => {
+  const tiers = L.selectCombo(fakeAnalyses(5), { seed: 'x' });
+  const n = tiers.reduce((s, t) => s + t.legs.length, 0);
+  assert.equal(n, 5, 'five matches, five legs');
+  assert.ok(tiers.some((t) => t.short > 0 && t.legs.length < 3));
+});
+
+test('selection: a clearly overpriced leg (EV < -5%) is never picked', () => {
+  const a = fakeAnalyses(1);
+  a[0].legs = [{ key: '1X2:H', odds: 1.2, src: 'Bet365', prob: 0.7, market: 0.7, model: 0.7, injury: 0, move: 0, ev: 0.7 * 1.2 - 1 }];
+  assert.equal(L.selectCombo(a, { seed: 'x' })[0].legs.length, 0);
+});
+
+test('deterministic: same data gives the same combo in any input order', () => {
+  const a = L.selectCombo(fakeAnalyses(20), { seed: '2026-12-27' });
+  const b = L.selectCombo(fakeAnalyses(20).reverse(), { seed: '2026-12-27' });
+  assert.deepEqual(a, b);
+  // exact ties are broken by the daily seed, the same way for everyone
+  const tie = () => [0, 1, 2, 3].map((i) => {
+    const m = match(200 + i, `T${i}`, `U${i}`, 1e12, 700);
+    m.league = { ...m.league, id: 700 + i };
+    return { match: m, legs: [{ key: 'DC:1X', odds: 1.2, src: 'Bet365', prob: 0.85, market: 0.85, model: 0.85, injury: 0, move: 0, ev: 0.02 }], st: null, inj: {} };
+  });
+  const x = L.selectCombo(tie(), { seed: '2026-12-27' })[0].legs.map((l) => l.matchId);
+  const y = L.selectCombo(tie().reverse(), { seed: '2026-12-27' })[0].legs.map((l) => l.matchId);
+  assert.deepEqual(x, y);
+});
+
+/* ---------- analyseMatch: blend, injuries, line movement ---------- */
+
+const pl = () => match(9, 'Arsenal', 'Chelsea', Date.UTC(2026, 11, 28, 15));
+const plSummary = (dk) => summary({ hId: '91', aId: '92', hName: 'Arsenal', aName: 'Chelsea', b365: { H: 1.6, D: 4, A: 5.5, '1X': 1.15, X2: 2.3, line: 2.5, O: 1.75, U: 2.05 }, dk });
+
+test('final probability = 70% market + 30% model; legs carry offered odds and source', () => {
+  const a = L.analyseMatch({ match: pl(), summary: plSummary() });
+  assert.equal(a.sharpSrc, 'Bet365');
+  assert.equal(a.ratingSrc, 'table and form');
+  const h = a.legs.find((l) => l.key === '1X2:H');
+  near(h.prob, 0.7 * h.market + 0.3 * h.model, 1e-9);
+  assert.equal(h.odds, 1.6);
+  assert.ok(a.legs.some((l) => l.key === 'DC:1X'));
+  // football-data's Betfair price beats the bookmaker as the base
+  const b = L.analyseMatch({ match: pl(), summary: plSummary(), sharp: { x12: [0.7, 0.18, 0.12], x12Src: 'Betfair Exchange', over25: 0.55 } });
+  assert.equal(b.sharpSrc, 'Betfair Exchange');
+  assert.ok(b.legs.find((l) => l.key === '1X2:H').market > h.market);
+});
+
+const FPL = {
+  teams: [{ id: 1, name: 'Arsenal', short_name: 'ARS' }, { id: 6, name: 'Chelsea', short_name: 'CHE' }, { id: 19, name: 'Spurs', short_name: 'TOT' }],
+  elements: [
+    ...Array.from({ length: 11 }, (_, i) => ({ team: 1, web_name: `Ars${i}`, status: 'a', total_points: 40, selected_by_percent: '5', chance_of_playing_next_round: 100, news: '' })),
+    { team: 1, web_name: 'Saka', status: 'i', total_points: 90, selected_by_percent: '30', chance_of_playing_next_round: 0, news: 'Thigh injury' },
+    { team: 1, web_name: 'Loaned', status: 'u', total_points: 60, selected_by_percent: '9', chance_of_playing_next_round: 0, news: 'Has joined Celtic on loan' },
+    { team: 6, web_name: 'Palmer', status: 'd', total_points: 80, selected_by_percent: '20', chance_of_playing_next_round: 75, news: 'Knock' },
+    ...Array.from({ length: 11 }, (_, i) => ({ team: 6, web_name: `Che${i}`, status: 'a', total_points: 40, selected_by_percent: '5', chance_of_playing_next_round: 100, news: '' })),
+  ],
+};
+
+test('FPL: key absentees are weighted, loans skipped, names mapped to ESPN', () => {
+  const f = L.slimFpl(FPL);
+  assert.equal(f.teams.find((t) => t.id === 19).name, 'Tottenham Hotspur');
+  assert.ok(!f.out.some((p) => p.name === 'Loaned'));
+  const ars = L.teamAbsences(f, 'Arsenal');
+  assert.deepEqual(ars.names, ['Saka out']);
+  assert.ok(ars.missing > 0.1);
+  const che = L.teamAbsences(f, 'Chelsea');
+  assert.ok(che.missing < ars.missing, 'a 75% doubt counts a quarter');
+  assert.equal(L.teamAbsences(f, 'Real Madrid'), null);
+});
+
+test('FPL: an injured key player lowers his team\'s chance and shows in the reason (Premier League only)', () => {
+  const fpl = L.slimFpl(FPL);
+  const base = L.analyseMatch({ match: pl(), summary: plSummary() });
+  const hurt = L.analyseMatch({ match: pl(), summary: plSummary(), fpl });
+  const p = (a, k) => a.legs.find((l) => l.key === k);
+  assert.ok(p(hurt, '1X2:H').prob < p(base, '1X2:H').prob);
+  assert.ok(p(hurt, '1X2:H').injury < 0);
+  assert.match(L.reasonFor(p(hurt, '1X2:H'), hurt), /Arsenal: Saka out/);
+  const other = { ...pl(), league: { id: 740, name: 'LaLiga', order: 2, top: true } };
+  const la = L.analyseMatch({ match: other, summary: plSummary(), fpl });
+  assert.equal(la.inj.home, null, 'no injury data outside the Premier League');
+});
+
+test('line movement: DraftKings open -> close toward a pick raises it, against lowers it', () => {
+  const dk = (o, c) => ({ ml: { home: { open: { odds: o }, close: { odds: c } }, draw: { open: { odds: '+260' }, close: { odds: '+260' } }, away: { open: { odds: '+400' }, close: { odds: '+400' } } }, total: { over: { open: { line: 'o2.5', odds: '-110' }, close: { line: 'o2.5', odds: '-140' } }, under: { open: { line: 'u2.5', odds: '-110' }, close: { line: 'u2.5', odds: '+115' } } } });
+  const mv = L.lineMoves(plSummary(dk('+120', '-110')));
+  assert.ok(mv.ml.home > 0.05, 'home shortened');
+  assert.ok(mv.over > 0 && mv.under < 0);
+  assert.ok(L.moveToward('1X2:H', mv) > 0);
+  assert.ok(L.moveToward('DC:X2', mv) < 0, 'X2 loses when home shortens');
+  assert.ok(L.moveToward('OU:1.5:O', mv) > 0 && L.moveToward('OU:3.5:U', mv) < 0);
+  assert.equal(L.lineNudge(0.5), 0.02, 'nudge is capped');
+  const steady = L.analyseMatch({ match: pl(), summary: plSummary(dk('-110', '-110')) });
+  const toward = L.analyseMatch({ match: pl(), summary: plSummary(dk('+120', '-110')) });
+  const against = L.analyseMatch({ match: pl(), summary: plSummary(dk('-150', '-110')) });
+  const h = (a) => a.legs.find((l) => l.key === '1X2:H').prob;
+  assert.ok(h(toward) > h(steady) && h(against) < h(steady));
+  assert.match(L.reasonFor(toward.legs.find((l) => l.key === '1X2:H'), toward), /line moving our way/);
+  // a changed total line is not a price move
+  const moved = L.lineMoves({ odds: [{ provider: { name: 'DraftKings' }, total: { over: { open: { line: 'o2.5', odds: '-110' }, close: { line: 'o3.5', odds: '+150' } } } }] });
+  assert.equal(moved.over, 0);
+});
+
+test('polymarket: events pair to ESPN matches by team names, moneyline sides by name', () => {
+  const ko = Date.UTC(2026, 11, 28, 15);
+  const ms = [match(1, 'Manchester United', 'Nottingham Forest', ko)];
+  const mk = (type, title, line, bid, extra = {}) => L.slimPm({ sportsMarketType: type, groupItemTitle: title, line, bestBid: bid, bestAsk: bid + 0.01, liquidityNum: 9999, gameStartTime: '2026-12-28 15:00:00+00', events: [{ id: extra.ev || 'e1', title: extra.t || 'Manchester United FC vs. Nottingham Forest FC' }] });
+  const list = [
+    mk('moneyline', 'Manchester United FC', null, 0.5), mk('moneyline', 'Draw (Manchester United FC vs. Nottingham Forest FC)', null, 0.26), mk('moneyline', 'Nottingham Forest FC', null, 0.23),
+    mk('totals', 'O/U 1.5', 1.5, 0.77, { ev: 'e2', t: 'Manchester United FC vs. Nottingham Forest FC - More Markets' }),
+    mk('both_teams_to_score', 'Both Teams to Score', null, 0.62, { ev: 'e2', t: 'Manchester United FC vs. Nottingham Forest FC - More Markets' }),
+  ];
+  const by = pairPm(ms, list);
+  assert.equal(by.get('1').length, 5);
+  const o = L.pmOffers(by.get('1'), 'Manchester United', 'Nottingham Forest');
+  near(o.offers.find((x) => x.key === '1X2:A').odds, 1 / 0.235, 1e-6);
+  near(o.offers.find((x) => x.key === 'OU:1.5:U').odds, 1 / (1 - 0.775), 1e-6);
+  near(o.x12.reduce((a, b) => a + b, 0), 1, 1e-9);
+});
+
+/* ---------- combo day: 09:30 UTC = 13:00 Iran time ---------- */
+
+test('combo day starts at 09:30 UTC and lasts 24 hours', () => {
+  const at = (h, m, s = 0) => Date.UTC(2026, 11, 27, h, m, s);
+  assert.equal(L.comboDay(at(9, 29, 59)).id, '2026-12-26', 'one second before publish is still yesterday\'s combo');
+  const d = L.comboDay(at(9, 30));
+  assert.equal(d.id, '2026-12-27');
+  assert.equal(d.start, at(9, 30));
+  assert.equal(d.end, Date.UTC(2026, 11, 28, 9, 30));
+  assert.equal(L.comboDay(Date.UTC(2026, 11, 28, 9, 29)).id, '2026-12-27');
+  assert.equal(L.comboDay(Date.UTC(2027, 0, 1, 0, 5)).id, '2026-12-31', 'across the new year');
+  // 13:00 in Tehran (UTC+3:30, no DST) is 09:30 UTC in winter and summer
+  for (const month of [0, 6]) {
+    const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    assert.equal(f.format(Date.UTC(2026, month, 10, 9, 30)), '13:00');
+  }
+});
+
+test('eligible: only matches kicking off after publish and before the window closes', () => {
+  const now = Date.UTC(2026, 11, 27, 9, 30);
+  const end = L.comboDay(now).end;
+  const m = (ko, extra = {}) => ({ state: 'pre', statusName: 'STATUS_SCHEDULED', kickoff: ko, ...extra });
+  assert.ok(!L.eligible(m(now), now, end), 'kicking off at publish time is too late');
+  assert.ok(L.eligible(m(now + 60e3), now, end));
+  assert.ok(L.eligible(m(end - 60e3), now, end));
+  assert.ok(!L.eligible(m(end), now, end), 'the next combo day owns 09:30 tomorrow');
+  assert.ok(!L.eligible(m(now + 3600e3, { state: 'in' }), now, end));
+  assert.ok(!L.eligible(m(now + 3600e3, { statusName: 'STATUS_POSTPONED' }), now, end));
+});
+
+test('dayLabel shows weekday and date', () => {
+  assert.equal(L.dayLabel('2026-12-27'), 'Sun 27 Dec 2026');
+  assert.equal(L.dayLabel('2027-01-01'), 'Fri 1 Jan 2027');
+});
+
+/* ---------- grading ---------- */
+
+test('grading every market from the final and half-time score', () => {
+  const ft = { h: 2, a: 1 }, ht = { h: 0, a: 0 };
+  const g = (k, f = ft, h = ht) => L.gradeLeg(k, f, h);
+  assert.equal(g('1X2:H'), 'won'); assert.equal(g('1X2:D'), 'lost'); assert.equal(g('1X2:A'), 'lost');
+  assert.equal(g('DC:1X'), 'won'); assert.equal(g('DC:X2'), 'lost'); assert.equal(g('DC:12'), 'won');
+  assert.equal(g('DNB:H'), 'won'); assert.equal(g('DNB:A', { h: 1, a: 1 }), 'void');
+  assert.equal(g('OU:2.5:O'), 'won'); assert.equal(g('OU:2.5:U'), 'lost'); assert.equal(g('OU:3.5:U'), 'won');
+  assert.equal(g('BTTS:Y'), 'won'); assert.equal(g('BTTS:N'), 'lost'); assert.equal(g('BTTS:Y', { h: 3, a: 0 }), 'lost');
+  assert.equal(g('H1OU:0.5:O'), 'lost'); assert.equal(g('H1OU:0.5:U'), 'won');
+  assert.equal(g('H1OU:0.5:O', ft, null), null, 'no half-time score, no grade');
+  assert.equal(g('1X2:H', null), null);
+});
+
+test('final score from an ESPN summary; postponed is void, unfinished is unknown', () => {
+  const s = (type, hs, as, lines) => ({ header: { competitions: [{ status: { type }, competitors: [{ homeAway: 'home', score: hs, linescores: lines?.[0] }, { homeAway: 'away', score: as, linescores: lines?.[1] }] }] } });
+  assert.deepEqual(L.finalScore(s({ name: 'STATUS_FULL_TIME', completed: true }, '1', '0', [[{ displayValue: '0' }, { displayValue: '1' }], [{ displayValue: '0' }, { displayValue: '0' }]])), { ft: { h: 1, a: 0 }, ht: { h: 0, a: 0 } });
+  assert.deepEqual(L.finalScore(s({ name: 'STATUS_POSTPONED' }, '0', '0')), { void: true });
+  assert.equal(L.finalScore(s({ name: 'STATUS_SCHEDULED', completed: false }, '0', '0')), null);
+});
+
+test('tier result and track record', () => {
+  const day = { tiers: [
+    { legs: [{ result: 'won' }, { result: 'won' }, { result: 'void' }] },
+    { legs: [{ result: 'won' }, { result: 'lost' }, { result: 'pending' }] },
+    { legs: [{ result: 'won' }, { result: 'pending' }] },
+    { legs: [] },
+  ] };
+  assert.deepEqual(day.tiers.map((t) => L.tierResult(t.legs)), ['won', 'lost', 'pending', null]);
+  const r = L.trackRecord([day]);
+  assert.equal(r.legs, 5); assert.equal(r.legsWon, 4);
+  assert.equal(r.combos, 2); assert.equal(r.combosWon, 1);
+  near(r.comboRate, 0.5);
+});
+
+/* ---------- gatherCombo + the daily job, offline ---------- */
+
+const KO0 = Date.UTC(2026, 11, 27, 9, 30);
+// 14 Premier League matches with Bet365 prices that fill every tier
+const TEAMS = Array.from({ length: 14 }, (_, i) => [`Home${String.fromCharCode(65 + i)} City`, `Away${String.fromCharCode(65 + i)} Town`]);
+const PRICES = [
+  { H: 1.22, D: 6, A: 12, '1X': 1.04, X2: 4, line: 2.5, O: 1.5, U: 2.5 },
+  { H: 1.5, D: 4.2, A: 6.5, '1X': 1.12, X2: 2.6, line: 2.5, O: 1.8, U: 2 },
+  { H: 1.85, D: 3.6, A: 4.3, '1X': 1.25, X2: 1.95, line: 2.5, O: 2.2, U: 1.66 },
+  { H: 2.2, D: 3.3, A: 3.3, '1X': 1.35, X2: 1.65, line: 2.5, O: 1.95, U: 1.85 },
+];
+function upstream({ raw = {}, log = [] } = {}) {
+  return async (url) => {
+    const u = String(url);
+    log.push(u);
+    if (u.includes('raw.githubusercontent.com')) { const f = u.split('/').pop().split('?')[0]; return f in raw ? json(raw[f]) : json({}, 404); }
+    if (u.includes('espn.com') && u.includes('/scoreboard')) return json({ events: TEAMS.map(([h, a], i) => espnEvent(500 + i, h, a, KO0 + (i + 1) * 3600e3)) });
+    if (u.includes('espn.com') && u.includes('/summary')) {
+      const id = Number(new URL(u).searchParams.get('event'));
+      const i = id - 500;
+      return json(summary({ hId: `${id}1`, aId: `${id}2`, hName: TEAMS[i][0], aName: TEAMS[i][1], b365: PRICES[i % 4], ranks: [1 + (i % 5), 15 - (i % 5)] }));
+    }
+    if (u.includes('gamma-api.polymarket.com/markets')) return json([]);
+    if (u.includes('football-data.co.uk')) return new Response('Div,Date,Time,HomeTeam,AwayTeam\n');
+    if (u.includes('fantasy.premierleague.com')) return json(FPL);
+    if (u.includes('clubelo')) return json({}, 503);
+    return json({}, 404);
+  };
+}
+
+test('gatherCombo: the same data gives the same 12 legs, one per match, inside the combo day', async () => {
+  globalThis.fetch = upstream();
+  const { serverSources } = await import('../docs/js/combo-sources.js');
+  const now = KO0 + 60e3;
+  const a = await gatherCombo(serverSources(), { now });
+  const b = await gatherCombo(serverSources(), { now });
+  assert.deepEqual(a, b);
+  assert.equal(a.date, '2026-12-27');
+  assert.deepEqual(a.window, [KO0, KO0 + 86400e3]);
+  const legs = a.tiers.flatMap((t) => t.legs);
+  assert.equal(new Set(legs.map((l) => l.matchId)).size, legs.length);
+  for (const t of a.tiers) for (const l of t.legs) assert.ok(l.odds >= t.lo && l.odds <= t.hi && l.reason && l.kickoff > now);
+  assert.ok(legs.length >= 8, `${legs.length} legs`);
+  assert.deepEqual(a.tiers.map((t) => t.name), ['Easy', 'Medium', 'Hard', 'Extreme']);
+});
+
+test('daily job: publishes once (never overwrites), grades after full time, builds the index', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'combo-'));
+  globalThis.fetch = upstream();
+  const { serverSources } = await import('../docs/js/combo-sources.js');
+  const src = serverSources();
+  const t0 = KO0 + 5 * 60e3;
+  const i1 = await runDaily({ now: t0, dir, src, log: () => {} });
+  assert.equal(i1.days.length, 1);
+  assert.equal(i1.days[0].label, 'Sun 27 Dec 2026');
+  const first = await readFile(join(dir, '2026-12-27.json'), 'utf8');
+  // later the same day, with different prices upstream: the file stays as published
+  PRICES.reverse();
+  await runDaily({ now: t0 + 3600e3, dir, src, log: () => {} });
+  PRICES.reverse();
+  assert.equal(await readFile(join(dir, '2026-12-27.json'), 'utf8'), first);
+  // next day at 09:30: every match finished 2-1 (HT 1-0); yesterday is graded and a new combo is published
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/summary')) return json({ header: { competitions: [{ status: { type: { name: 'STATUS_FULL_TIME', completed: true } }, competitors: [{ homeAway: 'home', score: '2', linescores: [{ displayValue: '1' }] }, { homeAway: 'away', score: '1', linescores: [{ displayValue: '0' }] }] }] } });
+    if (u.includes('/scoreboard')) return json({ events: [] });
+    return json([], 200);
+  };
+  const i2 = await runDaily({ now: KO0 + 86400e3, dir, src, log: () => {} });
+  assert.deepEqual((await readdir(dir)).sort(), ['2026-12-27.json', '2026-12-28.json', 'index.json']);
+  const day = JSON.parse(await readFile(join(dir, '2026-12-27.json'), 'utf8'));
+  for (const t of day.tiers) for (const l of t.legs) {
+    assert.equal(l.result, L.gradeLeg(l.key, { h: 2, a: 1 }, { h: 1, a: 0 }), l.key);
+    assert.equal(l.score, '2-1');
+  }
+  assert.equal(i2.days[0].date, '2026-12-28');
+  assert.ok(i2.record.all.legs > 0);
+  assert.equal(i2.record.all.legs, day.tiers.flatMap((t) => t.legs).filter((l) => l.result !== 'void').length);
+});
+
+test('gradeDay leaves legs pending before full time and voids a match with no result after four days', async () => {
+  const day = { date: 'd', tiers: [{ legs: [{ matchId: '1', key: '1X2:H', kickoff: 0, result: 'pending' }, { matchId: '2', key: '1X2:H', kickoff: 10 * 3600e3, result: 'pending' }] }] };
+  const src = { summary: async () => ({ header: { competitions: [{ status: { type: { name: 'STATUS_SCHEDULED', completed: false } }, competitors: [] }] } }) };
+  const same = await gradeDay(day, src, 3600e3);
+  assert.equal(same, day, 'too early to check anything');
+  const later = await gradeDay(day, src, 5 * 86400e3);
+  assert.deepEqual(later.tiers[0].legs.map((l) => l.result), ['void', 'void']);
+});
+
+/* ---------- worker ---------- */
+
+const worker = async () => (await import('../docs/_worker.js')).default;
+globalThis.caches ||= { default: { match: async () => undefined, put: async () => {} } };
+const wctx = { waitUntil() {} };
+
+test('worker /api/combo serves the published file when the Action has run', async () => {
+  const id = L.comboDay(Date.now()).id;
+  const pub = { date: id, label: L.dayLabel(id), tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [], total: null }] };
+  const log = [];
+  globalThis.fetch = upstream({ raw: { [`${id}.json`]: pub }, log });
+  const w = await worker();
+  const r = await w.fetch(new Request('https://kickoff-radar.pages.dev/api/combo'), {}, wctx);
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.equal(d.published, true);
+  assert.equal(d.date, id);
+  assert.ok(!log.some((u) => u.includes('espn.com')), 'nothing recomputed');
+});
+
+test('worker /api/combo never builds in the worker (stays light) and /api/fpl is slim', async () => {
+  const realNow = Date.now;
+  Date.now = () => KO0 + 60e3;
+  try {
+    const log = [];
+    globalThis.fetch = upstream({ log });
+    const w = await worker();
+    const r = await w.fetch(new Request('https://kickoff-radar.pages.dev/api/combo'), {}, wctx);
+    assert.equal(r.status, 502);
+    assert.ok(!log.some((u) => u.includes('espn.com') || u.includes('polymarket')), 'no heavy upstream calls');
+    const f = await (await w.fetch(new Request('https://kickoff-radar.pages.dev/api/fpl'), {}, wctx)).json();
+    assert.ok(Array.isArray(f.out) && f.out.some((p) => p.name === 'Saka'));
+    assert.ok(!('elements' in f));
+  } finally { Date.now = realNow; }
+});
+
+/* ---------- Combo tab UI ---------- */
+
+test('Combo tab shows today\'s tiers, the 30-day record and a graded history day', async () => {
+  const { el, installGlobals, settle } = await import('./helpers/fake-dom.js');
+  installGlobals();
+  const id = L.comboDay(Date.now()).id;
+  const leg = (result, extra = {}) => ({ matchId: '1', home: 'Arsenal', away: 'Chelsea', homeShort: 'Arsenal', awayShort: 'Chelsea', league: 'Premier League', kickoff: Date.now() + 3600e3, key: 'DC:1X', pick: 'Double chance 1X (Arsenal or draw)', odds: 1.2, reason: 'Arsenal 4W 1D 0L in last 5 · market 84%, model 80%', result, ...extra });
+  const today = { date: id, label: L.dayLabel(id), tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg('pending'), leg('pending'), leg('pending')], total: 1.73, result: 'pending' }, { id: 'wild', name: 'Extreme', lo: 2, hi: 2.4, legs: [leg('pending', { odds: 2.1 })], total: 2.1, result: 'pending' }] };
+  const past = { date: '2026-12-20', label: 'Sun 20 Dec 2026', tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg('won', { score: '2-0' }), leg('lost')], total: 1.44, result: 'lost' }] };
+  const index = { record: { last30: { legs: 10, legsWon: 7, combos: 4, combosWon: 1, legRate: 0.7, comboRate: 0.25, days: 3 }, all: { legs: 10, legsWon: 7, combos: 4, combosWon: 1, legRate: 0.7, comboRate: 0.25, days: 3 } }, days: [{ date: id, tiers: [] }, { date: '2026-12-20', label: 'Sun 20 Dec 2026', tiers: [{ id: 'banker', name: 'Easy', result: 'lost' }] }] };
+  globalThis.fetch = upstream({ raw: { 'index.json': index, [`${id}.json`]: today, '2026-12-20.json': past } });
+  const mod = await import('../docs/js/combo.js?ui=1');
+  const root = el();
+  mod.initCombo({ root });
+  mod.showCombo();
+  await settle();
+  const list = root.querySelector('#combo-list');
+  assert.match(list.innerHTML, /Last 30 days:<\/b> 70% legs hit \(7\/10\) · 25% combos hit \(1\/4\)/);
+  assert.match(list.innerHTML, /Easy/);
+  assert.match(list.innerHTML, /each leg 2\.00–2\.40/);
+  assert.match(list.innerHTML, /Only 1 pick today/);
+  assert.match(list.innerHTML, /Double chance 1X \(Arsenal or draw\)/);
+  assert.match(list.innerHTML, /Sun 20 Dec 2026/);
+  assert.match(list.innerHTML, /History/);
+  assert.doesNotMatch(list.innerHTML, /bet365\.com|draftkings\.com|affiliate/i, 'no sportsbook links');
+  // open the past day
+  const day = el({ dataset: { date: '2026-12-20' } });
+  const head = el({ closest: (s) => (s === '.cb-hday' ? day : null) });
+  await list.fire('click', { target: { closest: (s) => (s === '.cb-hhead' ? head : null) } });
+  await settle();
+  assert.match(list.innerHTML, /✅/);
+  assert.match(list.innerHTML, /❌ Lost/);
+  assert.match(list.innerHTML, /FT 2-0/);
+});
+
+test('index.html: Combo replaces Today, Trades untouched, footer disclaimer, credit', async () => {
+  const html = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
+  assert.match(html, /data-tab="trades"[^>]*>Trades</);
+  assert.match(html, /data-tab="combo"[^>]*>Combo</);
+  assert.doesNotMatch(html, /data-tab="today"/);
+  assert.match(html, /For info only\. 18\+\. Bet responsibly\./);
+  assert.match(html, /github\.com\/Hicruben\/theopenmodel/);
+  assert.doesNotMatch(html, /bet365\.com|sportsbook\.draftkings/i);
+});

@@ -99,14 +99,14 @@ test('summary gives form, head-to-head, table and leaders', () => {
   assert.ok(s.leaders['364'].goals.name);
 });
 
-// Pedi's rule: the Trades feed stays exactly as it was; Today is added beside it
+// Pedi's rule: the Trades feed stays exactly as it was. 2026-12-27: the Combo tab replaced Today in the tab bar.
 test('Trades feed is untouched and Today has no betting picks', () => {
   const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../docs/js/app.js', import.meta.url), 'utf8');
   const today = readFileSync(new URL('../docs/js/today.js', import.meta.url), 'utf8');
   assert.match(html, /<ul id="whales" class="feed"><\/ul>/);
   assert.match(html, /data-tab="trades"[^>]*>Trades</);
-  assert.match(html, /data-tab="today"[^>]*>Today</);
+  assert.match(html, /data-tab="combo"[^>]*>Combo</);
   assert.match(app, /startPolling\(\);/);
   assert.match(app, /function tradeRow\(t\)/);
   assert.doesNotMatch(today, /safest|sure bet|lock of the day|best bet|prediction/i);
@@ -125,6 +125,6 @@ test('Today reads ESPN from the CORS-open host first, with cache-busted imports'
   const app = readFileSync(new URL('../docs/js/app.js', import.meta.url), 'utf8');
   assert.match(espn, /HOSTS = \['https:\/\/site\.web\.api\.espn\.com'/);
   assert.match(today, /espn\.js\?v=4/);
-  assert.match(app, /today\.js\?v=5/);
-  assert.match(readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), /js\/app\.js\?v=15/);
+  assert.match(app, /combo\.js\?v=1/);
+  assert.match(readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), /js\/app\.js\?v=16/);
 });

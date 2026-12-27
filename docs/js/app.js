@@ -5,7 +5,7 @@ import {
   castText, composeUrl, eventUrl, RADAR_URL, onceOk,
 } from './lib.js?v=6';
 import { composeCast } from './miniapp.js?v=3';
-import { initToday, showToday, hideToday, onMinChange } from './today.js?v=5';
+import { initCombo, showCombo, hideCombo } from './combo.js?v=1';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -217,36 +217,31 @@ $('#whales').addEventListener('click', (e) => {
   castTrade(t);
 });
 
-$('#whale-min').addEventListener('change', () => { state.trades.clear(); state.firstPoll = true; pollWhales(); onMinChange(); });
+$('#whale-min').addEventListener('change', () => { state.trades.clear(); state.firstPoll = true; pollWhales(); });
 
-/* ---------- tabs: Trades (the live feed, unchanged) and Today ---------- */
+/* ---------- tabs: Trades (the live feed, unchanged) and Combo ---------- */
 
-initToday({
-  root: $('#view-today'),
-  tradeRow,
-  observeRows,
-  castTrade,
-  getMin: () => Number($('#whale-min').value),
-});
+initCombo({ root: $('#view-combo') });
 
 function setTab(name) {
-  const today = name === 'today';
+  const combo = name === 'combo';
   document.querySelectorAll('.tabs [role="tab"]').forEach((b) => {
     const on = b.dataset.tab === name;
     b.setAttribute('aria-selected', String(on));
     b.tabIndex = on ? 0 : -1;
   });
-  $('#view-whales').hidden = today;
-  $('#view-today').hidden = !today;
-  if (today) showToday(); else hideToday();
+  $('#view-whales').hidden = combo;
+  $('#view-combo').hidden = !combo;
+  if (combo) showCombo(); else hideCombo();
   try { localStorage.setItem('kr:tab', name); } catch {}
-  if (location.hash !== (today ? '#today' : '')) history.replaceState(null, '', today ? '#today' : location.pathname + location.search);
+  if (location.hash !== (combo ? '#combo' : '')) history.replaceState(null, '', combo ? '#combo' : location.pathname + location.search);
 }
 
 document.querySelectorAll('.tabs [role="tab"]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+// the Combo tab replaced Today (2026-12-27): old #today links and saved tabs open Combo
 let startTab = 'trades';
-try { startTab = location.hash === '#today' ? 'today' : (localStorage.getItem('kr:tab') || 'trades'); } catch {}
-setTab(startTab === 'today' ? 'today' : 'trades');
+try { startTab = /^#(combo|today)$/.test(location.hash) ? 'combo' : (localStorage.getItem('kr:tab') || 'trades'); } catch {}
+setTab(startTab === 'combo' || startTab === 'today' ? 'combo' : 'trades');
 
 document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-checked', String(x === b)));

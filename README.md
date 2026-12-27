@@ -16,6 +16,7 @@
 - A football record for every wallet: resolved bets, win rate and PnL.
 - **Sharp** wallets (20+ resolved bets, 60%+ won) are highlighted, with optional browser alerts when one trades.
 - Every row is the taker side of a fill, so resting maker orders don't show up.
+- **Combo** tab: a Daily Combo published every day at 13:00 Iran time (09:30 UTC), fixed for 24 hours, with a graded public history and hit rates.
 - Runs as a Farcaster mini app too: cast the link and it opens in the feed.
 
 <p align="center"><img src="docs/img/screenshot.png" alt="Kickoff Radar feed" width="360"></p>
@@ -36,6 +37,8 @@ The app used to pull about 4 MB from gamma on every open (around 59 MB of JSON o
 - **`/api/slugs`**: league codes + known soccer slugs, ~15 KB, cached 15 min at the edge and 30 min in `localStorage`.
 - **`/api/events`** and **`/api/moneyline`**: one gamma page each (events without markets, then only the 1X2 markets) for the chosen day, slimmed to the fields the app reads, cached 90 s. Each call parses at most one gamma page, so the worker stays well inside its CPU budget.
 - **`/api/scores`**: a slim ESPN scoreboard, cached 30 s.
+- **`/api/fpl`**: Premier League injuries and suspensions from FPL, ~6 KB instead of ~1.8 MB, cached 1 h.
+- **`/api/combo`**: the current Daily Combo (the published file, else a stand-in build), cached 10 min.
 - Today refreshes every minute only while a game is live or about to kick off, otherwise every 5 minutes.
 
 If the worker can't be reached, the app makes the same calls straight to gamma (with `include_markets=false`) and ESPN, so nothing breaks; it is just heavier.
@@ -47,6 +50,25 @@ If Polymarket can't be reached directly (a network or CORS error), requests go t
 One definition, so the numbers are not a mystery:
 
 - **Football record**: a wallet's positions on football markets that have settled at 0 or 1. A bet counts as won if its total PnL is positive. For very active wallets only the most recent 2,000 closed positions are read, marked "(recent)". If a record can't be fetched it shows "—" rather than a guess. Records are cached in `localStorage` for 4 hours and fetched only for rows that scroll into view, two at a time.
+
+## Daily Combo
+
+Four tiers by decimal odds per leg: **Easy** 1.10–1.30, **Medium** 1.40–1.60, **Hard** 1.70–1.90, **Extreme** 2.00–2.40. Three matches per tier, one pick per match, and a match is used at most once across all tiers. Only matches that kick off after publish time and before 09:30 UTC the next day. If a tier has fewer than three qualifying picks, it shows what exists ("Only N picks today").
+
+How each pick's probability is made (`docs/js/combo-lib.js`):
+
+1. **Sharp market base.** 1X2 and over/under 2.5 from [football-data.co.uk](https://www.football-data.co.uk/fixtures.csv): Betfair Exchange odds, else the average of many bookmakers, with the margin removed (1/odds normalised to 1). Matches it doesn't cover use Polymarket's 1X2 and O/U 2.5 (mid of a tight book), else Bet365 or DraftKings from ESPN, also de-vigged.
+2. **Calibrated score grid.** Expected goals are fitted so a Dixon-Coles grid (rho −0.13) reproduces that 1X2 and O/U 2.5; every other market (double chance, other goal lines, BTTS, first-half goals) is read from the same grid. First-half goals use 45% of the expected goals.
+3. **Stats model.** A port of [The Open Model](https://github.com/Hicruben/theopenmodel) `lib/model.ts` (MIT) in `docs/js/model.js`: rating → expected goals → Dixon-Coles. Ratings come from ClubElo when it answers, else from ESPN's table (goal difference per game) and last-five form, with a scoring-tempo factor from the last five games.
+4. **Blend.** final = 70% market + 30% model.
+5. **Injuries** (Premier League only): FPL `bootstrap-static` absentees, weighted by each player's share of his team's top-11 points and ownership, lower that team's rating (up to 80 Elo) and add 30% of the resulting change again on top. Key absentees are named in the reason ("Arsenal: Saka out"). No injury data exists for other leagues, so nothing is said there.
+6. **Line movement.** DraftKings open → close on the moneyline and total: 30% of the implied-probability move toward the pick is added (capped at ±2 points).
+
+Picks: every leg with an offered price (lowest quote across Bet365, DraftKings and Polymarket) inside a tier's range is a candidate. Legs priced clearly worse than our probability (expected value below −5%) are dropped. Tiers take turns picking their most likely remaining leg (probabilities within 0.5 points count as a tie, broken by expected value, then the bigger competition, then a hash seeded by the combo day). Inside a tier, a second leg from the same competition is only taken when nothing else is left.
+
+Publishing and history: `.github/workflows/combo.yml` runs `scripts/combo-daily.mjs` at 09:30 UTC (and a grading-only run at 03:00 UTC). It grades every pending leg from ESPN final scores, writes the new day to `docs/data/combos/YYYY-MM-DD.json` once (never overwritten) and rebuilds `docs/data/combos/index.json` with hit rates. The app reads those files from raw.githubusercontent.com, so no deploy is needed. If today's file isn't there yet, `/api/combo` on the Pages worker builds a stand-in and keeps it until the combo day ends.
+
+For info only. 18+. Bet responsibly. No sportsbook links.
 
 ## Run locally
 

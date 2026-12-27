@@ -1,0 +1,727 @@
+// Daily Combo: pure helpers. No DOM, no fetch, so node --test and the worker can both use them.
+// Probability per leg = 70% sharp market (de-vigged, Dixon-Coles grid fitted to it) + 30% stats model,
+// then an FPL injury nudge and a DraftKings line-movement nudge. Legs are chosen by that final probability.
+import { marketsFromXg, scoreGridXg, xgFromRatings } from './model.js?v=1';
+import { teamSim, parseSummary } from './today-lib.js?v=2';
+
+/* ---------- tiers ---------- */
+
+export const TIERS = [
+  { id: 'banker', name: 'Easy', lo: 1.10, hi: 1.30 },
+  { id: 'value', name: 'Medium', lo: 1.40, hi: 1.60 },
+  { id: 'bold', name: 'Hard', lo: 1.70, hi: 1.90 },
+  { id: 'wild', name: 'Extreme', lo: 2.00, hi: 2.40 },
+];
+export const LEGS_PER_TIER = 3;
+export const WINDOW_MS = 24 * 3600e3;
+export const W_MARKET = 0.7;      // weight of the sharp market in the final probability
+export const W_MODEL = 0.3;       // weight of the stats model
+export const MIN_EV = -0.05;      // a leg whose offered price is clearly worse than our probability is dropped
+const P_TIE = 0.005;              // probabilities this close are a tie, broken by edge
+
+export const inTier = (odds, t) => Number.isFinite(odds) && odds >= t.lo - 1e-9 && odds <= t.hi + 1e-9;
+
+/* ---------- odds ---------- */
+
+const r2 = (x) => Math.round(x * 100) / 100;
+
+/** "21/20" -> 2.05, "EVS" -> 2. Anything unreadable -> null. */
+export function fracToDec(s) {
+  const t = String(s ?? '').trim().toLowerCase();
+  if (t === 'evs' || t === 'evens' || t === 'even') return 2;
+  const m = t.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+  if (!m || !(Number(m[2]) > 0)) return null;
+  return 1 + Number(m[1]) / Number(m[2]);
+}
+
+/** American moneyline -> decimal: +105 -> 2.05, -155 -> 1.645. */
+export function amerToDec(v) {
+  const n = Number(String(v ?? '').replace(/^\+/, ''));
+  if (!Number.isFinite(n) || Math.abs(n) < 100) return null;
+  return n > 0 ? 1 + n / 100 : 1 + 100 / -n;
+}
+
+/** Polymarket price (0..1) -> decimal odds. */
+export function priceToDec(p) {
+  const n = Number(p);
+  return n > 0 && n < 1 ? 1 / n : null;
+}
+
+export const implied = (dec) => (dec > 1 ? 1 / dec : null);
+
+/** Normalise 1/odds so they sum to 1 (removes the bookmaker margin). Null if any price is missing. */
+export function devig(odds) {
+  const inv = odds.map((o) => (Number(o) > 1 ? 1 / Number(o) : NaN));
+  if (inv.some((x) => !Number.isFinite(x))) return null;
+  const s = inv.reduce((a, b) => a + b, 0);
+  return inv.map((x) => x / s);
+}
+
+/**
+ * Tradable price of a Polymarket market's first outcome (Yes / Over), or null if illiquid:
+ * no two-sided book, a spread wider than 5c, under $500 liquidity, or not accepting orders.
+ */
+export function pmPrice(m, { maxSpread = 0.05, minLiq = 500 } = {}) {
+  if (!m || m.closed || m.acceptingOrders === false) return null;
+  const bid = Number(m.bestBid), ask = Number(m.bestAsk);
+  if (!(bid > 0) || !(ask < 1) || !(ask > bid) || ask - bid > maxSpread + 1e-9) return null;
+  if (!(Number(m.liquidityNum ?? m.liquidity) >= minLiq)) return null;
+  return (bid + ask) / 2;
+}
+
+/* ---------- determinism ---------- */
+
+export const utcDate = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+/** FNV-1a, so ties break the same way for everyone on a given UTC date. */
+export function hash32(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+
+/* ---------- leg keys ---------- */
+// 1X2:H|D|A  DC:1X|X2|12  DNB:H|A  OU:<line>:O|U  H1OU:<line>:O|U  BTTS:Y|N
+
+export function legLabel(key, home, away) {
+  const [k, a, b] = key.split(':');
+  if (k === '1X2') return a === 'H' ? `${home} to win` : a === 'A' ? `${away} to win` : 'Draw';
+  if (k === 'DC') return { '1X': `Double chance 1X (${home} or draw)`, X2: `Double chance X2 (${away} or draw)`, 12: 'Double chance 12 (no draw)' }[a];
+  if (k === 'DNB') return `Draw no bet: ${a === 'H' ? home : away}`;
+  if (k === 'OU') return `${b === 'O' ? 'Over' : 'Under'} ${a} goals`;
+  if (k === 'H1OU') return `1st half ${b === 'O' ? 'over' : 'under'} ${a} goals`;
+  if (k === 'BTTS') return `Both teams to score: ${a === 'Y' ? 'yes' : 'no'}`;
+  return key;
+}
+
+export const marketName = (key) => ({ '1X2': 'Match result', DC: 'Double chance', DNB: 'Draw no bet', OU: 'Total goals', H1OU: '1st half goals', BTTS: 'Both teams to score' }[key.split(':')[0]] || '');
+
+/** Probability of a leg from a marketsFromXg() result. */
+export function legProb(key, mk) {
+  const [k, a, b] = key.split(':');
+  if (k === '1X2') return a === 'H' ? mk.home : a === 'A' ? mk.away : mk.draw;
+  if (k === 'DC') return a === '1X' ? mk.dc1x : a === 'X2' ? mk.dcx2 : mk.dc12;
+  if (k === 'DNB') return a === 'H' ? mk.dnbHome : mk.dnbAway;
+  if (k === 'BTTS') return a === 'Y' ? mk.btts : 1 - mk.btts;
+  if (k === 'OU' || k === 'H1OU') {
+    const p = (k === 'OU' ? mk.over : mk.over1h)[a];
+    if (p == null) return null;
+    return b === 'O' ? p : 1 - p;
+  }
+  return null;
+}
+
+/** Result of a leg from the final (and, for 1st-half legs, half-time) score: 'won' | 'lost' | 'void' | null (unknown). */
+export function gradeLeg(key, ft, ht) {
+  if (!ft || !Number.isFinite(ft.h) || !Number.isFinite(ft.a)) return null;
+  const { h, a } = ft;
+  const [k, x, y] = key.split(':');
+  const res = (ok) => (ok ? 'won' : 'lost');
+  if (k === '1X2') return res(x === 'H' ? h > a : x === 'A' ? a > h : h === a);
+  if (k === 'DC') return res(x === '1X' ? h >= a : x === 'X2' ? a >= h : h !== a);
+  if (k === 'DNB') return h === a ? 'void' : res(x === 'H' ? h > a : a > h);
+  if (k === 'BTTS') return res((h > 0 && a > 0) === (x === 'Y'));
+  if (k === 'OU') return res((h + a > Number(x)) === (y === 'O'));
+  if (k === 'H1OU') {
+    if (!ht || !Number.isFinite(ht.h) || !Number.isFinite(ht.a)) return null;
+    return res((ht.h + ht.a > Number(x)) === (y === 'O'));
+  }
+  return null;
+}
+
+/* ---------- offered prices ---------- */
+
+const isHalfLine = (l) => Number.isFinite(l) && Math.abs((l * 2) % 2) === 1; // 1.5, 2.5 ... never 2.75 or 3
+
+/** Offered prices from an ESPN summary: Bet365 (fractional) and DraftKings (american). [{key, odds, src}] */
+export function espnOffers(summary) {
+  const out = [];
+  const odds = summary?.odds || [];
+  const b365 = odds.find((o) => /bet ?365/i.test(o.provider?.name || ''));
+  const t = b365?.bettingOdds?.teamOdds;
+  if (t) {
+    const add = (key, f) => { const d = fracToDec(f?.value); if (d) out.push({ key, odds: d, src: 'Bet365' }); };
+    add('1X2:H', t.preMatchFullTimeResultHome); add('1X2:D', t.preMatchFullTimeResultDraw); add('1X2:A', t.preMatchFullTimeResultAway);
+    add('DC:1X', t.preMatchDoubleChanceHomeOrDraw); add('DC:X2', t.preMatchDoubleChanceDrawOrAway); add('DC:12', t.preMatchDoubleChanceHomeOrAway);
+    const line = Number(t.preMatchOverUnderHandicap?.value);
+    if (isHalfLine(line)) { add(`OU:${line}:O`, t.preMatchGoalLineOver); add(`OU:${line}:U`, t.preMatchGoalLineUnder); }
+  }
+  const dk = odds.find((o) => /draftkings/i.test(o.provider?.name || ''));
+  if (dk) {
+    const add = (key, v) => { const d = amerToDec(v); if (d) out.push({ key, odds: d, src: 'DraftKings' }); };
+    const ml = dk.moneyline;
+    add('1X2:H', ml?.home?.close?.odds ?? dk.homeTeamOdds?.moneyLine);
+    add('1X2:A', ml?.away?.close?.odds ?? dk.awayTeamOdds?.moneyLine);
+    add('1X2:D', ml?.draw?.close?.odds ?? dk.drawOdds?.moneyLine);
+    const line = Number(String(dk.total?.over?.close?.line ?? dk.overUnder ?? '').replace(/^[ou]/i, ''));
+    if (isHalfLine(line)) { add(`OU:${line}:O`, dk.total?.over?.close?.odds ?? dk.overOdds); add(`OU:${line}:U`, dk.total?.under?.close?.odds ?? dk.underOdds); }
+  }
+  return out;
+}
+
+/** DraftKings open -> close movement in implied probability: {ml:{home,draw,away}, over, under}; positive = shortened. */
+export function lineMoves(summary) {
+  const dk = (summary?.odds || []).find((o) => /draftkings/i.test(o.provider?.name || ''));
+  if (!dk) return null;
+  const mv = (side) => {
+    const o = implied(amerToDec(side?.open?.odds)), c = implied(amerToDec(side?.close?.odds));
+    return o && c ? c - o : 0;
+  };
+  const sameLine = String(dk.total?.over?.open?.line || '') === String(dk.total?.over?.close?.line || '');
+  return {
+    ml: { home: mv(dk.moneyline?.home), draw: mv(dk.moneyline?.draw), away: mv(dk.moneyline?.away) },
+    over: sameLine ? mv(dk.total?.over) : 0,
+    under: sameLine ? mv(dk.total?.under) : 0,
+  };
+}
+
+/** How far the line moved toward a leg (positive) or against it (negative), in implied probability. */
+export function moveToward(key, mv) {
+  if (!mv) return 0;
+  const [k, a, b] = key.split(':');
+  const { home, draw, away } = mv.ml;
+  if (k === '1X2') return a === 'H' ? home : a === 'A' ? away : draw;
+  if (k === 'DC') return a === '1X' ? -away : a === 'X2' ? -home : -draw;
+  if (k === 'DNB') return a === 'H' ? home - away : away - home;
+  if (k === 'OU') return b === 'O' ? mv.over : mv.under;
+  if (k === 'H1OU') return 0.5 * (b === 'O' ? mv.over : mv.under);
+  if (k === 'BTTS') return 0.5 * (a === 'Y' ? mv.over : mv.under);
+  return 0;
+}
+
+export const lineNudge = (move) => Math.max(-0.02, Math.min(0.02, 0.3 * move));
+
+/** Slim Polymarket market for the combo (keeps the worker's memory small). */
+export const slimPm = (m) => ({
+  type: m.sportsMarketType,
+  title: m.groupItemTitle || '',
+  line: m.line != null ? Number(m.line) : null,
+  outcomes: m.outcomes,
+  price: pmPrice(m),
+  eventId: String(m.events?.[0]?.id ?? ''),
+  eventTitle: m.events?.[0]?.title || '',
+  kickoff: Date.parse(String(m.gameStartTime || '').replace(' ', 'T').replace(/\+00$/, 'Z')) || null,
+});
+
+/** Offered prices from slim Polymarket markets of one match, plus its implied 1X2 / O/U 2.5 when liquid. */
+export function pmOffers(markets, home, away) {
+  const out = [];
+  const ml = { H: null, D: null, A: null };
+  let over25 = null;
+  for (const m of markets) {
+    if (m.price == null) continue;
+    const add = (key, p) => { const d = priceToDec(p); if (d) out.push({ key, odds: d, src: 'Polymarket' }); };
+    if (m.type === 'moneyline') {
+      let side;
+      if (/^draw/i.test(m.title)) side = 'D';
+      else {
+        const sh = teamSim(m.title, home), sa = teamSim(m.title, away);
+        side = sh > sa ? 'H' : sa > sh ? 'A' : null;
+      }
+      if (!side) continue;
+      ml[side] = m.price;
+      add(`1X2:${side}`, m.price);
+    } else if ((m.type === 'totals' || m.type === 'first_half_totals') && isHalfLine(m.line)) {
+      const k = m.type === 'totals' ? 'OU' : 'H1OU';
+      add(`${k}:${m.line}:O`, m.price); add(`${k}:${m.line}:U`, 1 - m.price);
+      if (k === 'OU' && m.line === 2.5) over25 = m.price;
+    } else if (m.type === 'both_teams_to_score') {
+      add('BTTS:Y', m.price); add('BTTS:N', 1 - m.price);
+    }
+  }
+  const s = ml.H != null && ml.D != null && ml.A != null ? ml.H + ml.D + ml.A : 0;
+  return { offers: out, x12: s > 0 ? [ml.H / s, ml.D / s, ml.A / s] : null, over25 };
+}
+
+/** Lowest offered price per leg (the most conservative quote) -> Map(key -> {odds, src}). */
+export function bestOffers(list) {
+  const m = new Map();
+  for (const o of list) {
+    if (!(o.odds > 1)) continue;
+    const c = m.get(o.key);
+    if (!c || o.odds < c.odds) m.set(o.key, { odds: o.odds, src: o.src });
+  }
+  return m;
+}
+
+/* ---------- football-data.co.uk ---------- */
+
+/** Minimal CSV parser (football-data has no quoted fields, but quotes are handled anyway). */
+export function parseCsv(text) {
+  const rows = [];
+  for (const line of String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const cells = [];
+    let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+      else if (c === '"') q = true; else if (c === ',') { cells.push(cur); cur = ''; } else cur += c;
+    }
+    cells.push(cur);
+    rows.push(cells);
+  }
+  if (!rows.length) return [];
+  const head = rows[0].map((h) => h.trim());
+  return rows.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()])));
+}
+
+/** UK wall-clock time ("27/12/2026", "16:30") -> UTC ms (handles GMT/BST). */
+export function londonToUtc(date, time) {
+  const m = String(date).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  const t = String(time || '12:00').match(/^(\d{1,2}):(\d{2})/);
+  if (!m || !t) return null;
+  const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  const guess = Date.UTC(y, Number(m[2]) - 1, Number(m[1]), Number(t[1]), Number(t[2]));
+  const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const [hh, mm] = fmt.format(guess).split(':').map(Number);
+  const off = ((hh * 60 + mm) - (Number(t[1]) * 60 + Number(t[2])) + 1440) % 1440; // 0 or 60
+  return guess - (off > 720 ? off - 1440 : off) * 60e3;
+}
+
+/** Sharp 1X2 and O/U 2.5 from one football-data row: Betfair Exchange de-vigged, else the market average. */
+export function sharpFromFd(row) {
+  const num = (k) => Number(row[k]);
+  const x12 = devig([num('BFEH'), num('BFED'), num('BFEA')]);
+  const x12Avg = devig([num('AvgH'), num('AvgD'), num('AvgA')]);
+  const ou = devig([num('BFE>2.5'), num('BFE<2.5')]);
+  const ouAvg = devig([num('Avg>2.5'), num('Avg<2.5')]);
+  return {
+    x12: x12 || x12Avg, x12Src: x12 ? 'Betfair Exchange' : x12Avg ? 'market average' : null,
+    over25: ou ? ou[0] : ouAvg ? ouAvg[0] : null, ouSrc: ou ? 'Betfair Exchange' : ouAvg ? 'market average' : null,
+  };
+}
+
+/* ---------- pairing names across sources ---------- */
+
+/** Best ESPN match for a pair of team names near a kickoff (both teams must agree), or null. */
+export function findMatch(matches, home, away, kickoff, maxGapMs = 3 * 3600e3) {
+  let best = null, bestS = 0;
+  for (const m of matches) {
+    if (Number.isFinite(kickoff) && Math.abs(m.kickoff - kickoff) > maxGapMs) continue;
+    const s = Math.min(teamSim(m.home.name, home), teamSim(m.away.name, away));
+    const sw = Math.min(teamSim(m.home.name, away), teamSim(m.away.name, home));
+    const score = Math.max(s, sw) * 10 - (Number.isFinite(kickoff) ? Math.abs(m.kickoff - kickoff) / 3600e3 : 0);
+    if (Math.max(s, sw) > 0 && score > bestS) { best = m; bestS = score; }
+  }
+  return best;
+}
+
+/* ---------- FPL injuries (Premier League only) ---------- */
+
+const FPL_ALIAS = {
+  'man utd': 'Manchester United', 'man city': 'Manchester City', spurs: 'Tottenham Hotspur',
+  "nott'm forest": 'Nottingham Forest', wolves: 'Wolverhampton Wanderers', 'sheffield utd': 'Sheffield United',
+};
+export const fplTeamName = (n) => FPL_ALIAS[String(n || '').toLowerCase()] || n;
+
+/**
+ * bootstrap-static -> {teams, out}: players unavailable or doubtful, each with a key-player weight
+ * (60% share of their team's top-11 FPL points, 40% share of the team's top-11 ownership).
+ * 'u' (unavailable) players who left on loan or transfer are not injuries and are skipped.
+ */
+export function slimFpl(d) {
+  const teams = (d?.teams || []).map((t) => ({ id: t.id, name: fplTeamName(t.name), short: t.short_name }));
+  const byTeam = new Map();
+  for (const e of d?.elements || []) {
+    if (!byTeam.has(e.team)) byTeam.set(e.team, []);
+    byTeam.get(e.team).push(e);
+  }
+  const out = [];
+  for (const [team, list] of byTeam) {
+    const top = (f) => list.map(f).sort((a, b) => b - a).slice(0, 11).reduce((s, x) => s + x, 0) || 1;
+    const pts = top((e) => Math.max(0, Number(e.total_points) || 0));
+    const sel = top((e) => Number(e.selected_by_percent) || 0);
+    for (const e of list) {
+      if (!['i', 's', 'd', 'u'].includes(e.status)) continue;
+      if (e.status === 'u' && /join|loan|transfer|left the club|permanent/i.test(e.news || '')) continue;
+      const weight = 0.6 * Math.max(0, Number(e.total_points) || 0) / pts + 0.4 * (Number(e.selected_by_percent) || 0) / sel;
+      if (weight < 0.02) continue;
+      const chance = e.chance_of_playing_next_round == null ? (e.status === 'd' ? 50 : 0) : Number(e.chance_of_playing_next_round);
+      out.push({ team, name: e.web_name, status: e.status, chance, news: String(e.news || '').slice(0, 80), weight: Math.round(weight * 1000) / 1000 });
+    }
+  }
+  return { teams, out };
+}
+
+/** A team's absentees from slim FPL data: {missing (weighted, 0..), names: ["Saka out", ...]}. */
+export function teamAbsences(fpl, teamName) {
+  if (!fpl?.teams?.length) return null;
+  let best = null, bs = 0;
+  for (const t of fpl.teams) { const s = teamSim(teamName, t.name); if (s > bs) { best = t; bs = s; } }
+  if (!best) return null;
+  const list = fpl.out.filter((p) => p.team === best.id).sort((a, b) => b.weight - a.weight);
+  let missing = 0;
+  const names = [];
+  for (const p of list) {
+    const gone = 1 - Math.max(0, Math.min(100, p.chance)) / 100;
+    missing += p.weight * gone;
+    if (p.weight >= 0.05 && gone >= 0.5 && names.length < 2) names.push(`${p.name} ${p.status === 's' ? 'suspended' : gone >= 1 ? 'out' : 'doubtful'}`);
+  }
+  return { missing, names };
+}
+
+export const injuryElo = (missing) => Math.min(80, 300 * (missing || 0));
+
+/* ---------- ClubElo ---------- */
+
+/** ClubElo CSV (Rank,Club,Country,Level,Elo,From,To) -> [{club, country, elo}]. */
+export function parseClubElo(text) {
+  return parseCsv(text).map((r) => ({ club: r.Club, country: r.Country, elo: Number(r.Elo) })).filter((r) => r.club && r.elo > 0);
+}
+
+export function eloFor(list, teamName) {
+  let best = null, bs = 0;
+  for (const r of list || []) { const s = teamSim(teamName, r.club); if (s > bs) { best = r; bs = s; } }
+  return best ? best.elo : null;
+}
+
+/* ---------- team stats from an ESPN summary ---------- */
+
+const goalsOf = (g, home) => {
+  const m = String(g.score || '').match(/(\d+)\s*-\s*(\d+)/);
+  if (!m) return null;
+  const [hs, as] = [Number(m[1]), Number(m[2])]; // ESPN scores read home-away
+  return home ? { f: hs, a: as } : { f: as, a: hs };
+};
+
+/** Form, last-5 goals and table position for both teams of a match. */
+export function teamStats(summary, m) {
+  const S = parseSummary(summary, m.home.id, m.away.id);
+  const one = (t) => {
+    const games = S.form[t.id] || [];
+    let w = 0, d = 0, l = 0, gf = 0, ga = 0, n = 0, scored = 0;
+    const scores = [];
+    for (const g of games) {
+      if (g.result === 'W') w++; else if (g.result === 'D') d++; else if (g.result === 'L') l++;
+      const x = goalsOf(g, g.home);
+      if (x) { gf += x.f; ga += x.a; n++; if (x.f > 0) scored++; scores.push(x); }
+    }
+    const row = S.table?.rows.find((r) => r.id === t.id);
+    const gp = Number(row?.gp) || 0;
+    return {
+      w, d, l, n, gf, ga, scored, scores,
+      rank: row ? Number(row.rank) : null, gp,
+      gdpg: gp ? Number(String(row.gd).replace('+', '')) / gp : null,
+      ppg: gp ? Number(row.pts) / gp : null,
+    };
+  };
+  const h2h = { n: S.h2h.length, homeWins: 0, awayWins: 0, draws: 0 };
+  for (const g of S.h2h) {
+    if (!g.winnerId) h2h.draws++;
+    else if (g.winnerId === m.home.id) h2h.homeWins++;
+    else if (g.winnerId === m.away.id) h2h.awayWins++;
+  }
+  return { home: one(m.home), away: one(m.away), h2h, tableSize: S.table?.size || 0 };
+}
+
+/**
+ * Stats rating for the Open Model when ClubElo is unavailable: an Elo-like number from the season's goal
+ * difference per game (shrunk toward 0 for few games) and the last five games' goal difference.
+ */
+export function pseudoElo(s) {
+  if (!s) return null;
+  const season = s.gdpg != null ? s.gdpg * (s.gp / (s.gp + 5)) : null;
+  const form = s.n ? (s.gf - s.ga) / s.n : null;
+  if (season == null && form == null) return null;
+  return 1500 + 110 * (season ?? 0) + 60 * (form ?? 0) * (season == null ? 1.5 : 1);
+}
+
+/** Scoring tempo from the last five games of both teams (1 = average), half-shrunk toward 1. */
+export function tempo(st) {
+  const n = st.home.n + st.away.n;
+  if (!n) return 1;
+  const perGame = (st.home.gf + st.home.ga + st.away.gf + st.away.ga) / n;
+  return Math.max(0.85, Math.min(1.2, 1 + (perGame / 2.7 - 1) * 0.5));
+}
+
+/* ---------- fitting the score grid to the market ---------- */
+
+function fastProbs(lambda, mu) {
+  const g = scoreGridXg(lambda, mu);
+  let h = 0, a = 0, u = 0;
+  for (let i = 0; i < g.length; i++) for (let j = 0; j < g.length; j++) {
+    const v = g[i][j];
+    if (i > j) h += v; else if (i < j) a += v;
+    if (i + j <= 2) u += v;
+  }
+  return { h, a, o: 1 - u };
+}
+
+/**
+ * Expected goals whose Dixon-Coles grid best reproduces the market's 1X2 (and O/U 2.5 when given).
+ * Coarse grid search, then a fine local search. Without an O/U price the total is held near `totalHint`.
+ */
+export function fitXg(x12, over25, totalHint = 2.6) {
+  const [pH, , pA] = x12;
+  const err = (l, m) => {
+    const p = fastProbs(l, m);
+    const e = (p.h - pH) ** 2 + (p.a - pA) ** 2;
+    return over25 != null ? e + (p.o - over25) ** 2 : e + 0.002 * (l + m - totalHint) ** 2;
+  };
+  let best = [1.35, 1.1], be = Infinity;
+  for (let l = 0.2; l <= 4.01; l += 0.2) for (let m = 0.2; m <= 4.01; m += 0.2) {
+    const e = err(l, m);
+    if (e < be) { be = e; best = [l, m]; }
+  }
+  for (const step of [0.1, 0.05, 0.02, 0.01]) {
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (const [dl, dm] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
+        const l = best[0] + dl, m = best[1] + dm;
+        if (l < 0.1 || m < 0.1) continue;
+        const e = err(l, m);
+        if (e < be - 1e-12) { be = e; best = [l, m]; moved = true; }
+      }
+    }
+  }
+  return { lambda: best[0], mu: best[1], err: be };
+}
+
+/* ---------- one match -> priced candidate legs ---------- */
+
+/**
+ * Every leg of one match with an offered price, each with its final probability.
+ * ctx: { match, summary, sharp ({x12, over25, src}), pm ({offers, x12, over25}), fpl, elo (ClubElo list) }
+ */
+export function analyseMatch(ctx) {
+  const { summary } = ctx;
+  let m = ctx.match;
+  const lg = summary?.header?.league?.name;
+  if (m.league.order === 999 && lg) m = { ...m, league: { ...m.league, name: lg } }; // a competition LEAGUES doesn't list
+  const st = summary ? teamStats(summary, m) : null;
+  const espn = summary ? espnOffers(summary) : [];
+  const pm = ctx.pm || { offers: [], x12: null, over25: null };
+  const offers = bestOffers([...espn, ...pm.offers]);
+  if (!offers.size) return null;
+
+  // sharp base: football-data (Betfair, then average) > Polymarket > Bet365 / DraftKings, all de-vigged
+  let x12 = ctx.sharp?.x12 || null, src = ctx.sharp?.x12Src || null;
+  let over25 = ctx.sharp?.over25 ?? null;
+  if (!x12 && pm.x12) { x12 = pm.x12; src = 'Polymarket'; }
+  if (over25 == null && pm.over25 != null) over25 = pm.over25;
+  const quote = (key, s) => espn.find((o) => o.key === key && o.src === s)?.odds;
+  for (const s of ['Bet365', 'DraftKings']) {
+    if (!x12) { const v = devig([quote('1X2:H', s), quote('1X2:D', s), quote('1X2:A', s)]); if (v) { x12 = v; src = s; } }
+    if (over25 == null) { const v = devig([quote('OU:2.5:O', s), quote('OU:2.5:U', s)]); if (v) over25 = v[0]; }
+  }
+  if (!x12) return null;
+
+  // stats model (The Open Model): ClubElo when we have it, else ratings from the table and form
+  const inj = m.league.id === 700 && ctx.fpl ? { home: teamAbsences(ctx.fpl, m.home.name), away: teamAbsences(ctx.fpl, m.away.name) } : { home: null, away: null };
+  const eH = eloFor(ctx.elo, m.home.name), eA = eloFor(ctx.elo, m.away.name);
+  let rH = eH, rA = eA, ratingSrc = 'ClubElo';
+  if (rH == null || rA == null) { rH = pseudoElo(st?.home); rA = pseudoElo(st?.away); ratingSrc = 'table and form'; }
+  const hasModel = rH != null && rA != null;
+  const tp = st ? tempo(st) : 1;
+  let model = null, modelNoInj = null;
+  if (hasModel) {
+    const base = xgFromRatings(rH, rA);
+    modelNoInj = marketsFromXg(base.lambda * tp, base.mu * tp);
+    const adj = xgFromRatings(rH - injuryElo(inj.home?.missing), rA - injuryElo(inj.away?.missing));
+    model = marketsFromXg(adj.lambda * tp, adj.mu * tp);
+  }
+
+  const fit = fitXg(x12, over25, hasModel ? model.xgHome + model.xgAway : 2.6);
+  const mkt = marketsFromXg(fit.lambda, fit.mu);
+  const mv = summary ? lineMoves(summary) : null;
+
+  const legs = [];
+  for (const [key, off] of offers) {
+    const pM = legProb(key, mkt);
+    if (pM == null) continue;
+    const pS = model ? legProb(key, model) : null;
+    const pS0 = modelNoInj ? legProb(key, modelNoInj) : null;
+    const injury = pS != null && pS0 != null ? 0.3 * (pS - pS0) : 0;
+    const move = moveToward(key, mv);
+    let p = pS != null ? W_MARKET * pM + W_MODEL * pS : pM;
+    p = Math.max(0.01, Math.min(0.99, p + injury + lineNudge(move)));
+    legs.push({
+      key, odds: r2(off.odds), src: off.src,
+      prob: p, market: pM, model: pS, injury, move,
+      ev: p * off.odds - 1,
+    });
+  }
+  return { match: m, legs, st, inj, sharpSrc: src, ratingSrc: hasModel ? ratingSrc : null, xg: [fit.lambda, fit.mu] };
+}
+
+/* ---------- reasons ---------- */
+
+const pct = (p) => `${Math.round(p * 100)}%`;
+const ord = (n) => { const t = n % 100, u = n % 10; return `${n}${t >= 11 && t <= 13 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th'}`; };
+
+/** One short line explaining a leg from the stats behind it. */
+export function reasonFor(leg, a) {
+  const m = a.match, st = a.st;
+  const [k, x, y] = leg.key.split(':');
+  const bits = [];
+  const form = (s, name) => (s?.n ? `${name} ${s.w}W ${s.d}D ${s.l}L in last ${s.w + s.d + s.l}` : '');
+  const table = () => (st?.home.rank && st?.away.rank ? `${ord(st.home.rank)} v ${ord(st.away.rank)} in the table` : '');
+  // how many of each side's last games would have landed this leg
+  const hits = (label, test) => {
+    if (!st?.home.n || !st?.away.n) return '';
+    const c = (s) => s.scores.filter(test).length;
+    return `${label} in ${c(st.home)}/${st.home.n} ${m.home.short} and ${c(st.away)}/${st.away.n} ${m.away.short} games`;
+  };
+  if (k === '1X2' && x === 'D') bits.push(st?.h2h.n ? `${st.h2h.draws} draws in last ${st.h2h.n} meetings` : table());
+  else if (k === '1X2' || k === 'DNB' || (k === 'DC' && x !== '12')) {
+    const home = k === 'DC' ? x === '1X' : x === 'H';
+    bits.push(form(home ? st?.home : st?.away, home ? m.home.short : m.away.short));
+    bits.push(table());
+  } else if (k === 'DC') bits.push(st?.h2h.n ? `${st.h2h.n - st.h2h.draws} of last ${st.h2h.n} meetings had a winner` : table());
+  else if (k === 'OU') {
+    const line = Number(x);
+    bits.push(hits(`${y === 'O' ? 'Over' : 'Under'} ${x}`, (g) => (g.f + g.a > line) === (y === 'O')));
+  } else if (k === 'BTTS') bits.push(hits(x === 'Y' ? 'Both scored' : 'A clean sheet', (g) => (g.f > 0 && g.a > 0) === (x === 'Y')));
+  else if (k === 'H1OU' && st?.home.n && st?.away.n) {
+    const g = (s) => ((s.gf + s.ga) / s.n).toFixed(1);
+    bits.push(`${m.home.short} games avg ${g(st.home)} goals, ${m.away.short} ${g(st.away)}`);
+  }
+  for (const [side, t] of [['home', m.home], ['away', m.away]]) {
+    const names = a.inj[side]?.names || [];
+    if (names.length) bits.push(`${t.short}: ${names.join(', ')}`);
+  }
+  if (Math.abs(leg.move) >= 0.015) bits.push(leg.move > 0 ? 'line moving our way' : 'line moving against');
+  bits.push(`market ${pct(leg.market)}${leg.model != null ? `, model ${pct(leg.model)}` : ''}`);
+  return bits.filter(Boolean).join(' · ');
+}
+
+/* ---------- selection ---------- */
+
+/** Best-first order: final probability, then edge, then the bigger league, then a daily seeded tie-break. */
+export function legOrder(seed) {
+  return (x, y) => (Math.abs(y.prob - x.prob) > P_TIE ? y.prob - x.prob : 0)
+    || (y.ev - x.ev)
+    || (x.leagueOrder - y.leagueOrder)
+    || (hash32(`${seed}|${x.matchId}|${x.key}`) - hash32(`${seed}|${y.matchId}|${y.key}`));
+}
+
+/**
+ * Pick up to 3 legs per tier, one leg per match across all tiers. Tiers take turns (Easy, Medium, Hard, Extreme),
+ * each taking its most likely remaining leg; inside a tier a second leg from the same competition is only taken
+ * when nothing from another competition is left (fewer correlated legs).
+ */
+export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER } = {}) {
+  const pools = tiers.map((t) => {
+    const c = [];
+    for (const a of analyses) {
+      if (!a) continue;
+      for (const l of a.legs) {
+        if (!inTier(l.odds, t) || l.ev < MIN_EV) continue;
+        c.push({ ...l, matchId: a.match.id, leagueOrder: a.match.league.order, leagueKey: a.match.league.id || a.match.league.name, a });
+      }
+    }
+    return c.sort(legOrder(seed));
+  });
+  const used = new Set();
+  const picks = tiers.map(() => []);
+  for (let round = 0; round < perTier; round++) {
+    tiers.forEach((t, i) => {
+      if (picks[i].length >= perTier) return;
+      const leagues = new Set(picks[i].map((l) => l.leagueKey));
+      const free = pools[i].filter((l) => !used.has(l.matchId));
+      const pick = free.find((l) => !leagues.has(l.leagueKey)) || free[0];
+      if (!pick) return;
+      used.add(pick.matchId);
+      picks[i].push(pick);
+    });
+  }
+  return tiers.map((t, i) => {
+    const legs = picks[i].map((l) => outLeg(l));
+    const total = legs.reduce((p, l) => p * l.odds, 1);
+    const prob = legs.reduce((p, l) => p * l.prob, 1);
+    return { id: t.id, name: t.name, lo: t.lo, hi: t.hi, legs, total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null, short: legs.length < perTier ? legs.length : 0 };
+  });
+}
+
+function outLeg(l) {
+  const m = l.a.match;
+  return {
+    matchId: m.id, league: m.league.name, home: m.home.name, away: m.away.name, homeShort: m.home.short, awayShort: m.away.short,
+    kickoff: m.kickoff, key: l.key, market: marketName(l.key), pick: legLabel(l.key, m.home.short, m.away.short),
+    odds: l.odds, src: l.src, prob: Math.round(l.prob * 1000) / 1000, ev: Math.round(l.ev * 1000) / 1000,
+    reason: reasonFor(l, l.a),
+  };
+}
+
+/**
+ * The combo day: a new combo is published every day at 09:30 UTC (13:00 Iran time; Asia/Tehran has no DST)
+ * and covers kickoffs until 09:30 UTC the next day. id = the UTC date the window starts on.
+ */
+export const PUBLISH_UTC = { h: 9, m: 30 };
+export function comboDay(now) {
+  const d = new Date(now);
+  let start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), PUBLISH_UTC.h, PUBLISH_UTC.m);
+  if (now < start) start -= 86400e3;
+  return { id: utcDate(start), start, end: start + 86400e3 };
+}
+
+/** Matches the combo may use: not started, kicking off after `now` and before `end`, not postponed. */
+export function eligible(m, now, end = now + WINDOW_MS) {
+  return m.state === 'pre' && m.kickoff > now && m.kickoff < end && !/POSTPONED|CANCELED|CANCELLED|ABANDONED|DELAYED/.test(m.statusName || '');
+}
+
+/* ---------- grading and track record ---------- */
+
+/** "2026-12-27" -> "Sun 27 Dec 2026" (the combo day's own date, not the reader's). */
+export function dayLabel(id) {
+  const t = Date.parse(`${id}T12:00:00Z`);
+  if (!Number.isFinite(t)) return id;
+  const f = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...o }).format(t);
+  return `${f({ weekday: 'short' })} ${f({ day: 'numeric' })} ${f({ month: 'short' })} ${f({ year: 'numeric' })}`;
+}
+
+/** A tier's result from its legs: lost as soon as one leg loses, won when every non-void leg won. */
+export function tierResult(legs) {
+  if (!legs?.length) return null;
+  const r = legs.map((l) => l.result || 'pending');
+  if (r.includes('lost')) return 'lost';
+  if (r.includes('pending')) return 'pending';
+  return r.every((x) => x === 'void') ? 'void' : 'won';
+}
+
+/** Copy of a published day with each leg's result from scores: Map(matchId -> finalScore() result). */
+export function applyGrades(day, scores) {
+  const tiers = day.tiers.map((t) => {
+    const legs = t.legs.map((l) => {
+      if (l.result && l.result !== 'pending') return l;
+      const s = scores.get(String(l.matchId));
+      const result = !s ? 'pending' : s.void ? 'void' : (gradeLeg(l.key, s.ft, s.ht) || 'pending');
+      return { ...l, result, ...(s?.ft ? { score: `${s.ft.h}-${s.ft.a}`, ...(s.ht ? { ht: `${s.ht.h}-${s.ht.a}` } : {}) } : {}) };
+    });
+    return { ...t, legs, result: tierResult(legs) };
+  });
+  return { ...day, tiers };
+}
+
+/** Hit rates over graded legs and settled tiers of the given days (void legs ignored). */
+export function trackRecord(days) {
+  let legs = 0, legsWon = 0, combos = 0, combosWon = 0, nDays = 0;
+  for (const d of days || []) {
+    let any = false;
+    for (const t of d.tiers || []) {
+      for (const l of t.legs) if (l.result === 'won' || l.result === 'lost') { legs++; any = true; if (l.result === 'won') legsWon++; }
+      const r = t.result || tierResult(t.legs);
+      if (r === 'won' || r === 'lost') { combos++; if (r === 'won') combosWon++; }
+    }
+    if (any) nDays++;
+  }
+  return { days: nDays, legs, legsWon, combos, combosWon, legRate: legs ? legsWon / legs : null, comboRate: combos ? combosWon / combos : null };
+}
+
+/** Final and half-time score from an ESPN summary, or null if the match isn't finished. */
+export function finalScore(summary) {
+  const c = summary?.header?.competitions?.[0];
+  const t = c?.status?.type || {};
+  if (/POSTPONED|CANCELED|CANCELLED|ABANDONED/.test(t.name || '')) return { void: true };
+  if (!t.completed) return null;
+  const side = (h) => (c.competitors || []).find((x) => x.homeAway === h) || {};
+  const H = side('home'), A = side('away');
+  const ft = { h: Number(H.score), a: Number(A.score) };
+  const lh = Number(H.linescores?.[0]?.displayValue), la = Number(A.linescores?.[0]?.displayValue);
+  // a game settled after extra time or penalties: bets settle on 90 minutes, which ESPN doesn't split out here
+  if (/AET|PEN|EXTRA|SHOOTOUT/i.test(`${t.name} ${t.detail}`)) return { void: true };
+  return { ft, ht: Number.isFinite(lh) && Number.isFinite(la) ? { h: lh, a: la } : null };
+}
+

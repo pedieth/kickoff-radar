@@ -1,0 +1,37 @@
+name: daily combo
+
+# 09:30 UTC = 13:00 Iran time: grade past combos, publish the new one, rebuild the index.
+# 03:00 UTC: grading only (late kickoffs of yesterday's combo finish overnight); it publishes only if the
+# 09:30 run never happened. The app reads docs/data/combos/ from raw.githubusercontent.com, so no deploy is needed.
+on:
+  schedule:
+    - cron: '30 9 * * *'
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: combo
+  cancel-in-progress: false
+
+jobs:
+  combo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+      - run: node scripts/combo-daily.mjs
+      - name: commit
+        run: |
+          git config user.name "kickoff-radar-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/combos
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -m "Daily combo $(date -u +%F)"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 5; done
+          exit 1
