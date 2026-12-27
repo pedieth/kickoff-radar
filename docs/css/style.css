@@ -356,3 +356,41 @@ dialog h3 { margin: 0 0 4px; font-size: 16px; }
 
 .cb-sports { margin: 2px 2px 8px; font-size: 12.5px; font-weight: 600; color: var(--title); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .cb-sports span { letter-spacing: 1px; }
+
+/* /tips pages (server-rendered by the worker) */
+.tp-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 16px 0 10px; border-bottom: 1px solid var(--line); }
+.tp-brand { color: var(--text); font-weight: 700; font-size: 16px; gap: 10px; }
+.tp-brand:hover { text-decoration: none; }
+.tp-brand .mark { width: 28px; height: 28px; }
+.tp-nav { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; font-weight: 600; }
+.tp-nav a { color: var(--muted); }
+.tp-nav a.tp-app { color: var(--accent); }
+.tp { padding-top: 6px; }
+.tp-crumb { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
+.tp-h1 { margin: 10px 0 8px; font-size: 22px; line-height: 1.25; letter-spacing: -.3px; }
+.tp-h2 { margin: 22px 0 8px; font-size: 16px; }
+.tp-lead { margin: 0 0 12px; color: var(--title); font-size: 14.5px; }
+.tp-tier { background: var(--card); border: 1px solid var(--line); border-radius: 16px; margin-top: 12px; overflow: hidden; }
+.tp-th { margin: 0; padding: 12px 14px 0; font-size: 15px; color: var(--tc); }
+.tp-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 18px 0; font-weight: 600; }
+.tp-btn { display: inline-block; padding: 0 16px; line-height: 40px; border-radius: 12px; background: var(--accent); color: var(--bg); font-weight: 700; }
+.tp-btn:hover { text-decoration: none; filter: brightness(1.08); }
+.tp-pn { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 14px; font-size: 13px; font-weight: 600; }
+.tp-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-variant-numeric: tabular-nums; }
+.tp-table th, .tp-table td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--line); font-size: 13px; }
+.tp-table thead th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.tp-table tbody th { font-weight: 650; }
+.tp-table small { display: block; color: var(--muted); font-weight: 500; font-size: 11px; }
+.tp-table tr:last-child > * { border-bottom: 0; }
+.tp-table .t-banker { --tc: var(--accent); }
+.tp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tc); margin-right: 7px; }
+.tp-days { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tp-days li { display: grid; gap: 7px; padding: 11px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.tp-days a { font-weight: 650; }
+.tp-guide p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.6; color: var(--title); }
+.tp-guide .muted { color: var(--muted); }
+.tp-glegs { padding: 0; }
+.tp-glegs .cb-pick { color: var(--accent); }
+.cb-page { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; font-size: 12.5px; font-weight: 650; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); white-space: nowrap; }
+.cb-page:hover { color: var(--accent); border-color: var(--accent); text-decoration: none; }
+.tp .cb-match, .tp .cb-pick { white-space: normal; overflow: visible; }

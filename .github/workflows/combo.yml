@@ -26,6 +26,13 @@ jobs:
           node-version: 22
       - run: node --test
       - run: node scripts/combo-daily.mjs
+      # share image for /tips/YYYY-MM-DD link previews (docs/data/combos/YYYY-MM-DD.png); never blocks the publish
+      - name: share image
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          npm i --no-save --no-package-lock --no-audit --no-fund @resvg/resvg-js@2 || true
+          node scripts/share-image.mjs || true
       - name: commit
         run: |
           git config user.name "kickoff-radar-bot"
@@ -35,3 +42,9 @@ jobs:
           git commit -m "Daily combo $(date -u +%F)"
           for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 5; done
           exit 1
+      # tell search engines about the new tips page (IndexNow, free); publish runs only, never fails the job
+      - name: indexnow
+        if: github.event.schedule != '0 3 * * *'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node scripts/indexnow.mjs || true

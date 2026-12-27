@@ -7,10 +7,14 @@
 //   /api/scores  slim ESPN scoreboard for the given dates
 //   /api/fpl     Premier League injuries and suspensions from FPL, slimmed (Combo tab)
 //   /api/combo   the current Daily Combo: the GitHub Action's published file (Combo tab)
+//   /tips/...    crawlable tips pages (today, each dated day, record, guides), /sitemap.xml, /robots.txt:
+//                HTML rendered from the published combo files, at most 2 upstream fetches, edge-cached
+//   /tips/img/YYYY-MM-DD.png  the Action's daily share image, proxied from GitHub and cached
 // Every endpoint is edge-cached; the app falls back to calling Polymarket/ESPN directly if one fails.
 
 import { fetchFplSlim } from './js/combo-sources.js?v=3';
 import { comboDay } from './js/combo-lib.js?v=5';
+import { DATE_RE, GUIDES, INDEXNOW_KEY, validDate, renderDay, renderNotYet, renderRecord, renderGuide, renderNotFound, renderSitemap, robotsTxt } from './js/tips-pages.js?v=1';
 
 const HOST = 'https://kickoff-radar.pages.dev';
 const GAMMA = 'https://gamma-api.polymarket.com';
@@ -215,6 +219,92 @@ async function buildCombo() {
   return { ...day, published: true };
 }
 
+/* ---------- /tips pages, sitemap, robots, share image ---------- */
+
+async function publishedIndex() {
+  try {
+    const r = await fetch(`${COMBOS_RAW}/index.json`, { headers: { accept: 'application/json', 'user-agent': UA }, cf: { cacheTtl: 300 } });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d && Array.isArray(d.days) ? d : null;
+  } catch { return null; }
+}
+
+const TYPES = { html: 'text/html; charset=utf-8', xml: 'application/xml; charset=utf-8', txt: 'text/plain; charset=utf-8' };
+const page = (body, status, maxAge, type = 'html') => new Response(body, {
+  status,
+  headers: { 'content-type': TYPES[type], 'cache-control': `public, max-age=${maxAge}`, 'x-content-type-options': 'nosniff' },
+});
+
+// Caches the rendered page (200 and 404 alike) under `key`; build() returns { body, status?, maxAge?, type? }.
+async function cachedPage(req, ctx, key, maxAge, build) {
+  const cache = caches.default;
+  const k = new Request(new URL(key, req.url).toString());
+  const hit = await cache.match(k);
+  if (hit) return hit;
+  let r;
+  try { r = await build(); } catch { return page('<!doctype html><title>Try again soon</title><p>Tips are briefly unavailable. <a href="/">Open the app</a>.</p>', 503, 0); }
+  const res = page(r.body, r.status || 200, r.maxAge ?? maxAge, r.type);
+  if ((r.maxAge ?? maxAge) > 0) ctx.waitUntil(cache.put(k, res.clone()));
+  return res;
+}
+
+const TEN_MIN = 600e3;
+
+async function shareImage(req, env, ctx, id) {
+  const cache = caches.default;
+  const k = new Request(new URL(`/__c/tipsimg/v1/${id}/${Math.floor(Date.now() / HOUR)}`, req.url).toString());
+  const hit = await cache.match(k);
+  if (hit) return hit;
+  try {
+    const r = await fetch(`${COMBOS_RAW}/${id}.png`, { headers: { 'user-agent': UA }, cf: { cacheTtl: 3600 } });
+    if (r.ok) {
+      const res = new Response(r.body, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
+      ctx.waitUntil(cache.put(k, res.clone()));
+      return res;
+    }
+  } catch { /* fall back below */ }
+  // no image for that day (older days, or the Action's image step skipped): the site's default card
+  const fb = await env.ASSETS.fetch(new Request(new URL('/img/embed.png', req.url)));
+  return new Response(fb.body, { status: fb.status, headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=600' } });
+}
+
+async function tipsRoute(req, env, ctx, p) {
+  const now = Date.now();
+  const slot = Math.floor(now / TEN_MIN);
+  const todayId = comboDay(now).id;
+  if (p === '/tips' || p === '/tips/') return Response.redirect(new URL('/tips/today', req.url).toString(), 301);
+  const img = p.match(/^\/tips\/img\/(\d{4}-\d{2}-\d{2})\.png$/);
+  if (img) return validDate(img[1]) ? shareImage(req, env, ctx, img[1]) : page(renderNotFound(), 404, 300);
+  if (p === '/tips/today') {
+    return cachedPage(req, ctx, `/__c/tips/v1/today/${todayId}/${slot}`, 600, async () => {
+      const [day, index] = await Promise.all([publishedDay(todayId), publishedIndex()]);
+      return day ? { body: renderDay(day, index, { now, today: true }) } : { body: renderNotYet(index, now), maxAge: 120 };
+    });
+  }
+  if (p === '/tips/record') {
+    return cachedPage(req, ctx, `/__c/tips/v1/record/${slot}`, 600, async () => ({ body: renderRecord(await publishedIndex(), now) }));
+  }
+  const slug = p.slice('/tips/'.length);
+  if (DATE_RE.test(slug)) {
+    if (!validDate(slug) || slug > todayId || slug < '2026-01-01') return page(renderNotFound(), 404, 3600);
+    // a recent day still gets graded (03:00 UTC run); older days never change
+    const recent = Date.parse(`${todayId}T00:00:00Z`) - Date.parse(`${slug}T00:00:00Z`) <= 3 * 86400e3;
+    const maxAge = recent ? 600 : 21600;
+    return cachedPage(req, ctx, `/__c/tips/v1/day/${slug}/${recent ? slot : 'final'}`, maxAge, async () => {
+      const [day, index] = await Promise.all([publishedDay(slug), publishedIndex()]);
+      if (day) return { body: renderDay(day, index, { now }) };
+      // listed in the index (or the index itself failed) but the file didn't load: upstream hiccup, not a 404
+      if (!index || index.days.some((d) => d.date === slug)) throw new Error('upstream');
+      return { body: renderNotFound(), status: 404, maxAge: 300 };
+    });
+  }
+  if (GUIDES.some((g) => g.slug === slug)) {
+    return cachedPage(req, ctx, `/__c/tips/v1/g/${slug}/${todayId}/${slot}`, 600, async () => ({ body: renderGuide(slug, await publishedDay(todayId), now) }));
+  }
+  return page(renderNotFound(), 404, 300);
+}
+
 /* ---------- edge cache ---------- */
 
 async function cached(req, ctx, key, maxAge, build) {
@@ -270,6 +360,16 @@ export default {
         return cached(req, ctx, `/__c/scores/v1/${date}`, 30, () => buildScores(date));
       }
       return new Response('not found', { status: 404, headers: CORS });
+    }
+
+    if (p === '/robots.txt' || p === '/sitemap.xml' || p === `/${INDEXNOW_KEY}.txt` || p === '/tips' || p.startsWith('/tips/')) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('method not allowed', { status: 405 });
+      if (p === '/robots.txt') return page(robotsTxt(), 200, 86400, 'txt');
+      if (p === `/${INDEXNOW_KEY}.txt`) return page(INDEXNOW_KEY, 200, 86400, 'txt');
+      if (p === '/sitemap.xml') {
+        return cachedPage(req, ctx, `/__c/sitemap/v1/${Math.floor(Date.now() / 3600e3)}`, 3600, async () => ({ body: renderSitemap(await publishedIndex()), type: 'xml' }));
+      }
+      return tipsRoute(req, env, ctx, p);
     }
 
     // polymarket api relay, for networks that block polymarket directly

@@ -3,9 +3,13 @@
 // (no deploy needed) and only asks the worker when today's file isn't there yet.
 import { comboDay, dayLabel, tierResult, TIERS } from './combo-lib.js?v=5';
 // v7 (2026-12-27): sport mark per pick (football, basketball, tennis)
+// v8 (2026-12-27): "Open page" link to the day's crawlable /tips/YYYY-MM-DD page (rich link previews when shared)
 
 export const COMBOS_RAW = 'https://raw.githubusercontent.com/pedieth/kickoff-radar/main/docs/data/combos';
-const API = 'https://kickoff-radar.pages.dev/api';
+const SITE = 'https://kickoff-radar.pages.dev';
+const API = `${SITE}/api`;
+/** The day's public tips page (server-rendered, has a share image). */
+export const tipsUrl = (date) => `${SITE}/tips/${String(date).replace(/[^0-9-]/g, '')}`;
 const STALE_MS = 5 * 60e3;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -101,6 +105,7 @@ function tierBody(t, date, { graded = false, past = false } = {}) {
   const chance = t.prob > 0 && t.prob <= 1 ? `<span class="cb-chance"><small>Chance</small><b>${pct(t.prob)}</b></span>` : '';
   return `<div class="cb-sum">
       <span class="cb-total"><small>Total odds</small><b>${fx(t.total)}</b></span>${chance}
+      <a class="cb-page" href="${esc(tipsUrl(date))}" target="_blank" rel="noopener" title="Open this day's page to share">Open page</a>
 
       <button type="button" class="cb-copy${copied ? ' done' : ''}" data-tier="${esc(t.id)}" aria-label="${copied ? 'Copied' : `Copy ${esc(t.name)} picks`}" title="Copy picks">${copied ? OK_ICON : COPY_ICON}</button>
     </div>
