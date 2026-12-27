@@ -1,7 +1,7 @@
 // Combo tab: today's Daily Combo (published once a day at 09:30 UTC = 13:00 Iran time) and every past combo, graded.
 // The daily GitHub Action commits each day to docs/data/combos/; this tab reads those files from GitHub
 // (no deploy needed) and only asks the worker when today's file isn't there yet.
-import { comboDay, dayLabel, tierResult, TIERS } from './combo-lib.js?v=1';
+import { comboDay, dayLabel, tierResult, TIERS } from './combo-lib.js?v=2';
 
 export const COMBOS_RAW = 'https://raw.githubusercontent.com/pedieth/kickoff-radar/main/docs/data/combos';
 const API = 'https://kickoff-radar.pages.dev/api';
@@ -62,7 +62,7 @@ function tierBody(t, { graded = false, past = false } = {}) {
   const res = graded ? (t.result || tierResult(t.legs)) : null;
   const n = t.legs.length;
   if (!n) return `<p class="muted small pad">No picks in this range ${past ? 'that day' : 'today'}.</p>`;
-  return `<div class="cb-sum"><span>Total odds <b>${fx(t.total)}</b></span><span class="muted small">each leg ${fx(def.lo)}–${fx(def.hi)}${n < 3 ? ` · only ${n} pick${n === 1 ? '' : 's'}` : ''}</span>${res && res !== 'pending' ? `<span class="cb-tres r-${res}">${ICON[res]} ${WORD[res]}</span>` : ''}</div>
+  return `<div class="cb-sum"><span>Total odds <b>${fx(t.total)}</b></span><span class="muted small">each leg ${fx(def.lo)}–${fx(def.hi)}${n < (def.legs || 3) ? ` · only ${n} pick${n === 1 ? '' : 's'}` : ''}</span>${res && res !== 'pending' ? `<span class="cb-tres r-${res}">${ICON[res]} ${WORD[res]}</span>` : ''}</div>
     <ol class="cb-legs">${t.legs.map((l) => legRow(l, graded)).join('')}</ol>`;
 }
 

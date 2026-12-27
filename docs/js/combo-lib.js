@@ -10,7 +10,7 @@ export const TIERS = [
   { id: 'banker', name: 'Easy', lo: 1.10, hi: 1.30 },
   { id: 'value', name: 'Medium', lo: 1.40, hi: 1.60 },
   { id: 'bold', name: 'Hard', lo: 1.70, hi: 1.90 },
-  { id: 'wild', name: 'Extreme', lo: 2.00, hi: 2.40 },
+  { id: 'wild', name: 'Extreme', lo: 2.00, hi: 2.40, legs: 2 },
 ];
 export const LEGS_PER_TIER = 3;
 export const WINDOW_MS = 24 * 3600e3;
@@ -598,7 +598,7 @@ export function legOrder(seed) {
 }
 
 /**
- * Pick up to 3 legs per tier, one leg per match across all tiers. Tiers take turns (Easy, Medium, Hard, Extreme),
+ * Pick up to 3 legs per tier (a tier's own `legs` caps it: Extreme takes 2), one leg per match across all tiers. Tiers take turns (Easy, Medium, Hard, Extreme),
  * each taking its most likely remaining leg; inside a tier a second leg from the same competition is only taken
  * when nothing from another competition is left (fewer correlated legs).
  */
@@ -616,9 +616,10 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
   });
   const used = new Set();
   const picks = tiers.map(() => []);
+  const cap = tiers.map((t) => Math.min(t.legs ?? perTier, perTier));
   for (let round = 0; round < perTier; round++) {
     tiers.forEach((t, i) => {
-      if (picks[i].length >= perTier) return;
+      if (picks[i].length >= cap[i]) return;
       const leagues = new Set(picks[i].map((l) => l.leagueKey));
       const free = pools[i].filter((l) => !used.has(l.matchId));
       const pick = free.find((l) => !leagues.has(l.leagueKey)) || free[0];
@@ -631,7 +632,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     const legs = picks[i].map((l) => outLeg(l));
     const total = legs.reduce((p, l) => p * l.odds, 1);
     const prob = legs.reduce((p, l) => p * l.prob, 1);
-    return { id: t.id, name: t.name, lo: t.lo, hi: t.hi, legs, total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null, short: legs.length < perTier ? legs.length : 0 };
+    return { id: t.id, name: t.name, lo: t.lo, hi: t.hi, legs, total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null, short: legs.length < cap[i] ? legs.length : 0 };
   });
 }
 

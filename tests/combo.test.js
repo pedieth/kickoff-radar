@@ -161,17 +161,17 @@ function fakeAnalyses(n, { seedShift = 0 } = {}) {
   return out;
 }
 
-test('selection: 3 legs per tier, odds in range, one leg per match across all tiers, most likely first', () => {
+test('selection: 3 legs per tier (Extreme 2), odds in range, one leg per match across all tiers, most likely first', () => {
   const tiers = L.selectCombo(fakeAnalyses(20), { seed: '2026-12-27' });
   assert.equal(tiers.length, 4);
   const ids = tiers.flatMap((t) => t.legs.map((l) => l.matchId));
-  assert.equal(ids.length, 12);
-  assert.equal(new Set(ids).size, 12, 'no match twice');
+  assert.equal(ids.length, 11);
+  assert.equal(new Set(ids).size, 11, 'no match twice');
   for (const t of tiers) {
-    assert.equal(t.legs.length, 3);
+    assert.equal(t.legs.length, t.id === 'wild' ? 2 : 3);
     for (const l of t.legs) assert.ok(l.odds >= t.lo && l.odds <= t.hi, `${l.odds} in ${t.name}`);
     near(t.total, Math.round(t.legs.reduce((p, l) => p * l.odds, 1) * 100) / 100, 1e-9);
-    assert.equal(new Set(t.legs.map((l) => l.league)).size, 3, 'different competitions inside a tier when possible');
+    assert.equal(new Set(t.legs.map((l) => l.league)).size, t.legs.length, 'different competitions inside a tier when possible');
   }
   // round-robin: Banker takes the most likely banker leg of all
   const all = fakeAnalyses(20).flatMap((a) => a.legs.filter((l) => l.odds === 1.2).map((l) => l.prob));
@@ -549,4 +549,11 @@ test('index.html: Combo replaces Today, Trades untouched, footer disclaimer, cre
   assert.match(html, /For info only\. 18\+\. Bet responsibly\./);
   assert.match(html, /github\.com\/Hicruben\/theopenmodel/);
   assert.doesNotMatch(html, /bet365\.com|sportsbook\.draftkings/i);
+});
+
+test('Extreme always takes at most 2 legs; other tiers keep 3', () => {
+  assert.equal(L.TIERS.find((t) => t.id === 'wild').legs, 2);
+  const out = L.selectCombo(fakeAnalyses(40), { seed: 'x' });
+  assert.deepEqual(out.map((t) => t.legs.length), [3, 3, 3, 2]);
+  assert.equal(out[3].short, 0, 'two Extreme legs is a full tier');
 });
