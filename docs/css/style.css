@@ -353,3 +353,6 @@ dialog h3 { margin: 0 0 4px; font-size: 16px; }
 .cb-empty svg { width: 28px; height: 28px; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; margin-bottom: 4px; }
 .cb-empty b { color: var(--text); font-size: 14px; font-weight: 650; }
 .cb-foot { text-align: center; margin: 16px 0 0; }
+
+.cb-sports { margin: 2px 2px 8px; font-size: 12.5px; font-weight: 600; color: var(--title); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cb-sports span { letter-spacing: 1px; }

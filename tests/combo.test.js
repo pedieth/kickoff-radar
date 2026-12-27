@@ -702,3 +702,8 @@ test('learned.json: the daily build adds the learned nudge to a leg\'s probabili
   const [t] = L.selectCombo([a], { seed: 'x' }).filter((x) => x.legs.length);
   assert.ok(t.legs[0].sig && 'weather' in t.legs[0].sig && 'learn' in t.legs[0].sig);
 });
+
+test('Combo tab says it mixes football, tennis and basketball', async () => {
+  const html = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
+  assert.match(html, /class="cb-sports"[^<]*<span[^>]*>⚽ 🎾 🏀<\/span> Football, tennis and basketball, mixed into one daily combo/);
+});
