@@ -512,18 +512,30 @@ test('Combo tab shows today\'s tiers, the 30-day record and a graded history day
   await settle();
   const list = root.querySelector('#combo-list');
   assert.match(list.innerHTML, /Last 30 days:<\/b> 70% legs hit \(7\/10\) · 25% combos hit \(1\/4\)/);
-  assert.match(list.innerHTML, /Easy/);
-  assert.match(list.innerHTML, /each leg 2\.00–2\.40/);
-  assert.match(list.innerHTML, /Only 1 pick today/);
-  assert.match(list.innerHTML, /Double chance 1X \(Arsenal or draw\)/);
+  // collapsed: one row per day with tier chips (today shows total odds)
+  assert.match(list.innerHTML, /Today/);
+  assert.match(list.innerHTML, /Easy 1\.73/);
+  assert.match(list.innerHTML, /Extreme 2\.10/);
+  assert.doesNotMatch(list.innerHTML, /Double chance 1X/, 'picks hidden until the day is tapped');
   assert.match(list.innerHTML, /Sun 20 Dec 2026/);
   assert.match(list.innerHTML, /History/);
   assert.doesNotMatch(list.innerHTML, /bet365\.com|draftkings\.com|affiliate/i, 'no sportsbook links');
+  const tap = async (sel, node) => { await list.fire('click', { target: { closest: (s) => (s === sel ? node : null) } }); await settle(); };
+  // open today: four tabs, first tier with picks shown
+  const tday = el({ dataset: { date: id } });
+  await tap('.cb-hhead', el({ closest: (s) => (s === '.cb-hday' ? tday : null) }));
+  assert.match(list.innerHTML, /class="cb-tabs"/);
+  assert.match(list.innerHTML, /data-tier="banker" aria-selected="true"/);
+  assert.match(list.innerHTML, /Double chance 1X \(Arsenal or draw\)/);
+  assert.match(list.innerHTML, /each leg 1\.10–1\.30/);
+  assert.doesNotMatch(list.innerHTML, /in last 5/, 'no long reason lines');
+  // switch to Extreme tab
+  await tap('.cb-tab', el({ dataset: { tier: 'wild' }, closest: (s) => (s === '.cb-hday' ? tday : null) }));
+  assert.match(list.innerHTML, /data-tier="wild" aria-selected="true"/);
+  assert.match(list.innerHTML, /each leg 2\.00–2\.40 · only 1 pick/);
   // open the past day
   const day = el({ dataset: { date: '2026-12-20' } });
-  const head = el({ closest: (s) => (s === '.cb-hday' ? day : null) });
-  await list.fire('click', { target: { closest: (s) => (s === '.cb-hhead' ? head : null) } });
-  await settle();
+  await tap('.cb-hhead', el({ closest: (s) => (s === '.cb-hday' ? day : null) }));
   assert.match(list.innerHTML, /✅/);
   assert.match(list.innerHTML, /❌ Lost/);
   assert.match(list.innerHTML, /FT 2-0/);
