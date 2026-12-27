@@ -178,11 +178,12 @@ test('selection: 3 legs per tier (Extreme 2), odds in range, one leg per match a
   near(tiers[0].legs[0].prob, Math.round(Math.max(...all) * 1000) / 1000, 1e-9);
 });
 
-test('selection: fewer than 3 qualifying legs shows what exists', () => {
+test('selection: few matches - a tier may reuse a match another tier has, never twice in one tier', () => {
   const tiers = L.selectCombo(fakeAnalyses(5), { seed: 'x' });
   const n = tiers.reduce((s, t) => s + t.legs.length, 0);
-  assert.equal(n, 5, 'five matches, five legs');
-  assert.ok(tiers.some((t) => t.short > 0 && t.legs.length < 3));
+  assert.ok(n > 5, `tiers fill by sharing matches (${n} legs from 5 matches)`);
+  for (const t of tiers) assert.equal(new Set(t.legs.map((l) => l.matchId)).size, t.legs.length, `${t.name}: one leg per match`);
+  assert.deepEqual(tiers.map((t) => t.legs.length), [3, 3, 3, 2]);
 });
 
 test('selection: a clearly overpriced leg (EV < -5%) is never picked', () => {
@@ -411,7 +412,7 @@ test('gatherCombo: the same data gives the same legs, one per match, inside the 
   assert.deepEqual(a.window, [KO0, KO0 + 17 * 3600e3]);
   for (const l of a.tiers.flatMap((t) => t.legs)) assert.ok(l.kickoff < KO0 + 17 * 3600e3, 'nothing after 06:00 Iran time');
   const legs = a.tiers.flatMap((t) => t.legs);
-  assert.equal(new Set(legs.map((l) => l.matchId)).size, legs.length);
+  for (const t of a.tiers) assert.equal(new Set(t.legs.map((l) => l.matchId)).size, t.legs.length);
   for (const t of a.tiers) for (const l of t.legs) assert.ok(l.odds >= t.lo && l.odds <= t.hi && l.reason && l.kickoff > now);
   assert.ok(legs.length >= 8, `${legs.length} legs`);
   assert.deepEqual(a.tiers.map((t) => t.name), ['Easy', 'Medium', 'Hard', 'Extreme']);

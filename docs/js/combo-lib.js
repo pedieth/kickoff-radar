@@ -598,7 +598,8 @@ export function legOrder(seed) {
 }
 
 /**
- * Pick up to 3 legs per tier (a tier's own `legs` caps it: Extreme takes 2), one leg per match across all tiers. Tiers take turns (Easy, Medium, Hard, Extreme),
+ * Pick up to 3 legs per tier (a tier's own `legs` caps it: Extreme takes 2), one leg per match inside a tier; a match
+ * is shared with another tier only when no unused match is left in range (so every tier fills when it can). Tiers take turns (Easy, Medium, Hard, Extreme),
  * each taking its most likely remaining leg; inside a tier a second leg from the same competition is only taken
  * when nothing from another competition is left (fewer correlated legs).
  */
@@ -621,8 +622,11 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     tiers.forEach((t, i) => {
       if (picks[i].length >= cap[i]) return;
       const leagues = new Set(picks[i].map((l) => l.leagueKey));
+      const mine = new Set(picks[i].map((l) => l.matchId));
+      // a match not used by any tier first; if none is left, a match another tier uses (never twice in one tier)
       const free = pools[i].filter((l) => !used.has(l.matchId));
-      const pick = free.find((l) => !leagues.has(l.leagueKey)) || free[0];
+      const reuse = pools[i].filter((l) => used.has(l.matchId) && !mine.has(l.matchId));
+      const pick = free.find((l) => !leagues.has(l.leagueKey)) || free[0] || reuse.find((l) => !leagues.has(l.leagueKey)) || reuse[0];
       if (!pick) return;
       used.add(pick.matchId);
       picks[i].push(pick);
