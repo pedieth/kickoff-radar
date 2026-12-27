@@ -8,11 +8,12 @@
 //   footballData()      -> football-data.co.uk fixtures.csv text
 //   clubElo(date)       -> ClubElo CSV text for YYYY-MM-DD
 //   fpl()               -> slim FPL injuries ({teams, out}, see slimFpl)
+//   weather(venues)     -> Map(matchId -> {wind, rain, snow}) for [{id, city, country, kickoff}] (daily Action only)
 import { parseEspnEvent, espnDates, splitTitle } from './today-lib.js?v=2';
 import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
   findMatch, parseClubElo, analyseMatch, selectCombo,
-} from './combo-lib.js?v=2';
+} from './combo-lib.js?v=3';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score'];
 const PM_PAGES = { moneyline: 3, totals: 5, first_half_totals: 3, both_teams_to_score: 2 };
@@ -111,12 +112,17 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
     .slice(0, maxSummaries)
     .map((x) => x.m);
   const sums = await pool(cands, concurrency, (m) => src.summary(m.id));
+  const venues = cands.map((m, i) => {
+    const ad = sums[i]?.gameInfo?.venue?.address;
+    return ad?.city ? { id: m.id, city: ad.city, country: ad.country || '', kickoff: m.kickoff } : null;
+  }).filter(Boolean);
+  const wx = (src.weather && venues.length ? await settle(src.weather(venues)) : null) || new Map();
 
   const analyses = cands.map((m, i) => {
     const p = pm.get(m.id);
     return analyseMatch({
       match: m, summary: sums[i], sharp: fd.get(m.id) || null,
-      pm: p ? pmOffers(p, m.home.name, m.away.name) : null, fpl, elo,
+      pm: p ? pmOffers(p, m.home.name, m.away.name) : null, fpl, elo, weather: wx.get(m.id) || null,
     });
   }).filter(Boolean);
 
@@ -130,7 +136,7 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
     stats: {
       matches: matches.length, analysed: analyses.length,
       sharp: analyses.filter((a) => a.sharpSrc === 'Betfair Exchange' || a.sharpSrc === 'market average').length,
-      polymarket: pm.size, injuries: !!fpl, clubElo: !!elo?.length,
+      polymarket: pm.size, injuries: !!fpl, weather: wx.size, clubElo: !!elo?.length,
       counts: Object.fromEntries(tiers.map((t) => [t.id, t.legs.length])),
     },
   };

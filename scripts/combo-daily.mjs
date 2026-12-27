@@ -7,7 +7,7 @@ import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gatherCombo } from '../docs/js/combo-data.js';
-import { serverSources } from '../docs/js/combo-sources.js';
+import { serverSources, fetchWeather } from '../docs/js/combo-sources.js';
 import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel } from '../docs/js/combo-lib.js';
 
 const FINISH_MS = 2.5 * 3600e3;        // a match is worth checking this long after kickoff
@@ -89,7 +89,7 @@ export async function runDaily({ now = Date.now(), dir, src, log = console.log }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const i = process.argv.indexOf('--dir');
   const dir = i > 0 ? process.argv[i + 1] : fileURLToPath(new URL('../docs/data/combos', import.meta.url));
-  const idx = await runDaily({ dir, src: serverSources() });
+  const idx = await runDaily({ dir, src: serverSources({ weather: fetchWeather }) });
   const r = idx.record.all;
   console.log(`record: ${r.legsWon}/${r.legs} legs, ${r.combosWon}/${r.combos} combos`);
 }

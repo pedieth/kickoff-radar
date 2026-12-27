@@ -1,7 +1,7 @@
 // Combo tab: today's Daily Combo (published once a day at 09:30 UTC = 13:00 Iran time) and every past combo, graded.
 // The daily GitHub Action commits each day to docs/data/combos/; this tab reads those files from GitHub
 // (no deploy needed) and only asks the worker when today's file isn't there yet.
-import { comboDay, dayLabel, tierResult, TIERS } from './combo-lib.js?v=2';
+import { comboDay, dayLabel, tierResult, TIERS } from './combo-lib.js?v=3';
 
 export const COMBOS_RAW = 'https://raw.githubusercontent.com/pedieth/kickoff-radar/main/docs/data/combos';
 const API = 'https://kickoff-radar.pages.dev/api';

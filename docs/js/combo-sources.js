@@ -1,6 +1,6 @@
 // Server-side data adapter for the Daily Combo (Pages worker and the daily GitHub Action).
 // Plain fetch, no CORS concerns. Browsers use their own adapter in combo.js.
-import { slimFpl } from './combo-lib.js?v=2';
+import { slimFpl, wxAt } from './combo-lib.js?v=3';
 
 export const GAMMA = 'https://gamma-api.polymarket.com';
 // site.api first: site.web.api answered 403 to the Pages worker on 2026-12-05
@@ -9,6 +9,8 @@ const ESPN_PATH = '/apis/site/v2/sports/soccer/all';
 export const FD_URL = 'https://www.football-data.co.uk/fixtures.csv';
 export const FPL_URL = 'https://fantasy.premierleague.com/api/bootstrap-static/';
 export const CLUBELO_URL = 'http://api.clubelo.com/';
+export const GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
+export const METEO_URL = 'https://api.open-meteo.com/v1/forecast';
 const UA = 'Mozilla/5.0 (compatible; KickoffRadar/1.0; +https://kickoff-radar.pages.dev)';
 
 async function up(url, { type = 'json', ms = 12000 } = {}) {
@@ -32,8 +34,44 @@ async function espn(path) {
 /** FPL injuries, slimmed (~10 KB instead of ~1.8 MB). */
 export const fetchFplSlim = async () => slimFpl(await up(FPL_URL, { ms: 15000 }));
 
+/** Best geocoding hit for a venue city: same country name when one matches, else the most populous. */
+export function pickPlace(results, country) {
+  const list = (results || []).filter((r) => Number.isFinite(r.latitude) && Number.isFinite(r.longitude));
+  const c = String(country || '').toLowerCase();
+  return list.find((r) => c && String(r.country || '').toLowerCase() === c) || list[0] || null;
+}
+
+/**
+ * Kickoff weather per match from Open-Meteo (free, no key): one geocoding call per city (at most 40) and one
+ * forecast call for all of them. Anything that fails just leaves that match without weather.
+ */
+export async function fetchWeather(venues, get = up) {
+  const out = new Map();
+  const cities = [...new Map(venues.slice(0, 40).map((v) => [`${v.city}|${v.country}`, v])).values()];
+  const places = new Map();
+  await Promise.all(cities.map(async (v) => {
+    try {
+      const g = await get(`${GEO_URL}?name=${encodeURIComponent(v.city)}&count=5&language=en&format=json`, { ms: 8000 });
+      const p = pickPlace(g?.results, v.country);
+      if (p) places.set(`${v.city}|${v.country}`, p);
+    } catch { /* no weather for this city */ }
+  }));
+  const keys = [...places.keys()];
+  if (!keys.length) return out;
+  const lat = keys.map((k) => places.get(k).latitude.toFixed(3)).join(',');
+  const lon = keys.map((k) => places.get(k).longitude.toFixed(3)).join(',');
+  const d = await get(`${METEO_URL}?latitude=${lat}&longitude=${lon}&hourly=wind_speed_10m,precipitation,snowfall&timezone=GMT&forecast_days=3`, { ms: 12000 });
+  const list = Array.isArray(d) ? d : [d];
+  for (const v of venues) {
+    const i = keys.indexOf(`${v.city}|${v.country}`);
+    const w = i >= 0 ? wxAt(list[i]?.hourly, v.kickoff) : null;
+    if (w) out.set(v.id, w);
+  }
+  return out;
+}
+
 /** The `src` adapter gatherCombo() expects. `fpl` can be swapped for a cached copy. */
-export function serverSources({ fpl = fetchFplSlim } = {}) {
+export function serverSources({ fpl = fetchFplSlim, weather = null } = {}) {
   return {
     async scoreboard(dates) {
       const pages = await Promise.allSettled(dates.map((d) => espn(`/scoreboard?dates=${d}&limit=400`)));
@@ -45,5 +83,6 @@ export function serverSources({ fpl = fetchFplSlim } = {}) {
     footballData: () => up(FD_URL, { type: 'text' }),
     clubElo: (date) => up(`${CLUBELO_URL}${date}`, { type: 'text', ms: 6000 }),
     fpl,
+    ...(weather ? { weather } : {}),
   };
 }

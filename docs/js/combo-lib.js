@@ -1,6 +1,9 @@
 // Daily Combo: pure helpers. No DOM, no fetch, so node --test and the worker can both use them.
-// Probability per leg = 70% sharp market (de-vigged, Dixon-Coles grid fitted to it) + 30% stats model,
-// then an FPL injury nudge and a DraftKings line-movement nudge. Legs are chosen by that final probability.
+// Probability per leg = the sharp market (de-vigged, Dixon-Coles grid fitted to it), then an FPL injury nudge,
+// a DraftKings line-movement nudge and a small weather nudge. Legs are chosen by that final probability.
+// The stats model is still computed (shown in reasons, used for the injury nudge) but no longer blended in:
+// on 2025-26 + 2026-27 football-data.co.uk (held out), 0.7/0.3 market/model hit 61.6% of legs and 27.9% of
+// combos; market only hit 63.7% and 31.9% (scripts/backtest/README.md).
 import { marketsFromXg, scoreGridXg, xgFromRatings } from './model.js?v=1';
 import { teamSim, parseSummary } from './today-lib.js?v=2';
 
@@ -14,8 +17,8 @@ export const TIERS = [
 ];
 export const LEGS_PER_TIER = 3;
 export const WINDOW_MS = 24 * 3600e3;
-export const W_MARKET = 0.7;      // weight of the sharp market in the final probability
-export const W_MODEL = 0.3;       // weight of the stats model
+export const W_MARKET = 1;        // weight of the sharp market in the final probability (log-loss fit on 2022-25: 1.0)
+export const W_MODEL = 0;         // weight of the stats model (0.3 until 2026-12-27; it lowered held-out hit rates)
 export const MIN_EV = -0.05;      // a leg whose offered price is clearly worse than our probability is dropped
 const P_TIE = 0.005;              // probabilities this close are a tie, broken by edge
 
@@ -190,6 +193,53 @@ export function moveToward(key, mv) {
 }
 
 export const lineNudge = (move) => Math.max(-0.02, Math.min(0.02, 0.3 * move));
+
+/* ---------- weather (Open-Meteo forecast, daily Action only) ---------- */
+
+export const WX_WIND = 40;   // km/h at 10 m: strong wind
+export const WX_RAIN = 4;    // mm/h: heavy rain
+export const WX_SNOW = 1;    // cm/h: heavy snow
+export const WX_MAX = 0.015; // cap on the nudge; untested on history, so kept very small
+
+/** Worst wind / rain / snow from kickoff to two hours after, from an Open-Meteo `hourly` block (GMT times). */
+export function wxAt(hourly, kickoff) {
+  const t = hourly?.time || [];
+  let wind = 0, rain = 0, snow = 0, n = 0;
+  for (let i = 0; i < t.length; i++) {
+    const ms = Date.parse(`${t[i]}Z`);
+    if (!(ms >= kickoff - 3600e3 + 1 && ms <= kickoff + 2 * 3600e3)) continue;
+    n++;
+    wind = Math.max(wind, Number(hourly.wind_speed_10m?.[i]) || 0);
+    rain = Math.max(rain, Number(hourly.precipitation?.[i]) || 0);
+    snow = Math.max(snow, Number(hourly.snowfall?.[i]) || 0);
+  }
+  return n ? { wind, rain, snow } : null;
+}
+
+/** Small nudge toward unders and against BTTS in strong wind or heavy rain / snow; 0 otherwise or without data. */
+export function weatherNudge(key, wx) {
+  if (!wx) return 0;
+  let s = 0;
+  if (wx.wind >= WX_WIND) s += wx.wind >= WX_WIND + 15 ? 1 : 0.6;
+  if (wx.rain >= WX_RAIN) s += wx.rain >= 2 * WX_RAIN ? 0.6 : 0.4;
+  if (wx.snow >= WX_SNOW) s += 0.6;
+  if (!s) return 0;
+  const n = Math.min(WX_MAX, 0.01 * s);
+  const [k, a, b] = key.split(':');
+  if (k === 'OU' || k === 'H1OU') return b === 'O' ? -n : n;
+  if (k === 'BTTS') return a === 'Y' ? -n : n;
+  return 0;
+}
+
+/** Short weather note for a reason line, or ''. */
+export function wxNote(wx) {
+  if (!wx) return '';
+  const bits = [];
+  if (wx.wind >= WX_WIND) bits.push(`wind ${Math.round(wx.wind)} km/h`);
+  if (wx.snow >= WX_SNOW) bits.push('heavy snow');
+  else if (wx.rain >= WX_RAIN) bits.push('heavy rain');
+  return bits.join(', ');
+}
 
 /** Slim Polymarket market for the combo (keeps the worker's memory small). */
 export const slimPm = (m) => ({
@@ -483,7 +533,8 @@ export function fitXg(x12, over25, totalHint = 2.6) {
 
 /**
  * Every leg of one match with an offered price, each with its final probability.
- * ctx: { match, summary, sharp ({x12, over25, src}), pm ({offers, x12, over25}), fpl, elo (ClubElo list) }
+ * ctx: { match, summary, sharp ({x12, over25, src}), pm ({offers, x12, over25}), fpl, elo (ClubElo list),
+ *        weather ({wind, rain, snow} at kickoff, optional) }
  */
 export function analyseMatch(ctx) {
   const { summary } = ctx;
@@ -535,15 +586,16 @@ export function analyseMatch(ctx) {
     const pS0 = modelNoInj ? legProb(key, modelNoInj) : null;
     const injury = pS != null && pS0 != null ? 0.3 * (pS - pS0) : 0;
     const move = moveToward(key, mv);
+    const weather = weatherNudge(key, ctx.weather);
     let p = pS != null ? W_MARKET * pM + W_MODEL * pS : pM;
-    p = Math.max(0.01, Math.min(0.99, p + injury + lineNudge(move)));
+    p = Math.max(0.01, Math.min(0.99, p + injury + lineNudge(move) + weather));
     legs.push({
       key, odds: r2(off.odds), src: off.src,
-      prob: p, market: pM, model: pS, injury, move,
+      prob: p, market: pM, model: pS, injury, move, weather,
       ev: p * off.odds - 1,
     });
   }
-  return { match: m, legs, st, inj, sharpSrc: src, ratingSrc: hasModel ? ratingSrc : null, xg: [fit.lambda, fit.mu] };
+  return { match: m, legs, st, inj, wx: ctx.weather || null, sharpSrc: src, ratingSrc: hasModel ? ratingSrc : null, xg: [fit.lambda, fit.mu] };
 }
 
 /* ---------- reasons ---------- */
@@ -582,6 +634,7 @@ export function reasonFor(leg, a) {
     const names = a.inj[side]?.names || [];
     if (names.length) bits.push(`${t.short}: ${names.join(', ')}`);
   }
+  if (leg.weather) bits.push(wxNote(a.wx));
   if (Math.abs(leg.move) >= 0.015) bits.push(leg.move > 0 ? 'line moving our way' : 'line moving against');
   bits.push(`market ${pct(leg.market)}${leg.model != null ? `, model ${pct(leg.model)}` : ''}`);
   return bits.filter(Boolean).join(' · ');

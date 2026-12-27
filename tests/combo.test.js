@@ -32,6 +32,7 @@ function summary({ hId = '1', aId = '2', hName = 'Home FC', aName = 'Away FC', b
   } } }];
   if (dk) odds.push({ provider: { name: 'DraftKings' }, moneyline: dk.ml, total: dk.total });
   return {
+    gameInfo: { venue: { address: { city: 'London', country: 'England' } } },
     header: { league: { name: league }, competitions: [{ status: { type: status || { name: 'STATUS_SCHEDULED', completed: false } }, competitors: [{ homeAway: 'home', score: '0' }, { homeAway: 'away', score: '0' }] }] },
     lastFiveGames: [{ team: { id: hId, displayName: hName }, events: games(hId, formH) }, { team: { id: aId, displayName: aName }, events: games(aId, formA) }],
     seasonseries: [],
@@ -212,12 +213,15 @@ test('deterministic: same data gives the same combo in any input order', () => {
 const pl = () => match(9, 'Arsenal', 'Chelsea', Date.UTC(2026, 11, 28, 15));
 const plSummary = (dk) => summary({ hId: '91', aId: '92', hName: 'Arsenal', aName: 'Chelsea', b365: { H: 1.6, D: 4, A: 5.5, '1X': 1.15, X2: 2.3, line: 2.5, O: 1.75, U: 2.05 }, dk });
 
-test('final probability = 70% market + 30% model; legs carry offered odds and source', () => {
+test('final probability = the sharp market (model shown, not blended: backtest 2026-12-27); legs carry odds and source', () => {
+  assert.equal(L.W_MARKET, 1);
+  assert.equal(L.W_MODEL, 0);
   const a = L.analyseMatch({ match: pl(), summary: plSummary() });
   assert.equal(a.sharpSrc, 'Bet365');
   assert.equal(a.ratingSrc, 'table and form');
   const h = a.legs.find((l) => l.key === '1X2:H');
-  near(h.prob, 0.7 * h.market + 0.3 * h.model, 1e-9);
+  assert.ok(Number.isFinite(h.model) && Math.abs(h.model - h.market) > 0.01, 'model still computed');
+  near(h.prob, h.market, 1e-9);
   assert.equal(h.odds, 1.6);
   assert.ok(a.legs.some((l) => l.key === 'DC:1X'));
   // football-data's Betfair price beats the bookmaker as the base
@@ -559,4 +563,83 @@ test('Extreme always takes at most 2 legs; other tiers keep 3', () => {
   const out = L.selectCombo(fakeAnalyses(40), { seed: 'x' });
   assert.deepEqual(out.map((t) => t.legs.length), [3, 3, 3, 2]);
   assert.equal(out[3].short, 0, 'two Extreme legs is a full tier');
+});
+
+/* ---------- weather ---------- */
+
+test('weather: strong wind / heavy rain nudge unders and BTTS no, capped; calm or missing data does nothing', () => {
+  assert.equal(L.weatherNudge('OU:2.5:O', null), 0);
+  assert.equal(L.weatherNudge('OU:2.5:O', { wind: 20, rain: 1, snow: 0 }), 0);
+  const w = { wind: 45, rain: 0, snow: 0 };
+  assert.ok(L.weatherNudge('OU:2.5:O', w) < 0 && L.weatherNudge('OU:2.5:U', w) > 0);
+  assert.ok(L.weatherNudge('H1OU:0.5:O', w) < 0 && L.weatherNudge('BTTS:Y', w) < 0 && L.weatherNudge('BTTS:N', w) > 0);
+  assert.equal(L.weatherNudge('1X2:H', w), 0);
+  assert.equal(L.weatherNudge('DC:1X', w), 0);
+  const storm = { wind: 90, rain: 20, snow: 5 };
+  near(L.weatherNudge('OU:2.5:U', storm), L.WX_MAX, 1e-12);
+  assert.ok(L.weatherNudge('OU:2.5:U', storm) <= 0.015);
+  assert.equal(L.wxNote(storm), 'wind 90 km/h, heavy snow');
+  assert.equal(L.wxNote({ wind: 10, rain: 0, snow: 0 }), '');
+});
+
+test('weather: worst hour from kickoff to +2h out of an Open-Meteo hourly block', () => {
+  const ko = Date.UTC(2026, 11, 28, 15);
+  const hourly = { time: ['2026-12-28T13:00', '2026-12-28T15:00', '2026-12-28T16:00', '2026-12-28T17:00', '2026-12-28T19:00'],
+    wind_speed_10m: [80, 30, 44, 20, 90], precipitation: [9, 0.5, 1, 5, 9], snowfall: [3, 0, 0, 0, 3] };
+  assert.deepEqual(L.wxAt(hourly, ko), { wind: 44, rain: 5, snow: 0 });
+  assert.equal(L.wxAt(hourly, Date.UTC(2027, 0, 5, 15)), null);
+  assert.equal(L.wxAt(null, ko), null);
+});
+
+test('weather: analyseMatch applies the nudge to totals only and the reason says why', () => {
+  const calm = L.analyseMatch({ match: pl(), summary: plSummary() });
+  const wind = L.analyseMatch({ match: pl(), summary: plSummary(), weather: { wind: 60, rain: 0, snow: 0 } });
+  const g = (a, k) => a.legs.find((l) => l.key === k);
+  assert.ok(g(wind, 'OU:2.5:O').prob < g(calm, 'OU:2.5:O').prob);
+  assert.ok(g(wind, 'OU:2.5:U').prob > g(calm, 'OU:2.5:U').prob);
+  near(g(wind, '1X2:H').prob, g(calm, '1X2:H').prob, 1e-12);
+  assert.match(L.reasonFor(g(wind, 'OU:2.5:U'), wind), /wind 60 km\/h/);
+  assert.doesNotMatch(L.reasonFor(g(wind, '1X2:H'), wind), /wind/);
+});
+
+test('weather: fetchWeather geocodes each city once, one forecast call, failures leave matches without weather', async () => {
+  const { fetchWeather, pickPlace } = await import('../docs/js/combo-sources.js');
+  assert.equal(pickPlace([{ latitude: 1, longitude: 2, country: 'United States' }, { latitude: 3, longitude: 4, country: 'Spain' }], 'Spain').latitude, 3);
+  assert.equal(pickPlace([], 'Spain'), null);
+  const ko = Date.UTC(2026, 11, 28, 15);
+  const calls = [];
+  const get = async (url) => {
+    calls.push(url);
+    if (url.includes('geocoding')) {
+      if (url.includes('Nowhere')) throw new Error('down');
+      return { results: [{ latitude: url.includes('Vigo') ? 42.2 : 40.4, longitude: -3.7, country: 'Spain' }] };
+    }
+    const one = (w) => ({ hourly: { time: ['2026-12-28T15:00'], wind_speed_10m: [w], precipitation: [0], snowfall: [0] } });
+    return [one(50), one(10)];
+  };
+  const venues = [
+    { id: 'a', city: 'Vigo', country: 'Spain', kickoff: ko }, { id: 'b', city: 'Vigo', country: 'Spain', kickoff: ko },
+    { id: 'c', city: 'Madrid', country: 'Spain', kickoff: ko }, { id: 'd', city: 'Nowhere', country: 'Spain', kickoff: ko },
+  ];
+  const m = await fetchWeather(venues, get);
+  assert.equal(calls.filter((u) => u.includes('geocoding')).length, 3);
+  assert.equal(calls.filter((u) => u.includes('forecast')).length, 1);
+  assert.equal(m.get('a').wind, 50);
+  assert.equal(m.get('b').wind, 50);
+  assert.equal(m.get('c').wind, 10);
+  assert.equal(m.has('d'), false);
+});
+
+test('weather: gatherCombo asks src.weather for venue cities and survives it failing', async () => {
+  globalThis.fetch = upstream();
+  const { serverSources } = await import('../docs/js/combo-sources.js');
+  const now = KO0 + 60e3;
+  const base = await gatherCombo(serverSources(), { now });
+  const broken = await gatherCombo(serverSources({ weather: async () => { throw new Error('down'); } }), { now });
+  assert.deepEqual(broken.tiers, base.tiers);
+  assert.equal(broken.stats.weather, 0);
+  let asked = null;
+  const windy = await gatherCombo(serverSources({ weather: async (v) => { asked = v; return new Map(v.map((x) => [x.id, { wind: 70, rain: 0, snow: 0 }])); } }), { now });
+  assert.ok(asked.length > 0 && asked.every((v) => v.city === 'London' && v.country === 'England' && v.kickoff > now));
+  assert.equal(windy.stats.weather, asked.length);
 });

@@ -9,8 +9,8 @@
 //   /api/combo   the current Daily Combo: the GitHub Action's published file (Combo tab)
 // Every endpoint is edge-cached; the app falls back to calling Polymarket/ESPN directly if one fails.
 
-import { fetchFplSlim } from './js/combo-sources.js?v=1';
-import { comboDay } from './js/combo-lib.js?v=2';
+import { fetchFplSlim } from './js/combo-sources.js?v=2';
+import { comboDay } from './js/combo-lib.js?v=3';
 
 const HOST = 'https://kickoff-radar.pages.dev';
 const GAMMA = 'https://gamma-api.polymarket.com';
