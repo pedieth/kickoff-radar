@@ -12,7 +12,7 @@
   <meta property="og:image" content="https://kickoff-radar.pages.dev/img/embed.png">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>">
   <script>try{var t=localStorage.getItem('theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t;}catch(e){}</script>
-  <link rel="stylesheet" href="css/style.css?v=12">
+  <link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
   <header class="top">
@@ -65,7 +65,7 @@
         <span id="combo-status" class="muted"></span>
         <details class="info">
           <summary>How it's picked</summary>
-          <p>A new combo every day at 13:00 Iran time, fixed for 24 hours: four tiers by odds, three matches each (two for Extreme), one pick per match, and a match is shared between tiers only when there aren't enough games. Each pick's chance blends the sharp market (Betfair Exchange or the average of many bookmakers via football-data.co.uk, else Polymarket, Bet365 or DraftKings, margin removed) with a Dixon-Coles stats model, nudged for Premier League injuries (FPL) and DraftKings line moves. In each tier we take the most likely picks. Odds shown are the lowest quote we found. Past combos are graded from ESPN final scores.</p>
+          <p>A new combo every day at 13:00 Iran time, fixed for 24 hours: four tiers by odds, three picks each (two for Extreme), one pick per match or game, and a match is shared between tiers only when there aren't enough games. Each pick's chance is the sharp market with the margin removed (Betfair Exchange or the average of many bookmakers via football-data.co.uk, else Polymarket, Bet365 or DraftKings), with small nudges for Premier League injuries, line moves and weather. Tennis match winners (Easy, Hard, Extreme) and NBA moneylines (Extreme) join only where they rank as likely as football; that mix was tested on past seasons first. Odds shown are the lowest quote we found. Past combos are graded from ESPN final scores; a tennis retirement or walkover is void.</p>
         </details>
       </div>
       <div id="combo-list"></div>
@@ -80,7 +80,7 @@
     <p class="fine">Market activity, not betting advice. Data from Polymarket. Not affiliated.</p>
   </footer>
 
-  <script type="module" src="js/app.js?v=21"></script>
+  <script type="module" src="js/app.js?v=22"></script>
   <script type="module" src="js/miniapp.js?v=3"></script>
   <script data-goatcounter="https://kickoffradar.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

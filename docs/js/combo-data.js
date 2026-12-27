@@ -9,11 +9,15 @@
 //   clubElo(date)       -> ClubElo CSV text for YYYY-MM-DD
 //   fpl()               -> slim FPL injuries ({teams, out}, see slimFpl)
 //   weather(venues)     -> Map(matchId -> {wind, rain, snow}) for [{id, city, country, kickoff}] (daily Action only)
+//   sport(path, dates)  -> ESPN scoreboard events of another sport, e.g. 'basketball/nba' (daily Action only;
+//                          dates omitted = the current tournaments, used for tennis)
+//   nbaInjuries()       -> ESPN NBA injuries JSON (daily Action only)
 import { parseEspnEvent, espnDates, splitTitle } from './today-lib.js?v=2';
 import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
   findMatch, parseClubElo, analyseMatch, selectCombo,
-} from './combo-lib.js?v=4';
+} from './combo-lib.js?v=5';
+import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther } from './combo-sports.js?v=1';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score'];
 const PM_PAGES = { moneyline: 3, totals: 5, first_half_totals: 3, both_teams_to_score: 2 };
@@ -44,6 +48,70 @@ export async function fetchPmMarkets(gamma, from, to, types = PM_TYPES) {
     return out;
   }));
   return lists.flat();
+}
+
+/** Open moneyline markets of one Polymarket sport tag kicking off in [from, to], slimmed. */
+export async function fetchPmSport(gamma, tag, from, to) {
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
+  const out = [];
+  for (let p = 0; p < 3; p++) {
+    const q = new URLSearchParams({ limit: '100', offset: String(p * 100), sports_market_types: 'moneyline', tag_id: tag, closed: 'false', end_date_min: iso(from), end_date_max: iso(to) });
+    const d = await settle(gamma(`/markets?${q}`));
+    const list = Array.isArray(d) ? d : [];
+    out.push(...list.map(slimPm));
+    if (list.length < 100) break;
+  }
+  return out;
+}
+
+/** Players out per NBA team from ESPN injuries JSON: Map(team display name -> count with status Out). */
+export function nbaOut(d) {
+  const m = new Map();
+  for (const t of d?.injuries || []) m.set(t.displayName, (t.injuries || []).filter((i) => /^out$/i.test(i.status || '')).length);
+  return m;
+}
+
+/**
+ * NBA and tennis analyses for [now, end]: ESPN schedule (and DraftKings moneyline for NBA), Polymarket moneyline
+ * mids, info-only factors (NBA injuries and back-to-backs, tennis matches this week). Missing sources are skipped.
+ */
+export async function gatherOther(src, { now, end, learned = null }) {
+  if (!src.sport) return [];
+  const out = [];
+  const pmBy = {};
+  await Promise.all(Object.entries(PM_TAGS).map(async ([k, tag]) => { pmBy[k] = src.gamma ? pmPairs(await settle(fetchPmSport(src.gamma, tag, now, end + 6 * 3600e3)) || []) : []; }));
+  for (const L of ESPN_LEAGUES) {
+    if (L.sport === 'basketball') {
+      const events = await settle(src.sport(L.path, espnDates(now - 36 * 3600e3, end))) || [];
+      const games = events.map(parseNbaEvent).filter(Boolean);
+      const inj = src.nbaInjuries ? nbaOut(await settle(src.nbaInjuries())) : new Map();
+      const seen = new Set();
+      for (const g of games) {
+        if (seen.has(g.id) || !eligible(g, now, end)) continue;
+        seen.add(g.id);
+        const played = (team) => (games.some((x) => x.id !== g.id && (x.home.id === team.id || x.away.id === team.id) && x.kickoff < g.kickoff - 12 * 3600e3 && x.kickoff > g.kickoff - 36 * 3600e3) ? 1 : 0);
+        const a = analyseOther({
+          match: g, pmHome: pmHomeProb(pmBy.NBA, g, nbaSim), learned,
+          injuries: inj.size ? { home: inj.get(g.home.name) || 0, away: inj.get(g.away.name) || 0 } : null,
+          b2b: { home: played(g.home), away: played(g.away) },
+        });
+        if (a) out.push(a);
+      }
+    } else {
+      const events = await settle(src.sport(L.path)) || [];
+      const T = parseTennis(events, L.path, now);
+      const pairs = pmBy[L.name] || [];
+      for (const mt of T.matches) {
+        if (!eligible(mt, now, end)) continue;
+        const pmHome = pmHomeProb(pairs, mt, sameplayer);
+        if (pmHome == null) continue; // tennis is priced by Polymarket only
+        const ld = (n) => [...T.load].filter(([k]) => sameplayer(k, n)).reduce((s, [, v]) => s + v, 0);
+        const a = analyseOther({ match: mt, pmHome, learned, flagged: T.flagged, load: { home: ld(mt.home.name), away: ld(mt.away.name) } });
+        if (a) out.push(a);
+      }
+    }
+  }
+  return out;
 }
 
 /** Group slim Polymarket markets by ESPN match (each event, main or "More Markets", pairs on its own). */
@@ -126,7 +194,8 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
     });
   }).filter(Boolean);
 
-  const tiers = selectCombo(analyses, { seed: day });
+  const other = await settle(gatherOther(src, { now, end, learned })) || [];
+  const tiers = selectCombo([...analyses, ...other], { seed: day });
   return {
     v: 1,
     date: day,
@@ -138,6 +207,7 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
       sharp: analyses.filter((a) => a.sharpSrc === 'Betfair Exchange' || a.sharpSrc === 'market average').length,
       polymarket: pm.size, injuries: !!fpl, weather: wx.size, clubElo: !!elo?.length,
       learned: learned?.adj?.size ? learned.version : 0,
+      basketball: other.filter((a) => a.sport === 'basketball').length, tennis: other.filter((a) => a.sport === 'tennis').length,
       counts: Object.fromEntries(tiers.map((t) => [t.id, t.legs.length])),
     },
   };

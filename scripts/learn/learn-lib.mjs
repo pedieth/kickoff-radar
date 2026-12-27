@@ -5,6 +5,7 @@
 import {
   TIERS, MIN_EV, LEARN_CAP, learnCell, loadLearned, learnedAdj, devig, sharpFromFd, fitXg,
   londonToUtc, comboDay, selectCombo,
+  sportOf,
 } from '../../docs/js/combo-lib.js';
 import { marketsFromXg } from '../../docs/js/model.js';
 
@@ -43,6 +44,8 @@ export function matchFromRow(r, lg) {
   return { id: `${lg}|${r.Date}|${r.HomeTeam}|${r.AwayTeam}`, lg, t, home: r.HomeTeam, away: r.AwayTeam, legs };
 }
 
+/** Calibration cells are market key x odds band; keys carry the sport (BML = NBA moneyline, TML = tennis match
+ *  winner, the rest football), so cells are sport x market x band with the same shrink, cap and adopt rule. */
 /** Graded legs from our own published days -> observations {key, odds, p (before any learned nudge), won, lg, t, sig}. */
 export function ownObs(days) {
   const out = [];
@@ -50,7 +53,7 @@ export function ownObs(days) {
     if (l.result !== 'won' && l.result !== 'lost') continue;
     const p = Number(l.prob) - (Number(l.sig?.learn) || 0);
     if (!Number.isFinite(p) || !(l.odds > 1)) continue;
-    out.push({ key: l.key, odds: l.odds, p, won: l.result === 'won' ? 1 : 0, lg: l.league || '', t: l.kickoff, sig: l.sig || null, own: true });
+    out.push({ key: l.key, odds: l.odds, p, won: l.result === 'won' ? 1 : 0, lg: l.league || '', t: l.kickoff, sig: l.sig || null, own: true, sport: l.sport || sportOf(l.key) });
   }
   return out;
 }

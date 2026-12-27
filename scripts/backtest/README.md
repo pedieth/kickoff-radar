@@ -43,3 +43,34 @@ lower; otherwise the file keeps its adjustment and only its check stamp changes.
 last 26 runs and realized-vs-predicted tables per market, tier, league and (own legs) per signal.
 First run (held out 25 Aug to 23 Dec 2026): candidate log loss 0.63090 vs 0.63111, but Easy combos 59.1% vs 65.1%,
 so not adopted; the shipped file is neutral.
+
+## Other sports (2026-12-27)
+
+Data (free): tennis-data.co.uk ATP and WTA 2023 to mid 2026 (19,053 matches; Bet365 offered, Pinnacle de-vigged else
+market average as the sharp price; fetched through web.archive.org because the site answers 403 to scripts) and ESPN
+NBA 2024-25, 2025-26 and 2026-27 to 26 Dec (3,104 games; DraftKings closing moneyline, spread and total from the
+core odds API, de-vigged). Asian and Australian tennis venues are dropped (outside the 09:30 to 02:30 UTC window;
+tennis-data has no start times). Same days, tiers, MIN_EV and selection as above; train 2023-24 + 2024-25, held out
+2025-26 + 2026-27. Scripts in `sports/` (`x2j.py`, `nbafetch.mjs`, `build_other.py`, then `mix2.py`, `fac.py`, `fin2.py`).
+
+Calibration (held out, real vs de-vigged market): tennis favourites Easy 79.9% vs 78.0%, Medium 64.8% vs 63.8%,
+Hard 52.7% vs 53.6%, Extreme 44.3% vs 43.5%; NBA moneyline Easy 80.3% vs 80.0%, Hard 48.7% vs 53.6%, Extreme 45.2%
+vs 43.9%.
+
+Held-out combo hit on matched days (days football already filled the tier), football only -> mixed:
+
+| Variant | Easy | Medium | Hard | Extreme |
+|---|---|---|---|---|
+| tennis, all tiers | 61.5 -> 62.0 | 31.6 -> 29.5 | 19.2 -> 19.2 | 23.4 -> 24.5 |
+| NBA, all markets | 61.5 -> 61.5 | 31.6 -> 31.1 | 19.2 -> 18.4 | 23.4 -> 24.5 |
+| **shipped: tennis E/H/X + NBA moneyline X** | 61.5 -> 62.0 (187) | 31.6 -> 32.1 (193) | 19.2 -> 19.6 (250) | 23.4 -> 26.4 (269) |
+
+Train, same config: Easy 59.7 -> 61.6, Medium 28.6 -> 28.6, Hard 17.5 -> 17.3, Extreme 21.8 -> 22.4. Extra combos on
+days football could not fill (held out): Easy 55 at 56.4%, Hard 32 at 28.1%, Extreme 135 at 26.7%.
+
+Factors (linear nudge fitted on train, cap 2 pts, held-out log loss change, negative = better): tennis matches in the
+last 7 days -1.7e-4 (also in train), last 14 days -0.6e-4, rest days +0.1e-4, form vs market +1.9e-4, surface record
++0.4e-4, H2H 0.0, recent retirement +0.1e-4 (real 54.8% vs market 54.6%); NBA back-to-back -4.7e-4 train but +3.2e-4
+held out. The 7-day load nudge lowered held-out Hard and Extreme combos (19.2 -> 18.8, 24.5 -> 23.8), so no factor is
+added; they are shown as info and recorded for the learn loop. Not testable for free: tennis home country (no
+nationality in the data), weather, NBA injuries history, Polymarket alternate lines.

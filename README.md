@@ -55,6 +55,8 @@ One definition, so the numbers are not a mystery:
 
 Four tiers by decimal odds per leg: **Easy** 1.10–1.30, **Medium** 1.40–1.60, **Hard** 1.70–1.90, **Extreme** 2.00–2.40. Three matches per tier, one pick per match, and a match is used at most once across all tiers. Only matches that kick off after publish time and before 09:30 UTC the next day. If a tier has fewer than three qualifying picks, it shows what exists ("Only N picks today").
 
+**Other sports** (`docs/js/combo-sports.js`, daily Action only): tennis match winner (ATP, WTA) may enter Easy, Hard and Extreme; NBA moneyline may enter Extreme. Probability = the de-vigged sharp market (Polymarket mid when liquid, else DraftKings from ESPN), ranked together with football by probability under the same MIN_EV rule and one leg per event. Tennis needs a Polymarket price; a player who retired or gave a walkover in the last 14 days is skipped; a retirement or walkover in the match itself is void. NBA injuries (ESPN), back-to-backs and tennis matches this week are shown and recorded in each leg's `sig.f` as info only (none beat market-only on held-out combos). Graded at the 03:00 UTC run from ESPN (NBA summary, tennis scoreboard). Spreads, totals, WNBA, EuroLeague and college basketball are off (see `scripts/backtest/README.md`, "Other sports").
+
 How each pick's probability is made (`docs/js/combo-lib.js`):
 
 1. **Sharp market base.** 1X2 and over/under 2.5 from [football-data.co.uk](https://www.football-data.co.uk/fixtures.csv): Betfair Exchange odds, else the average of many bookmakers, with the margin removed (1/odds normalised to 1). Matches it doesn't cover use Polymarket's 1X2 and O/U 2.5 (mid of a tight book), else Bet365 or DraftKings from ESPN, also de-vigged.

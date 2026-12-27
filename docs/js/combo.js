@@ -1,7 +1,8 @@
 // Combo tab: today's Daily Combo (published once a day at 09:30 UTC = 13:00 Iran time) and every past combo, graded.
 // The daily GitHub Action commits each day to docs/data/combos/; this tab reads those files from GitHub
 // (no deploy needed) and only asks the worker when today's file isn't there yet.
-import { comboDay, dayLabel, tierResult, TIERS } from './combo-lib.js?v=4';
+import { comboDay, dayLabel, tierResult, TIERS } from './combo-lib.js?v=5';
+// v7 (2026-12-27): sport mark per pick (football, basketball, tennis)
 
 export const COMBOS_RAW = 'https://raw.githubusercontent.com/pedieth/kickoff-radar/main/docs/data/combos';
 const API = 'https://kickoff-radar.pages.dev/api';
@@ -50,6 +51,18 @@ const OK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.
 // "Italian Serie B" -> "Serie B": the country is noise on a phone-width row
 const lgName = (s) => String(s || '').replace(/^(English|Italian|Spanish|German|French|Portuguese|Dutch|Scottish|Turkish|Belgian(?= (?!Pro)))\s+/, '');
 const tid = (s) => String(s).replace(/[^a-z0-9-]/gi, '');
+// tiny sport marks (no emoji: they render differently per phone)
+const SPORT_SVG = {
+  football: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2zM12 7.5V3.2M15.6 10.1l4-1.4M14.2 14.3l2.6 3.6M9.8 14.3l-2.6 3.6M8.4 10.1l-4-1.4"/>',
+  basketball: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3.2 3.2 3.2 9.6 0 12.8M18.4 5.6c-3.2 3.2-3.2 9.6 0 12.8"/>',
+  tennis: '<circle cx="12" cy="12" r="9"/><path d="M5.2 6.2c3.6 3.2 3.6 8.4 0 11.6M18.8 6.2c-3.6 3.2-3.6 8.4 0 11.6"/>',
+};
+const SPORT_NAME = { football: 'Football', basketball: 'Basketball', tennis: 'Tennis' };
+/** Small sport mark before the league badge; legs without a sport are football. */
+export function sportMark(sport) {
+  const k = SPORT_SVG[sport] ? sport : 'football';
+  return `<svg class="cb-sp sp-${k}" viewBox="0 0 24 24" role="img" aria-label="${SPORT_NAME[k]}"><title>${SPORT_NAME[k]}</title>${SPORT_SVG[k]}</svg>`;
+}
 
 /** Status on the right of a leg: graded result, a pulsing Live badge, or the kickoff time. */
 function legStatus(l, graded, now = Date.now()) {
@@ -65,7 +78,7 @@ function legRow(l, graded) {
   const lg = lgName(l.league);
   return `<li class="cb-leg r-${esc(r)}">
     <div class="cb-lmain">
-      <span class="cb-meta">${lg ? `<span class="cb-lg">${esc(lg)}</span>` : ''}${l.score ? `<span class="cb-ft">FT ${esc(l.score)}${l.ht ? ` (HT ${esc(l.ht)})` : ''}</span>` : ''}</span>
+      <span class="cb-meta">${sportMark(l.sport)}${lg ? `<span class="cb-lg">${esc(lg)}</span>` : ''}${l.score ? `<span class="cb-ft">FT ${esc(l.score)}${l.ht ? ` (HT ${esc(l.ht)})` : ''}</span>` : ''}</span>
       <span class="cb-match">${esc(l.homeShort || l.home)} <i>v</i> ${esc(l.awayShort || l.away)}</span>
       <span class="cb-pick">${esc(l.pick)}</span>
     </div>

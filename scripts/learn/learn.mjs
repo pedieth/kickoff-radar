@@ -123,6 +123,6 @@ log.report = {
   byMarket: calibration(all, (o) => marketType(o.key)),
   byTier: calibration(all, (o) => tierOf(o.odds)),
   byLeague: calibration(all, (o) => o.lg),
-  own: { legs: own.length, byMarket: calibration(own, (o) => marketType(o.key)), signals: signalReport(own) },
+  own: { legs: own.length, byMarket: calibration(own, (o) => marketType(o.key)), bySport: calibration(own, (o) => `${o.sport || 'football'}|${tierOf(o.odds)}`), signals: signalReport(own) },
 };
 await writeFile(LOG, `${JSON.stringify(log, null, 1)}\n`);

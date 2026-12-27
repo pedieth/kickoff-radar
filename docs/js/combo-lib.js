@@ -6,6 +6,7 @@
 // combos; market only hit 63.7% and 31.9% (scripts/backtest/README.md).
 import { marketsFromXg, scoreGridXg, xgFromRatings } from './model.js?v=1';
 import { teamSim, parseSummary } from './today-lib.js?v=2';
+// combo-lib v5 (2026-12-27): NBA moneyline and tennis match winner legs (see combo-sports.js)
 
 /* ---------- tiers ---------- */
 
@@ -16,6 +17,11 @@ export const TIERS = [
   { id: 'wild', name: 'Extreme', lo: 2.00, hi: 2.40, legs: 2 },
 ];
 export const LEGS_PER_TIER = 3;
+/** Which tiers each non-football sport may enter (backtest, scripts/backtest/README.md "Other sports"). Football: all. */
+export const SPORT_TIERS = { basketball: ['wild'], tennis: ['banker', 'bold', 'wild'] };
+/** Sport of a leg key: BML = basketball moneyline, TML = tennis match winner, everything else football. */
+export const sportOf = (key) => (/^BML:/.test(key) ? 'basketball' : /^TML:/.test(key) ? 'tennis' : 'football');
+export const sportAllowed = (sport, tierId) => !SPORT_TIERS[sport] || SPORT_TIERS[sport].includes(tierId);
 export const WINDOW_MS = 24 * 3600e3;
 export const W_MARKET = 1;        // weight of the sharp market in the final probability (log-loss fit on 2022-25: 1.0)
 export const W_MODEL = 0;         // weight of the stats model (0.3 until 2026-12-27; it lowered held-out hit rates)
@@ -94,10 +100,11 @@ export function legLabel(key, home, away) {
   if (k === 'OU') return `${b === 'O' ? 'Over' : 'Under'} ${a} goals`;
   if (k === 'H1OU') return `1st half ${b === 'O' ? 'over' : 'under'} ${a} goals`;
   if (k === 'BTTS') return `Both teams to score: ${a === 'Y' ? 'yes' : 'no'}`;
+  if (k === 'BML' || k === 'TML') return `${a === 'H' ? home : away} to win`;
   return key;
 }
 
-export const marketName = (key) => ({ '1X2': 'Match result', DC: 'Double chance', DNB: 'Draw no bet', OU: 'Total goals', H1OU: '1st half goals', BTTS: 'Both teams to score' }[key.split(':')[0]] || '');
+export const marketName = (key) => ({ '1X2': 'Match result', DC: 'Double chance', DNB: 'Draw no bet', OU: 'Total goals', H1OU: '1st half goals', BTTS: 'Both teams to score', BML: 'Moneyline', TML: 'Match winner' }[key.split(':')[0]] || '');
 
 /** Probability of a leg from a marketsFromXg() result. */
 export function legProb(key, mk) {
@@ -125,6 +132,8 @@ export function gradeLeg(key, ft, ht) {
   if (k === 'DNB') return h === a ? 'void' : res(x === 'H' ? h > a : a > h);
   if (k === 'BTTS') return res((h > 0 && a > 0) === (x === 'Y'));
   if (k === 'OU') return res((h + a > Number(x)) === (y === 'O'));
+  // NBA moneyline (overtime counts) and tennis match winner (ft = 1-0 to the winner): no draw, so a tie is unknown
+  if (k === 'BML' || k === 'TML') return h === a ? null : res(x === 'H' ? h > a : a > h);
   if (k === 'H1OU') {
     if (!ht || !Number.isFinite(ht.h) || !Number.isFinite(ht.a)) return null;
     return res((ht.h + ht.a > Number(x)) === (y === 'O'));
@@ -695,7 +704,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
   const pools = tiers.map((t) => {
     const c = [];
     for (const a of analyses) {
-      if (!a) continue;
+      if (!a || !sportAllowed(a.sport || 'football', t.id)) continue;
       for (const l of a.legs) {
         if (!inTier(l.odds, t) || l.ev < MIN_EV) continue;
         c.push({ ...l, matchId: a.match.id, leagueOrder: a.match.league.order, leagueKey: a.match.league.id || a.match.league.name, a });
@@ -736,9 +745,10 @@ function outLeg(l) {
     matchId: m.id, league: m.league.name, home: m.home.name, away: m.away.name, homeShort: m.home.short, awayShort: m.away.short,
     kickoff: m.kickoff, key: l.key, market: marketName(l.key), pick: legLabel(l.key, m.home.short, m.away.short),
     odds: l.odds, src: l.src, prob: Math.round(l.prob * 1000) / 1000, ev: Math.round(l.ev * 1000) / 1000,
-    reason: reasonFor(l, l.a),
-    // the parts of prob, kept so the weekly learning step can tell which signals helped
-    sig: { market: r3(l.market), injury: r3(l.injury), weather: r3(l.weather), line: r3(lineNudge(l.move || 0)), learn: r3(l.learn) },
+    reason: l.reason ?? reasonFor(l, l.a),
+    // the parts of prob, kept so the weekly learning step can tell which signals helped; f = info-only factors
+    sig: { market: r3(l.market), injury: r3(l.injury), weather: r3(l.weather), line: r3(lineNudge(l.move || 0)), learn: r3(l.learn), ...(l.f && Object.keys(l.f).length ? { f: l.f } : {}) },
+    ...(l.a.sport && l.a.sport !== 'football' ? { sport: l.a.sport, ...(m.path ? { path: m.path } : {}), ...(m.espnId ? { espnId: m.espnId } : {}), ...(m.date ? { date: m.date } : {}) } : {}),
   };
 }
 

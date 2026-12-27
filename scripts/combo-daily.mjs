@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { gatherCombo } from '../docs/js/combo-data.js';
 import { serverSources, fetchWeather } from '../docs/js/combo-sources.js';
 import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned } from '../docs/js/combo-lib.js';
+import { nbaFinal, tennisFinal } from '../docs/js/combo-sports.js';
 
 const FINISH_MS = 2.5 * 3600e3;        // a match is worth checking this long after kickoff
 const GIVE_UP_MS = 4 * 86400e3;        // a match with no result four days after kickoff is void (postponed)
@@ -16,6 +17,20 @@ const ID_RE = /^\d{4}-\d{2}-\d{2}\.json$/;
 
 const readJson = async (f) => JSON.parse(await readFile(f, 'utf8'));
 const writeJson = (f, d) => writeFile(f, `${JSON.stringify(d, null, 1)}\n`);
+
+const ymd = (ms) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
+
+/** Final score of a leg's event: football from the soccer summary, NBA from its summary (overtime counts),
+ *  tennis from the scoreboard of its day and the next (retirement or walkover = void). */
+export async function legFinal(leg, src) {
+  if (leg?.sport === 'basketball') return src.sportSummary ? nbaFinal(await src.sportSummary(leg.path || 'basketball/nba', leg.espnId)) : null;
+  if (leg?.sport === 'tennis') {
+    if (!src.sport) return null;
+    const ev = await src.sport(leg.path || 'tennis/atp', [ymd(leg.kickoff), ymd(leg.kickoff + 86400e3)]);
+    return tennisFinal(ev, leg.espnId);
+  }
+  return finalScore(await src.summary(String(leg?.matchId)));
+}
 
 /** Grade one day's pending legs. Returns the updated day (same object if nothing changed). */
 export async function gradeDay(day, src, now) {
@@ -27,8 +42,9 @@ export async function gradeDay(day, src, now) {
   const scores = new Map();
   for (const id of due) {
     let s = null;
-    try { s = finalScore(await src.summary(id)); } catch { /* try again next run */ }
-    const ko = day.tiers.flatMap((t) => t.legs).find((l) => String(l.matchId) === id)?.kickoff;
+    const leg = day.tiers.flatMap((t) => t.legs).find((l) => String(l.matchId) === id);
+    try { s = await legFinal(leg, src); } catch { /* try again next run */ }
+    const ko = leg?.kickoff;
     if (!s && now - ko >= GIVE_UP_MS) s = { void: true };
     if (s) scores.set(id, s);
   }
@@ -96,7 +112,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = i > 0 ? process.argv[i + 1] : fileURLToPath(new URL('../docs/data/combos', import.meta.url));
   const learned = await readLearned(fileURLToPath(new URL('../docs/data/learned.json', import.meta.url)));
   console.log(learned?.adj.size ? `learned adjustment v${learned.version} (${learned.date}), ${learned.adj.size} cells` : 'no learned adjustment');
-  const idx = await runDaily({ dir, learned, src: serverSources({ weather: fetchWeather }) });
+  const idx = await runDaily({ dir, learned, src: serverSources({ weather: fetchWeather, sports: true }) });
   const r = idx.record.all;
   console.log(`record: ${r.legsWon}/${r.legs} legs, ${r.combosWon}/${r.combos} combos`);
 }

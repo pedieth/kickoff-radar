@@ -1,6 +1,6 @@
 // Server-side data adapter for the Daily Combo (Pages worker and the daily GitHub Action).
 // Plain fetch, no CORS concerns. Browsers use their own adapter in combo.js.
-import { slimFpl, wxAt } from './combo-lib.js?v=4';
+import { slimFpl, wxAt } from './combo-lib.js?v=5';
 
 export const GAMMA = 'https://gamma-api.polymarket.com';
 // site.api first: site.web.api answered 403 to the Pages worker on 2026-12-05
@@ -23,13 +23,25 @@ async function up(url, { type = 'json', ms = 12000 } = {}) {
   } finally { clearTimeout(t); }
 }
 
-async function espn(path) {
+async function espn(path, base = ESPN_PATH) {
   let err;
   for (const h of ESPN_HOSTS) {
-    try { return await up(`${h}${ESPN_PATH}${path}`); } catch (e) { err = e; }
+    try { return await up(`${h}${base}${path}`); } catch (e) { err = e; }
   }
   throw err;
 }
+
+/** ESPN scoreboard events of another sport ('basketball/nba', 'tennis/atp'); no dates = current events. */
+export async function espnSport(path, dates) {
+  const base = `/apis/site/v2/sports/${path}`;
+  if (!dates?.length) return (await espn('/scoreboard', base)).events || [];
+  const pages = await Promise.allSettled(dates.map((d) => espn(`/scoreboard?dates=${d}&limit=200`, base)));
+  if (pages.every((p) => p.status === 'rejected')) throw pages[0].reason;
+  return pages.flatMap((p) => (p.status === 'fulfilled' ? p.value.events || [] : []));
+}
+
+/** ESPN summary of another sport's event (NBA grading). */
+export const espnSportSummary = (path, id) => espn(`/summary?event=${encodeURIComponent(id)}`, `/apis/site/v2/sports/${path}`);
 
 /** FPL injuries, slimmed (~10 KB instead of ~1.8 MB). */
 export const fetchFplSlim = async () => slimFpl(await up(FPL_URL, { ms: 15000 }));
@@ -71,7 +83,7 @@ export async function fetchWeather(venues, get = up) {
 }
 
 /** The `src` adapter gatherCombo() expects. `fpl` can be swapped for a cached copy. */
-export function serverSources({ fpl = fetchFplSlim, weather = null } = {}) {
+export function serverSources({ fpl = fetchFplSlim, weather = null, sports = false } = {}) {
   return {
     async scoreboard(dates) {
       const pages = await Promise.allSettled(dates.map((d) => espn(`/scoreboard?dates=${d}&limit=400`)));
@@ -84,5 +96,11 @@ export function serverSources({ fpl = fetchFplSlim, weather = null } = {}) {
     clubElo: (date) => up(`${CLUBELO_URL}${date}`, { type: 'text', ms: 6000 }),
     fpl,
     ...(weather ? { weather } : {}),
+    // other sports only in the daily Action (keeps the worker light)
+    ...(sports ? {
+      sport: espnSport,
+      sportSummary: espnSportSummary,
+      nbaInjuries: () => espn('/injuries', '/apis/site/v2/sports/basketball/nba'),
+    } : {}),
   };
 }
