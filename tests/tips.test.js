@@ -10,12 +10,16 @@ import { validDate, renderDay, renderSitemap, tierRecord, INDEXNOW_KEY, GUIDES }
 import { shareSvg, writeShareImage } from '../scripts/share-image.mjs';
 import { payload, ping } from '../scripts/indexnow.mjs';
 
+// a fixed clock well after Day 1, so these tests never depend on the real date (the Action runs them before publishing)
+const FIXED_NOW = Date.parse('2027-01-20T12:00:00Z');
+Date.now = () => FIXED_NOW;
+
 const realFetch = globalThis.fetch;
 const realCaches = globalThis.caches;
 afterEach(() => { globalThis.fetch = realFetch; globalThis.caches = realCaches; });
 
-const DIR = new URL('../docs/data/combos/', import.meta.url);
-const DAY = JSON.parse(readFileSync(new URL('2026-12-27.json', DIR), 'utf8'));
+// the retired 2026-12-27 trial combo, kept as a fixture (re-dated per test)
+const DAY = JSON.parse(readFileSync(new URL('./fixtures/combo-day.json', import.meta.url), 'utf8'));
 const TODAY = comboDay(Date.now()).id;
 const shift = (id, n) => new Date(Date.parse(`${id}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
 const YDAY = shift(TODAY, -1);
@@ -275,9 +279,9 @@ test('renderDay never throws on an empty tier', () => {
 /* ---------- share image + IndexNow (GitHub Action steps) ---------- */
 
 test('share image SVG has the four tiers, total odds and previous results', () => {
-  const svg = shareSvg(DAY, graded('2026-12-26'), INDEX.record.last30);
+  const svg = shareSvg({ ...DAY, date: TODAY, label: undefined }, graded(YDAY), INDEX.record.last30);
   assert.match(svg, /^<svg[^>]+width="1200" height="630"/);
-  for (const s of ['Easy', 'Medium', 'Hard', 'Extreme', '1.43', '6.40', 'BTTS: yes', 'Sat 26 Dec 2026:', '82% of legs hit (18/22)', '✓', '✗']) assert.ok(svg.includes(s), s);
+  for (const s of ['Easy', 'Medium', 'Hard', 'Extreme', '1.43', '6.40', 'BTTS: yes', 'Tue 19 Jan 2027:', 'Day 24 · Wed 20 Jan 2027', '82% of legs hit (18/22)', '✓', '✗']) assert.ok(svg.includes(s), s);
   assert.doesNotMatch(svg, /—/);
   assert.doesNotThrow(() => shareSvg({ ...DAY, tiers: DAY.tiers.map((t) => ({ ...t, legs: [] })) }));
 });
@@ -300,16 +304,16 @@ test('share image step is fail-safe: no renderer, no file, or a crash still exit
 });
 
 test('IndexNow payload and ping are fail-safe', async () => {
-  const p = payload('2026-12-28', '2026-12-27');
+  const p = payload('2027-01-20', '2027-01-19');
   assert.equal(p.host, 'kickoff-radar.pages.dev');
   assert.equal(p.key, INDEXNOW_KEY);
   assert.equal(p.keyLocation, `https://kickoff-radar.pages.dev/${INDEXNOW_KEY}.txt`);
-  assert.deepEqual(p.urlList.slice(0, 2), ['https://kickoff-radar.pages.dev/tips/2026-12-28', 'https://kickoff-radar.pages.dev/tips/2026-12-27']);
+  assert.deepEqual(p.urlList.slice(0, 2), ['https://kickoff-radar.pages.dev/tips/2027-01-20', 'https://kickoff-radar.pages.dev/tips/2027-01-19']);
   let sent;
   const status = await ping({ dir: new URL('../docs/data/combos', import.meta.url).pathname, date: '2026-12-28', fetchFn: async (u, o) => { sent = { u, body: JSON.parse(o.body) }; return { status: 202 }; } });
   assert.equal(status, 202);
   assert.equal(sent.u, 'https://api.indexnow.org/indexnow');
-  assert.ok(sent.body.urlList.includes('https://kickoff-radar.pages.dev/tips/2026-12-27'));
+  assert.ok(!sent.body.urlList.some((u) => u.includes('2026-12-27')), 'the retired trial day is never pinged');
   // network down and a bad date: the CLI still exits 0 (no network in this run: a bogus date fails before fetching)
   const run = spawnSync(process.execPath, ['scripts/indexnow.mjs', '--date', 'nope'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
   assert.equal(run.status, 0);

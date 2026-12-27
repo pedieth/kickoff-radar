@@ -13,8 +13,8 @@
 // Every endpoint is edge-cached; the app falls back to calling Polymarket/ESPN directly if one fails.
 
 import { fetchFplSlim } from './js/combo-sources.js?v=3';
-import { comboDay } from './js/combo-lib.js?v=5';
-import { DATE_RE, GUIDES, INDEXNOW_KEY, validDate, renderDay, renderNotYet, renderRecord, renderGuide, renderNotFound, renderSitemap, robotsTxt } from './js/tips-pages.js?v=1';
+import { comboDay, isLive, notPublished } from './js/combo-lib.js?v=6';
+import { DATE_RE, GUIDES, INDEXNOW_KEY, validDate, renderDay, renderNotYet, renderRecord, renderGuide, renderNotFound, renderSitemap, robotsTxt } from './js/tips-pages.js?v=2';
 
 const HOST = 'https://kickoff-radar.pages.dev';
 const GAMMA = 'https://gamma-api.polymarket.com';
@@ -204,6 +204,7 @@ async function buildScores(date) {
 /* ---------- /api/fpl + /api/combo ---------- */
 
 async function publishedDay(id) {
+  if (!isLive(id)) return null; // the retired trial day (and anything before Day 1) is never served
   try {
     const r = await fetch(`${COMBOS_RAW}/${id}.json`, { headers: { accept: 'application/json', 'user-agent': UA }, cf: { cacheTtl: 300 } });
     if (!r.ok) return null;
@@ -213,10 +214,10 @@ async function publishedDay(id) {
 }
 
 // The combo is published once a day by the GitHub Action and never recomputed here (keeps the worker light).
-async function buildCombo() {
-  const day = await publishedDay(comboDay(Date.now()).id);
-  if (!day) throw new Error('combo not published yet');
-  return { ...day, published: true };
+// Before the Action's file lands this answers 200 with no tiers, so the app shows its "on the way" state.
+async function buildCombo(now = Date.now()) {
+  const day = await publishedDay(comboDay(now).id);
+  return day ? { ...day, published: true } : notPublished(now);
 }
 
 /* ---------- /tips pages, sitemap, robots, share image ---------- */
@@ -226,7 +227,8 @@ async function publishedIndex() {
     const r = await fetch(`${COMBOS_RAW}/index.json`, { headers: { accept: 'application/json', 'user-agent': UA }, cf: { cacheTtl: 300 } });
     if (!r.ok) return null;
     const d = await r.json();
-    return d && Array.isArray(d.days) ? d : null;
+    // a stale copy may still list days before Day 1; they are never shown
+    return d && Array.isArray(d.days) ? { ...d, days: d.days.filter((x) => isLive(x?.date)) } : null;
   } catch { return null; }
 }
 
@@ -253,7 +255,7 @@ const TEN_MIN = 600e3;
 
 async function shareImage(req, env, ctx, id) {
   const cache = caches.default;
-  const k = new Request(new URL(`/__c/tipsimg/v1/${id}/${Math.floor(Date.now() / HOUR)}`, req.url).toString());
+  const k = new Request(new URL(`/__c/tipsimg/v2/${id}/${Math.floor(Date.now() / HOUR)}`, req.url).toString());
   const hit = await cache.match(k);
   if (hit) return hit;
   try {
@@ -275,23 +277,23 @@ async function tipsRoute(req, env, ctx, p) {
   const todayId = comboDay(now).id;
   if (p === '/tips' || p === '/tips/') return Response.redirect(new URL('/tips/today', req.url).toString(), 301);
   const img = p.match(/^\/tips\/img\/(\d{4}-\d{2}-\d{2})\.png$/);
-  if (img) return validDate(img[1]) ? shareImage(req, env, ctx, img[1]) : page(renderNotFound(), 404, 300);
+  if (img) return validDate(img[1]) && isLive(img[1]) ? shareImage(req, env, ctx, img[1]) : page(renderNotFound(), 404, 300);
   if (p === '/tips/today') {
-    return cachedPage(req, ctx, `/__c/tips/v1/today/${todayId}/${slot}`, 600, async () => {
+    return cachedPage(req, ctx, `/__c/tips/v2/today/${todayId}/${slot}`, 600, async () => {
       const [day, index] = await Promise.all([publishedDay(todayId), publishedIndex()]);
       return day ? { body: renderDay(day, index, { now, today: true }) } : { body: renderNotYet(index, now), maxAge: 120 };
     });
   }
   if (p === '/tips/record') {
-    return cachedPage(req, ctx, `/__c/tips/v1/record/${slot}`, 600, async () => ({ body: renderRecord(await publishedIndex(), now) }));
+    return cachedPage(req, ctx, `/__c/tips/v2/record/${slot}`, 600, async () => ({ body: renderRecord(await publishedIndex(), now) }));
   }
   const slug = p.slice('/tips/'.length);
   if (DATE_RE.test(slug)) {
-    if (!validDate(slug) || slug > todayId || slug < '2026-01-01') return page(renderNotFound(), 404, 3600);
+    if (!validDate(slug) || slug > todayId || !isLive(slug)) return page(renderNotFound(), 404, 3600);
     // a recent day still gets graded (03:00 UTC run); older days never change
     const recent = Date.parse(`${todayId}T00:00:00Z`) - Date.parse(`${slug}T00:00:00Z`) <= 3 * 86400e3;
     const maxAge = recent ? 600 : 21600;
-    return cachedPage(req, ctx, `/__c/tips/v1/day/${slug}/${recent ? slot : 'final'}`, maxAge, async () => {
+    return cachedPage(req, ctx, `/__c/tips/v2/day/${slug}/${recent ? slot : 'final'}`, maxAge, async () => {
       const [day, index] = await Promise.all([publishedDay(slug), publishedIndex()]);
       if (day) return { body: renderDay(day, index, { now }) };
       // listed in the index (or the index itself failed) but the file didn't load: upstream hiccup, not a 404
@@ -300,7 +302,7 @@ async function tipsRoute(req, env, ctx, p) {
     });
   }
   if (GUIDES.some((g) => g.slug === slug)) {
-    return cachedPage(req, ctx, `/__c/tips/v1/g/${slug}/${todayId}/${slot}`, 600, async () => ({ body: renderGuide(slug, await publishedDay(todayId), now) }));
+    return cachedPage(req, ctx, `/__c/tips/v2/g/${slug}/${todayId}/${slot}`, 600, async () => ({ body: renderGuide(slug, await publishedDay(todayId), now) }));
   }
   return page(renderNotFound(), 404, 300);
 }
@@ -352,7 +354,7 @@ export default {
       if (p === '/api/combo') {
         // re-checked every 10 min, so the Action's file replaces a stand-in build soon after it lands
         const slot = Math.floor(Date.now() / 600e3);
-        return cached(req, ctx, `/__c/combo/v2/${comboDay(Date.now()).id}/${slot}`, 600, () => buildCombo());
+        return cached(req, ctx, `/__c/combo/v3/${comboDay(Date.now()).id}/${slot}`, 600, () => buildCombo());
       }
       if (p === '/api/scores') {
         const date = url.searchParams.get('date') || '';
@@ -367,7 +369,7 @@ export default {
       if (p === '/robots.txt') return page(robotsTxt(), 200, 86400, 'txt');
       if (p === `/${INDEXNOW_KEY}.txt`) return page(INDEXNOW_KEY, 200, 86400, 'txt');
       if (p === '/sitemap.xml') {
-        return cachedPage(req, ctx, `/__c/sitemap/v1/${Math.floor(Date.now() / 3600e3)}`, 3600, async () => ({ body: renderSitemap(await publishedIndex()), type: 'xml' }));
+        return cachedPage(req, ctx, `/__c/sitemap/v2/${Math.floor(Date.now() / 3600e3)}`, 3600, async () => ({ body: renderSitemap(await publishedIndex()), type: 'xml' }));
       }
       return tipsRoute(req, env, ctx, p);
     }

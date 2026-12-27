@@ -1,9 +1,10 @@
 // Combo tab: today's Daily Combo (published once a day at 09:30 UTC = 13:00 Iran time) and every past combo, graded.
 // The daily GitHub Action commits each day to docs/data/combos/; this tab reads those files from GitHub
 // (no deploy needed) and only asks the worker when today's file isn't there yet.
-import { comboDay, dayLabel, tierResult, TIERS } from './combo-lib.js?v=5';
+import { comboDay, dayLabel, tierResult, TIERS, isLive, dayNumber, notPublished } from './combo-lib.js?v=6';
 // v7 (2026-12-27): sport mark per pick (football, basketball, tennis)
 // v8 (2026-12-27): "Open page" link to the day's crawlable /tips/YYYY-MM-DD page (rich link previews when shared)
+// v9 (2026-12-28): the record starts at Day 1 (FIRST_DAY); each day row shows its day number; no days before it
 
 export const COMBOS_RAW = 'https://raw.githubusercontent.com/pedieth/kickoff-radar/main/docs/data/combos';
 const SITE = 'https://kickoff-radar.pages.dev';
@@ -39,6 +40,7 @@ async function getJson(url, ms) {
 
 /** Today's combo: the published file, else the worker's stand-in. Null when neither has one. */
 async function loadToday(id) {
+  if (!isLive(id)) return null; // before Day 1 there is nothing to show
   try { const d = await getJson(rawUrl(`${id}.json`)); if (d?.date === id) return d; } catch { /* not published yet */ }
   try { const d = await getJson(`${API}/combo`, 25000); if (d?.date === id && Array.isArray(d.tiers)) return d; } catch { /* worker down */ }
   return null;
@@ -137,7 +139,7 @@ function dayCard(date, label, isToday, summaryTiers, full) {
     }
   }
   return `<article class="cb-hday${open ? ' open' : ''}${isToday ? ' today' : ''}" data-date="${esc(date)}">
-    <button type="button" class="cb-hhead" aria-expanded="${open}"><span class="cb-hdate">${isToday ? '<b class="cb-now">Today</b>' : ''}${esc(label)}</span>${CHEV}<span class="cb-chips">${chips}</span></button>
+    <button type="button" class="cb-hhead" aria-expanded="${open}"><span class="cb-hdate">${isToday ? '<b class="cb-now">Today</b>' : ''}${dayNumber(date) ? `<b class="cb-dn">Day ${dayNumber(date)}</b>` : ''}${esc(label)}</span>${CHEV}<span class="cb-chips">${chips}</span></button>
     ${open ? `<div class="cb-hbody">${body}</div>` : ''}
   </article>`;
 }
@@ -162,13 +164,19 @@ export function learnLine(d) {
 function todayHtml() {
   const cd = comboDay(Date.now());
   const d = st.today;
-  if (!d) return `<div class="cb-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg><b>Today's combo isn't out yet</b><span>A new one lands every day at ${esc(hm(cd.end))} your time (13:00 Iran time).</span></div>`;
+  if (!d) {
+    const first = !isLive(cd.id);
+    const at = notPublished(Date.now()).publishAt;
+    const head = first ? 'Day 1 is on the way' : "Today's combo isn't out yet";
+    const sub = first ? `The first combo lands ${esc(when(at))} your time (13:00 Iran time).` : `A new one lands every day at ${esc(hm(cd.end))} your time (13:00 Iran time).`;
+    return `<div class="cb-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg><b>${head}</b><span>${sub}</span></div>`;
+  }
   return dayCard(d.date, d.label || dayLabel(d.date), true, d.tiers, d);
 }
 
 function historyHtml() {
   const cur = comboDay(Date.now()).id;
-  const days = (st.index?.days || []).filter((d) => d.date !== cur);
+  const days = (st.index?.days || []).filter((d) => d.date !== cur && isLive(d.date));
   if (!days.length) return '';
   const all = st.index?.record?.all;
   return `<h2 class="cb-h cb-hist-h">History</h2>

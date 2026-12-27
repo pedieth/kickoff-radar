@@ -7,6 +7,7 @@
 import { marketsFromXg, scoreGridXg, xgFromRatings } from './model.js?v=1';
 import { teamSim, parseSummary } from './today-lib.js?v=2';
 // combo-lib v5 (2026-12-27): NBA moneyline and tennis match winner legs (see combo-sports.js)
+// combo-lib v6 (2026-12-28): FIRST_DAY (the public record starts at Day 1), basis per leg, shared-match repair
 
 /* ---------- tiers ---------- */
 
@@ -27,6 +28,10 @@ export const W_MARKET = 1;        // weight of the sharp market in the final pro
 export const W_MODEL = 0;         // weight of the stats model (0.3 until 2026-12-27; it lowered held-out hit rates)
 export const MIN_EV = -0.05;      // a leg whose offered price is clearly worse than our probability is dropped
 const P_TIE = 0.005;              // probabilities this close are a tie, broken by edge
+// scripts/backtest/select.mjs (2026-12-28): swapping a shared match for an unused one at least as likely never lowered a
+// tier (train or held out), so it is on with tolerance 0; a kickoff-time spread lowered train Easy/Medium/Hard combos, so off.
+export const REPAIR_TOL = 0;
+export const SPREAD = false;
 
 export const inTier = (odds, t) => Number.isFinite(odds) && odds >= t.lo - 1e-9 && odds <= t.hi + 1e-9;
 
@@ -743,7 +748,7 @@ export function legOrder(seed) {
  * each taking its most likely remaining leg; inside a tier a second leg from the same competition is only taken
  * when nothing from another competition is left (fewer correlated legs).
  */
-export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER } = {}) {
+export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, repair = REPAIR_TOL, spread = SPREAD } = {}) {
   const pools = tiers.map((t) => {
     const c = [];
     for (const a of analyses) {
@@ -766,18 +771,58 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
       // a match not used by any tier first; if none is left, a match another tier uses (never twice in one tier)
       const free = pools[i].filter((l) => !used.has(l.matchId));
       const reuse = pools[i].filter((l) => used.has(l.matchId) && !mine.has(l.matchId));
-      const pick = free.find((l) => !leagues.has(l.leagueKey)) || free[0] || reuse.find((l) => !leagues.has(l.leagueKey)) || reuse[0];
+      const pick = firstPick(free, leagues, picks[i], spread) || firstPick(reuse, leagues, picks[i], spread);
       if (!pick) return;
       used.add(pick.matchId);
       picks[i].push(pick);
     });
   }
+  if (repair != null) repairReuse(picks, pools, repair);
   return tiers.map((t, i) => {
     const legs = picks[i].map((l) => outLeg(l));
     const total = legs.reduce((p, l) => p * l.odds, 1);
     const prob = legs.reduce((p, l) => p * l.prob, 1);
     return { id: t.id, name: t.name, lo: t.lo, hi: t.hi, legs, total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null, short: legs.length < cap[i] ? legs.length : 0 };
   });
+}
+
+/** Best leg of a list for a tier: another competition first; with `spread`, among legs tied on probability, one at
+ *  a kickoff time the tier doesn't have yet. */
+function firstPick(list, leagues, mine, spread) {
+  const other = list.filter((l) => !leagues.has(l.leagueKey));
+  const cand = other.length ? other : list;
+  if (!cand.length) return null;
+  if (!spread || !mine.length) return cand[0];
+  const kos = new Set(mine.map((l) => l.a.match.kickoff));
+  return cand.find((l) => Math.abs(cand[0].prob - l.prob) <= P_TIE && !kos.has(l.a.match.kickoff)) || cand[0];
+}
+
+/**
+ * A match two tiers share stays shared only when no equal alternative exists: the other tier swaps its leg of
+ * that match for an unused match whose leg is at most `tol` less likely (never twice in one tier).
+ */
+function repairReuse(picks, pools, tol) {
+  const holders = () => {
+    const m = new Map();
+    picks.forEach((ls, i) => ls.forEach((l) => { if (!m.has(l.matchId)) m.set(l.matchId, []); m.get(l.matchId).push(i); }));
+    return m;
+  };
+  let h = holders();
+  for (const [mid, tiersOf] of [...h]) {
+    if (tiersOf.length < 2) continue;
+    for (const j of tiersOf.slice()) {
+      if ((h.get(mid) || []).length < 2) break;
+      const k = picks[j].findIndex((l) => l.matchId === mid);
+      const cur = picks[j][k];
+      const others = picks[j].filter((_, x) => x !== k);
+      const leagues = new Set(others.map((l) => l.leagueKey));
+      const alt = pools[j].filter((l) => !h.has(l.matchId) && l.prob >= cur.prob - tol - 1e-12);
+      const pick = alt.find((l) => !leagues.has(l.leagueKey)) || (leagues.has(cur.leagueKey) ? alt[0] : null);
+      if (!pick) continue;
+      picks[j][k] = pick;
+      h = holders();
+    }
+  }
 }
 
 const r3 = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : 0);
@@ -789,6 +834,7 @@ function outLeg(l) {
     kickoff: m.kickoff, key: l.key, market: marketName(l.key), pick: legLabel(l.key, m.home.short, m.away.short),
     odds: l.odds, src: l.src, prob: Math.round(l.prob * 1000) / 1000, ev: Math.round(l.ev * 1000) / 1000,
     reason: l.reason ?? reasonFor(l, l.a),
+    ...(l.a.sharpSrc ? { basis: l.a.sharpSrc } : {}),
     // the parts of prob, kept so the weekly learning step can tell which signals helped; f = info-only factors
     sig: { market: r3(l.market), injury: r3(l.injury), weather: r3(l.weather), line: r3(lineNudge(l.move || 0)), learn: r3(l.learn), ...(l.f && Object.keys(l.f).length ? { f: l.f } : {}) },
     ...(l.a.sport && l.a.sport !== 'football' ? { sport: l.a.sport, ...(m.path ? { path: m.path } : {}), ...(m.espnId ? { espnId: m.espnId } : {}), ...(m.date ? { date: m.date } : {}) } : {}),
@@ -802,6 +848,27 @@ function outLeg(l) {
 export const PUBLISH_UTC = { h: 9, m: 30 };
 /** Picks only use games kicking off before 02:30 UTC next day = 06:00 Iran time (Pedi, 2026-12-27). */
 export const PICKS_END_UTC = { h: 2, m: 30 };
+/** Day 1 of the public record (Pedi, 2026-12-28: the 2026-12-27 trial combo is retired). Earlier days are never
+ *  published, graded, listed or learned from. */
+export const FIRST_DAY = '2026-12-28';
+export const isLive = (id) => typeof id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(id) && id >= FIRST_DAY;
+/** Day number counted from FIRST_DAY = Day 1, or null before it. */
+export function dayNumber(id) {
+  if (!isLive(id)) return null;
+  const d = Math.round((Date.parse(`${id}T12:00:00Z`) - Date.parse(`${FIRST_DAY}T12:00:00Z`)) / 864e5);
+  return Number.isFinite(d) ? d + 1 : null;
+}
+/** "Day 3 · Wed 30 Dec 2026" (plain label before Day 1). */
+export const dayTitleLabel = (id, label) => { const n = dayNumber(id); const l = label || dayLabel(id); return n ? `Day ${n} · ${l}` : l; };
+
+/** /api/combo before the day's file lands: no tiers, the day it is for and when it is due (ms). */
+export function notPublished(now) {
+  const cd = comboDay(now);
+  const first = Date.UTC(Number(FIRST_DAY.slice(0, 4)), Number(FIRST_DAY.slice(5, 7)) - 1, Number(FIRST_DAY.slice(8, 10)), PUBLISH_UTC.h, PUBLISH_UTC.m);
+  const live = isLive(cd.id);
+  return { v: 1, published: false, date: live ? cd.id : FIRST_DAY, firstDay: FIRST_DAY, day: dayNumber(live ? cd.id : FIRST_DAY), publishAt: live ? cd.start : first };
+}
+
 export function comboDay(now) {
   const d = new Date(now);
   let start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), PUBLISH_UTC.h, PUBLISH_UTC.m);

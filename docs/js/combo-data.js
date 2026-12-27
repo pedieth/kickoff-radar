@@ -16,9 +16,9 @@
 import { parseEspnEvent, espnDates, splitTitle } from './today-lib.js?v=2';
 import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
-  findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors,
-} from './combo-lib.js?v=5';
-import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther } from './combo-sports.js?v=1';
+  findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inTier, MIN_EV, sportAllowed,
+} from './combo-lib.js?v=6';
+import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther } from './combo-sports.js?v=2';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score'];
 const PM_PAGES = { moneyline: 3, totals: 5, first_half_totals: 3, both_teams_to_score: 2 };
@@ -198,7 +198,13 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
   const absTeams = src.absences ? await settle(addAbsences(analyses, src.absences, concurrency)) : 0;
 
   const other = await settle(gatherOther(src, { now, end, learned })) || [];
-  const tiers = selectCombo([...analyses, ...other], { seed: day });
+  const all = [...analyses, ...other];
+  const tiers = selectCombo(all, { seed: day });
+  // how many priced legs (and matches) each tier could choose from: thin days show up here
+  const candidates = Object.fromEntries(TIERS.map((t) => {
+    const ok = all.filter((a) => sportAllowed(a.sport || 'football', t.id)).map((a) => a.legs.filter((l) => inTier(l.odds, t) && l.ev >= MIN_EV).length);
+    return [t.id, { legs: ok.reduce((s, x) => s + x, 0), matches: ok.filter(Boolean).length }];
+  }));
   return {
     v: 1,
     date: day,
@@ -212,6 +218,7 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
       learned: learned?.adj?.size ? learned.version : 0,
       basketball: other.filter((a) => a.sport === 'basketball').length, tennis: other.filter((a) => a.sport === 'tennis').length,
       counts: Object.fromEntries(tiers.map((t) => [t.id, t.legs.length])),
+      candidates,
     },
   };
 }

@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { comboDay, dayLabel, tierResult } from '../docs/js/combo-lib.js';
+import { comboDay, dayLabel, tierResult, isLive, dayTitleLabel, dayNumber as dayNumberOf } from '../docs/js/combo-lib.js';
 
 const W = 1200, H = 630;
 const C = { bg: '#090c10', card: '#10161d', card2: '#141b24', line: '#1c2530', text: '#e8eef4', muted: '#7f8c9a', title: '#c9d3dd', accent: '#3ddc97', bad: '#ff6b6b' };
@@ -32,7 +32,7 @@ const resColor = (r) => (r === 'won' ? C.accent : r === 'lost' ? C.bad : C.muted
 /** The image as an SVG string. Pure: tested without the renderer. */
 export function shareSvg(day, prev = null, record = null) {
   const graded = day.tiers.some((t) => t.legs.some((l) => l.result && l.result !== 'pending'));
-  const label = day.label || dayLabel(day.date);
+  const label = dayTitleLabel(day.date, day.label);
   const out = [];
   out.push(`<rect width="${W}" height="${H}" fill="${C.bg}"/>`);
   // header: radar mark, name, date
@@ -64,7 +64,7 @@ export function shareSvg(day, prev = null, record = null) {
   // bottom strip: previous day's results + running record
   const by = 462;
   out.push(`<rect x="40" y="${by}" width="${W - 80}" height="104" rx="18" fill="${C.card}" stroke="${C.line}" stroke-width="2"/>`);
-  if (prev?.tiers?.length) {
+  if (prev?.tiers?.length && isLive(prev.date)) {
     out.push(txt(64, by + 40, `${prev.label || dayLabel(prev.date)}:`, { size: 19, weight: 700, fill: C.title }));
     let px = 64 + 24 + (prev.label || dayLabel(prev.date)).length * 12;
     for (const t of prev.tiers.slice(0, 4)) {
@@ -74,7 +74,7 @@ export function shareSvg(day, prev = null, record = null) {
       px += 18 + s.length * 12 + 30;
     }
   } else {
-    out.push(txt(64, by + 40, 'Every pick is published before kickoff and graded automatically', { size: 19, weight: 600, fill: C.title }));
+    out.push(txt(64, by + 40, dayNumberOf(day.date) === 1 ? 'Day 1 of the public record: every pick is graded automatically' : 'Every pick is published before kickoff and graded automatically', { size: 19, weight: 600, fill: C.title }));
   }
   const rec = record?.legs ? `Last 30 days: ${pct(record.legRate)} of legs hit (${record.legsWon}/${record.legs}) · ${pct(record.comboRate)} of combos` : 'Public, auto-graded track record';
   out.push(txt(64, by + 78, rec, { size: 18, fill: C.text }));
@@ -87,12 +87,13 @@ const readJson = async (f) => JSON.parse(await readFile(f, 'utf8'));
 
 /** Builds the PNG for `date` (default: the current combo day) in `dir`. Returns the path, or null when skipped. */
 export async function writeShareImage({ dir, date = comboDay(Date.now()).id, render } = {}) {
+  if (!isLive(date)) { console.log(`share image: ${date} is before Day 1, skipped`); return null; }
   const f = join(dir, `${date}.json`);
   if (!existsSync(f)) { console.log(`share image: no ${date}.json, skipped`); return null; }
   const day = await readJson(f);
   let index = null;
   try { index = await readJson(join(dir, 'index.json')); } catch { /* optional */ }
-  const prevId = (index?.days || []).map((d) => d.date).filter((d) => d < date).sort().pop();
+  const prevId = (index?.days || []).map((d) => d.date).filter((d) => d < date && isLive(d)).sort().pop();
   let prev = null;
   if (prevId) { try { prev = await readJson(join(dir, `${prevId}.json`)); } catch { prev = (index.days || []).find((d) => d.date === prevId) || null; } }
   const svg = shareSvg(day, prev, index?.record?.last30 || null);

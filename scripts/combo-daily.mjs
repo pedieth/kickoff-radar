@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gatherCombo } from '../docs/js/combo-data.js';
 import { serverSources, fetchWeather, bbsAbsences } from '../docs/js/combo-sources.js';
-import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned } from '../docs/js/combo-lib.js';
+import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned, isLive } from '../docs/js/combo-lib.js';
 import { nbaFinal, tennisFinal } from '../docs/js/combo-sports.js';
 
 const FINISH_MS = 2.5 * 3600e3;        // a match is worth checking this long after kickoff
@@ -62,7 +62,7 @@ export function asPublished(combo) {
 
 /** index.json: newest day first, with each tier's outcome, and hit rates over all days and the last 30. */
 export function buildIndex(days, now) {
-  const sorted = days.slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+  const sorted = days.filter((d) => isLive(d?.date)).sort((a, b) => (a.date < b.date ? 1 : -1));
   const cut = new Date(now - 30 * 86400e3).toISOString().slice(0, 10);
   return {
     v: 1,
@@ -87,7 +87,8 @@ export async function readLearned(file) {
 
 export async function runDaily({ now = Date.now(), dir, src, learned = null, log = console.log } = {}) {
   await mkdir(dir, { recursive: true });
-  const names = (await readdir(dir)).filter((f) => ID_RE.test(f)).sort();
+  // days before FIRST_DAY (the retired trial) are never graded, listed or republished, even if a file turns up
+  const names = (await readdir(dir)).filter((f) => ID_RE.test(f) && isLive(f.slice(0, 10))).sort();
   const days = [];
   for (const f of names) {
     let d = await readJson(join(dir, f));
@@ -96,7 +97,8 @@ export async function runDaily({ now = Date.now(), dir, src, learned = null, log
     days.push(d);
   }
   const cd = comboDay(now);
-  if (!days.some((d) => d.date === cd.id)) {
+  if (!isLive(cd.id)) log(`${cd.id} is before Day 1, not published`);
+  else if (!days.some((d) => d.date === cd.id)) {
     const day = asPublished(await gatherCombo(src, { now, learned }));
     await writeJson(join(dir, `${cd.id}.json`), day);
     days.push(day);

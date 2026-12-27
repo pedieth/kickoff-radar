@@ -11,6 +11,10 @@ import { gatherCombo, pairPm } from '../docs/js/combo-data.js';
 import { runDaily, gradeDay } from '../scripts/combo-daily.mjs';
 import { json } from './helpers/fake-dom.js';
 
+// a fixed clock after Day 1 (FIRST_DAY), so no test depends on the real date; the Action runs these before publishing
+const FIXED_NOW = Date.parse('2027-01-20T12:00:00Z');
+Date.now = () => FIXED_NOW;
+
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
 const near = (a, b, eps = 1e-3) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
@@ -377,7 +381,7 @@ test('tier result and track record', () => {
 
 /* ---------- gatherCombo + the daily job, offline ---------- */
 
-const KO0 = Date.UTC(2026, 11, 27, 9, 30);
+const KO0 = Date.UTC(2026, 11, 29, 9, 30); // a combo day after Day 1
 // 14 Premier League matches with Bet365 prices that fill every tier
 const TEAMS = Array.from({ length: 14 }, (_, i) => [`Home${String.fromCharCode(65 + i)} City`, `Away${String.fromCharCode(65 + i)} Town`]);
 const PRICES = [
@@ -412,7 +416,7 @@ test('gatherCombo: the same data gives the same legs, one per match, inside the 
   const a = await gatherCombo(serverSources(), { now });
   const b = await gatherCombo(serverSources(), { now });
   assert.deepEqual(a, b);
-  assert.equal(a.date, '2026-12-27');
+  assert.equal(a.date, '2026-12-29');
   assert.deepEqual(a.window, [KO0, KO0 + 17 * 3600e3]);
   for (const l of a.tiers.flatMap((t) => t.legs)) assert.ok(l.kickoff < KO0 + 17 * 3600e3, 'nothing after 06:00 Iran time');
   const legs = a.tiers.flatMap((t) => t.legs);
@@ -430,13 +434,13 @@ test('daily job: publishes once (never overwrites), grades after full time, buil
   const t0 = KO0 + 5 * 60e3;
   const i1 = await runDaily({ now: t0, dir, src, log: () => {} });
   assert.equal(i1.days.length, 1);
-  assert.equal(i1.days[0].label, 'Sun 27 Dec 2026');
-  const first = await readFile(join(dir, '2026-12-27.json'), 'utf8');
+  assert.equal(i1.days[0].label, 'Tue 29 Dec 2026');
+  const first = await readFile(join(dir, '2026-12-29.json'), 'utf8');
   // later the same day, with different prices upstream: the file stays as published
   PRICES.reverse();
   await runDaily({ now: t0 + 3600e3, dir, src, log: () => {} });
   PRICES.reverse();
-  assert.equal(await readFile(join(dir, '2026-12-27.json'), 'utf8'), first);
+  assert.equal(await readFile(join(dir, '2026-12-29.json'), 'utf8'), first);
   // next day at 09:30: every match finished 2-1 (HT 1-0); yesterday is graded and a new combo is published
   globalThis.fetch = async (url) => {
     const u = String(url);
@@ -445,13 +449,13 @@ test('daily job: publishes once (never overwrites), grades after full time, buil
     return json([], 200);
   };
   const i2 = await runDaily({ now: KO0 + 86400e3, dir, src, log: () => {} });
-  assert.deepEqual((await readdir(dir)).sort(), ['2026-12-27.json', '2026-12-28.json', 'index.json']);
-  const day = JSON.parse(await readFile(join(dir, '2026-12-27.json'), 'utf8'));
+  assert.deepEqual((await readdir(dir)).sort(), ['2026-12-29.json', '2026-12-30.json', 'index.json']);
+  const day = JSON.parse(await readFile(join(dir, '2026-12-29.json'), 'utf8'));
   for (const t of day.tiers) for (const l of t.legs) {
     assert.equal(l.result, L.gradeLeg(l.key, { h: 2, a: 1 }, { h: 1, a: 0 }), l.key);
     assert.equal(l.score, '2-1');
   }
-  assert.equal(i2.days[0].date, '2026-12-28');
+  assert.equal(i2.days[0].date, '2026-12-30');
   assert.ok(i2.record.all.legs > 0);
   assert.equal(i2.record.all.legs, day.tiers.flatMap((t) => t.legs).filter((l) => l.result !== 'void').length);
 });
@@ -493,7 +497,11 @@ test('worker /api/combo never builds in the worker (stays light) and /api/fpl is
     globalThis.fetch = upstream({ log });
     const w = await worker();
     const r = await w.fetch(new Request('https://kickoff-radar.pages.dev/api/combo'), {}, wctx);
-    assert.equal(r.status, 502);
+    assert.equal(r.status, 200, 'not published yet is a clean 200, not an error');
+    const d = await r.json();
+    assert.equal(d.published, false);
+    assert.equal(d.tiers, undefined, 'no tiers, so the app shows its on-the-way state');
+    assert.equal(d.publishAt, KO0);
     assert.ok(!log.some((u) => u.includes('espn.com') || u.includes('polymarket')), 'no heavy upstream calls');
     const f = await (await w.fetch(new Request('https://kickoff-radar.pages.dev/api/fpl'), {}, wctx)).json();
     assert.ok(Array.isArray(f.out) && f.out.some((p) => p.name === 'Saka'));
@@ -509,9 +517,9 @@ test('Combo tab shows today\'s tiers, the 30-day record and a graded history day
   const id = L.comboDay(Date.now()).id;
   const leg = (result, extra = {}) => ({ matchId: '1', home: 'Arsenal', away: 'Chelsea', homeShort: 'Arsenal', awayShort: 'Chelsea', league: 'Premier League', kickoff: Date.now() + 3600e3, key: 'DC:1X', pick: 'Double chance 1X (Arsenal or draw)', odds: 1.2, reason: 'Arsenal 4W 1D 0L in last 5 · market 84%, model 80%', result, ...extra });
   const today = { date: id, label: L.dayLabel(id), tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg('pending'), leg('pending'), leg('pending')], total: 1.73, result: 'pending' }, { id: 'wild', name: 'Extreme', lo: 2, hi: 2.4, legs: [leg('pending', { odds: 2.1 })], total: 2.1, result: 'pending' }] };
-  const past = { date: '2026-12-20', label: 'Sun 20 Dec 2026', tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg('won', { score: '2-0' }), leg('lost')], total: 1.44, result: 'lost' }] };
-  const index = { record: { last30: { legs: 10, legsWon: 7, combos: 4, combosWon: 1, legRate: 0.7, comboRate: 0.25, days: 3 }, all: { legs: 10, legsWon: 7, combos: 4, combosWon: 1, legRate: 0.7, comboRate: 0.25, days: 3 } }, days: [{ date: id, tiers: [] }, { date: '2026-12-20', label: 'Sun 20 Dec 2026', tiers: [{ id: 'banker', name: 'Easy', result: 'lost' }] }] };
-  globalThis.fetch = upstream({ raw: { 'index.json': index, [`${id}.json`]: today, '2026-12-20.json': past } });
+  const past = { date: '2027-01-10', label: 'Sun 10 Jan 2027', tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg('won', { score: '2-0' }), leg('lost')], total: 1.44, result: 'lost' }] };
+  const index = { record: { last30: { legs: 10, legsWon: 7, combos: 4, combosWon: 1, legRate: 0.7, comboRate: 0.25, days: 3 }, all: { legs: 10, legsWon: 7, combos: 4, combosWon: 1, legRate: 0.7, comboRate: 0.25, days: 3 } }, days: [{ date: id, tiers: [] }, { date: '2027-01-10', label: 'Sun 10 Jan 2027', tiers: [{ id: 'banker', name: 'Easy', result: 'lost' }] }] };
+  globalThis.fetch = upstream({ raw: { 'index.json': index, [`${id}.json`]: today, '2027-01-10.json': past } });
   const mod = await import('../docs/js/combo.js?ui=1');
   const root = el();
   mod.initCombo({ root });
@@ -524,7 +532,7 @@ test('Combo tab shows today\'s tiers, the 30-day record and a graded history day
   assert.match(list.innerHTML, /Easy<\/span> <b>1\.73<\/b>/);
   assert.match(list.innerHTML, /Extreme<\/span> <b>2\.10<\/b>/);
   assert.doesNotMatch(list.innerHTML, /Double chance 1X/, 'picks hidden until the day is tapped');
-  assert.match(list.innerHTML, /Sun 20 Dec 2026/);
+  assert.match(list.innerHTML, /Sun 10 Jan 2027/);
   assert.match(list.innerHTML, /History/);
   assert.doesNotMatch(list.innerHTML, /bet365\.com|draftkings\.com|affiliate/i, 'no sportsbook links');
   const tap = async (sel, node) => { await list.fire('click', { target: { closest: (s) => (s === sel ? node : null) } }); await settle(); };
@@ -541,7 +549,7 @@ test('Combo tab shows today\'s tiers, the 30-day record and a graded history day
   assert.match(list.innerHTML, /data-tier="wild" aria-selected="true"/);
   assert.match(list.innerHTML, /each leg 2\.00–2\.40 · only 1 pick/);
   // open the past day
-  const day = el({ dataset: { date: '2026-12-20' } });
+  const day = el({ dataset: { date: '2027-01-10' } });
   await tap('.cb-hhead', el({ closest: (s) => (s === '.cb-hday' ? day : null) }));
   assert.match(list.innerHTML, /cb-st r-won">✓ Won/);
   assert.match(list.innerHTML, /cb-tres r-lost">✗ Lost/);

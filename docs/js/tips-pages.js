@@ -1,13 +1,14 @@
 // Crawlable /tips pages, rendered by the Pages worker (docs/_worker.js) from the published combo files.
 // Pure string templates: no fetching here, no combo building. The worker fetches at most two small JSON
 // files per request (the day and index.json) and caches the HTML at the edge.
-import { comboDay, dayLabel, tierResult, TIERS } from './combo-lib.js?v=5';
+import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel } from './combo-lib.js?v=6';
+// v2 (2026-12-28): the record starts at Day 1 (FIRST_DAY); days before it are never listed; leg reason and odds source
 
 export const HOST = 'https://kickoff-radar.pages.dev';
 export const INDEXNOW_KEY = '5c1f2e8a9b7d4630a1e4f08d6b2c9e71';
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const REPO_COMBOS = 'https://github.com/pedieth/kickoff-radar/tree/main/docs/data/combos';
-const CSS_V = 15;
+const CSS_V = 16;
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fx = (x) => Number(x).toFixed(2);
@@ -138,9 +139,18 @@ function legLi(l, graded) {
   return `<li class="cb-leg r-${esc(r)}">
 <div class="cb-lmain"><span class="cb-meta"><span>${SPORT[sp]}</span>${l.league ? `<span class="cb-lg">${esc(l.league)}</span>` : ''}${l.score ? `<span class="cb-ft">FT ${esc(l.score)}</span>` : ''}</span>
 <span class="cb-match">${esc(l.home)} <i>v</i> ${esc(l.away)}</span>
-<span class="cb-pick">${esc(l.pick)}</span></div>
+<span class="cb-pick">${esc(l.pick)}</span>${legWhy(l)}</div>
 <div class="cb-lside"><span class="cb-odds">${fx(l.odds)}</span>${res}</div>
 </li>`;
+}
+
+/** One short muted line: why, the chance and where the odds come from. */
+function legWhy(l) {
+  const why = String(l.reason || '').split(' · ').filter((b) => !/^market \d/.test(b)).slice(0, 2).join(', ');
+  const chance = Number.isFinite(l.prob) ? `chance ${Math.round(l.prob * 100)}%${l.basis ? ` (${l.basis})` : ''}` : '';
+  const odds = l.src ? `odds ${l.src}` : '';
+  const s = [why, chance, odds].filter(Boolean).join(' · ');
+  return s ? `<span class="cb-why">${esc(s)}</span>` : '';
 }
 
 function tierSection(t, graded) {
@@ -199,7 +209,7 @@ function matchEvents(day) {
 
 /** Neighbouring published days from index.json (days are newest first). */
 function neighbours(index, id) {
-  const ids = (index?.days || []).map((d) => d.date).filter(validDate).sort();
+  const ids = (index?.days || []).map((d) => d.date).filter((d) => validDate(d) && isLive(d)).sort();
   const i = ids.indexOf(id);
   return { prev: i > 0 ? ids[i - 1] : ids.filter((x) => x < id).pop() || null, next: i >= 0 && i < ids.length - 1 ? ids[i + 1] : ids.find((x) => x > id) || null };
 }
@@ -211,7 +221,7 @@ export const shareImageUrl = (id) => `${HOST}/tips/img/${id}.png`;
 /** /tips/YYYY-MM-DD (and /tips/today, which renders the same day with a canonical to the dated URL). */
 export function renderDay(day, index, { now = Date.now(), today = false } = {}) {
   const id = day.date;
-  const label = day.label || dayLabel(id);
+  const label = dayTitleLabel(id, day.label);
   const graded = day.tiers.some((t) => t.legs.some((l) => l.result && l.result !== 'pending'));
   const isCurrent = id === comboDay(now).id;
   const title = dayTitle(day);
@@ -238,17 +248,21 @@ ${intro}
 ${recordLine(rec?.all, 'Running record')}
 ${day.tiers.map((t) => tierSection(t, graded)).join('\n')}
 <p class="tp-cta"><a class="tp-btn" href="/#combo">Open in the app</a> <a href="/tips/record">Full track record</a></p>
-<nav class="tp-pn" aria-label="Other days">${prev ? `<a rel="prev" href="/tips/${prev}">← ${esc(dayLabel(prev))}</a>` : '<span></span>'}${next ? `<a rel="next" href="/tips/${next}">${esc(dayLabel(next))} →</a>` : '<span></span>'}</nav>
+<nav class="tp-pn" aria-label="Other days">${prev ? `<a rel="prev" href="/tips/${prev}">← ${esc(dayTitleLabel(prev))}</a>` : '<span></span>'}${next ? `<a rel="next" href="/tips/${next}">${esc(dayTitleLabel(next))} →</a>` : '<span></span>'}</nav>
 <p class="muted small">Read <a href="/tips/how-we-pick">how we pick</a>. For info only. 18+.</p>`;
   return page({ title, desc, path: today ? '/tips/today' : path, canonical: path, ogImage: shareImageUrl(id), ogType: 'article', ld, body });
 }
 
 /** /tips/today before the day's file lands (09:30 UTC plus a few minutes). Not indexed. */
 export function renderNotYet(index, now = Date.now()) {
-  const latest = (index?.days || []).map((d) => d.date).filter(validDate).sort().pop();
+  const latest = (index?.days || []).map((d) => d.date).filter((d) => validDate(d) && isLive(d)).sort().pop();
+  const cur = comboDay(now).id;
+  const lead = isLive(cur)
+    ? `A new combo is published every day at 09:30 UTC (13:00 Iran time). Today's file for ${esc(dayTitleLabel(cur))} is not out yet.`
+    : `Day 1 of the public record is published on ${esc(dayLabel(FIRST_DAY))} at 09:30 UTC (13:00 Iran time), then a new combo every day at the same time.`;
   const body = `<h1 class="tp-h1">Today's accumulator tips are on the way</h1>
-<p class="tp-lead">A new combo is published every day at 09:30 UTC (13:00 Iran time). Today's file for ${esc(dayLabel(comboDay(now).id))} is not out yet.</p>
-${latest ? `<p><a class="tp-btn" href="/tips/${latest}">See the latest tips: ${esc(dayLabel(latest))}</a></p>` : ''}
+<p class="tp-lead">${lead}</p>
+${latest ? `<p><a class="tp-btn" href="/tips/${latest}">See the latest tips: ${esc(dayTitleLabel(latest))}</a></p>` : ''}
 ${recordLine(index?.record?.all, 'Running record')}`;
   return page({ title: 'Football accumulator tips today | Kickoff Radar', desc: 'Four daily football accumulators from sharp market prices, published at 09:30 UTC and graded in public.', path: '/tips/today', body, noindex: true });
 }
@@ -258,6 +272,7 @@ export function tierRecord(index) {
   return TIERS.map((def) => {
     let combos = 0, combosWon = 0, legs = 0, legsWon = 0;
     for (const d of index?.days || []) {
+      if (!isLive(d?.date)) continue;
       const t = (d.tiers || []).find((x) => x.id === def.id);
       if (!t) continue;
       legs += (t.won || 0) + (t.lost || 0); legsWon += t.won || 0;
@@ -268,7 +283,7 @@ export function tierRecord(index) {
 }
 
 export function renderRecord(index, now = Date.now()) {
-  const days = [...(index?.days || [])].filter((d) => validDate(d.date)).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const days = [...(index?.days || [])].filter((d) => validDate(d.date) && isLive(d.date)).sort((a, b) => (a.date < b.date ? 1 : -1));
   const tr = tierRecord(index);
   const title = 'Accumulator tips track record: every pick, auto-graded | Kickoff Radar';
   const all = index?.record?.all;
@@ -276,16 +291,16 @@ export function renderRecord(index, now = Date.now()) {
     ? `Public record of every Kickoff Radar accumulator: ${pct(all.legRate)} of legs and ${pct(all.comboRate)} of combos hit over ${all.days} days. Graded automatically, nothing deleted.`
     : 'Public record of every Kickoff Radar accumulator, graded automatically from final scores. Nothing deleted, losing days included.';
   const rows = tr.map((t) => `<tr class="t-${t.id}"><th scope="row"><span class="tp-dot"></span>${esc(t.name)}<small>legs ${fx(t.lo)} to ${fx(t.hi)}</small></th><td>${t.combos ? `${pct(t.comboRate)} <small>(${t.combosWon}/${t.combos})</small>` : 'n/a'}</td><td>${t.legs ? `${pct(t.legRate)} <small>(${t.legsWon}/${t.legs})</small>` : 'n/a'}</td></tr>`).join('');
-  const list = days.map((d) => `<li><a href="/tips/${d.date}">${esc(d.label || dayLabel(d.date))}</a><span class="cb-chips tp-chips">${(d.tiers || []).map((t) => { const r = t.result || 'pending'; return `<span class="cb-chip t-${esc(t.id)} r-${esc(r)}"><span><i></i>${esc(t.name)}</span> <b>${t.legs ? (r === 'pending' ? fx(t.total) : MARK[r]) : '–'}</b></span>`; }).join('')}</span></li>`).join('');
+  const list = days.map((d) => `<li><a href="/tips/${d.date}">${esc(dayTitleLabel(d.date, d.label))}</a><span class="cb-chips tp-chips">${(d.tiers || []).map((t) => { const r = t.result || 'pending'; return `<span class="cb-chip t-${esc(t.id)} r-${esc(r)}"><span><i></i>${esc(t.name)}</span> <b>${t.legs ? (r === 'pending' ? fx(t.total) : MARK[r]) : '–'}</b></span>`; }).join('')}</span></li>`).join('');
   const ld = { '@context': 'https://schema.org', '@type': 'WebPage', url: `${HOST}/tips/record`, name: title, description: desc, dateModified: new Date(index?.updatedAt || now).toISOString(), isPartOf: { '@type': 'WebSite', name: 'Kickoff Radar', url: `${HOST}/` } };
   const body = `<h1 class="tp-h1">Track record</h1>
-<p class="tp-lead">Most tip sites show a record you cannot check. Ours is built by a script: each day's picks are committed to a <a href="${REPO_COMBOS}" rel="noopener">public GitHub folder</a> before kickoff and graded automatically from ESPN final scores. Losing days stay. Void legs (postponed games, tennis retirements) are left out of the rates.</p>
+<p class="tp-lead">Most tip sites show a record you cannot check. Ours is built by a script: each day's picks are committed to a <a href="${REPO_COMBOS}" rel="noopener">public GitHub folder</a> before kickoff and graded automatically from ESPN final scores. Losing days stay. Void legs (postponed games, tennis retirements) are left out of the rates. The record starts with Day 1, ${esc(dayLabel(FIRST_DAY))}.</p>
 ${recordLine(index?.record?.last30, 'Last 30 days')}
 ${recordLine(all, 'All time')}
 <h2 class="tp-h2">By tier</h2>
 <table class="tp-table"><thead><tr><th scope="col">Tier</th><th scope="col">Combos hit</th><th scope="col">Legs hit</th></tr></thead><tbody>${rows}</tbody></table>
 <h2 class="tp-h2">Every day</h2>
-${days.length ? `<ul class="tp-days">${list}</ul>` : '<p class="muted">No days published yet.</p>'}
+${days.length ? `<ul class="tp-days">${list}</ul>` : `<p class="muted">No days published yet. Day 1 lands on ${esc(dayLabel(FIRST_DAY))} at 09:30 UTC.</p>`}
 <p class="tp-cta"><a class="tp-btn" href="/tips/today">Today's tips</a> <a href="/tips/how-we-pick">How we pick</a></p>`;
   return page({ title, desc, path: '/tips/record', ld, body });
 }
@@ -305,7 +320,7 @@ export function renderGuide(slug, today, now = Date.now()) {
     : `<h2 class="tp-h2">${tid ? `In today's combo (${esc(dayLabel(tid))})` : 'In today\'s combo'}</h2>
 ${legs.length ? `<ol class="cb-legs tp-glegs">${legs.map((l) => legLi(l, false).replace('<span class="cb-pick">', `<span class="cb-pick">${esc(l.tier)}: `)).join('')}</ol>` : `<p class="muted">No pick of this kind in today's combo${tid ? '' : ' yet'}. See <a href="/tips/today">all of today's tips</a>.</p>`}
 <p class="tp-cta"><a class="tp-btn" href="/tips/today">All of today's tips</a> <a href="/tips/record">Track record</a></p>`;
-  const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: g.title, description: g.desc, url: `${HOST}/tips/${slug}`, mainEntityOfPage: `${HOST}/tips/${slug}`, image: `${HOST}/img/embed.png`, datePublished: '2026-12-27T00:00:00Z', dateModified: new Date(today?.publishedAt || now).toISOString(), author: { '@type': 'Organization', name: 'Kickoff Radar', url: `${HOST}/` }, publisher: { '@type': 'Organization', name: 'Kickoff Radar', logo: { '@type': 'ImageObject', url: `${HOST}/img/icon.png` } } };
+  const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: g.title, description: g.desc, url: `${HOST}/tips/${slug}`, mainEntityOfPage: `${HOST}/tips/${slug}`, image: `${HOST}/img/embed.png`, datePublished: `${FIRST_DAY}T09:30:00Z`, dateModified: new Date(today?.publishedAt || now).toISOString(), author: { '@type': 'Organization', name: 'Kickoff Radar', url: `${HOST}/` }, publisher: { '@type': 'Organization', name: 'Kickoff Radar', logo: { '@type': 'ImageObject', url: `${HOST}/img/icon.png` } } };
   const body = `<article class="tp-guide">
 <h1 class="tp-h1">${esc(g.title)}</h1>
 ${g.body}
@@ -326,7 +341,7 @@ export function renderSitemap(index, now = Date.now()) {
     { loc: `${HOST}/`, lastmod: upd, freq: 'daily', pri: '1.0' },
     { loc: `${HOST}/tips/record`, lastmod: upd, freq: 'daily', pri: '0.9' },
     ...GUIDES.map((g) => ({ loc: `${HOST}/tips/${g.slug}`, lastmod: upd, freq: 'daily', pri: '0.7' })),
-    ...[...(index?.days || [])].map((d) => d.date).filter(validDate).sort().reverse()
+    ...[...(index?.days || [])].map((d) => d.date).filter((d) => validDate(d) && isLive(d)).sort().reverse()
       .map((id, i) => ({ loc: `${HOST}/tips/${id}`, lastmod: i < 2 ? upd : id, freq: i < 2 ? 'daily' : 'monthly', pri: i < 2 ? '0.8' : '0.5' })),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>

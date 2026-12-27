@@ -89,3 +89,21 @@ nationality in the data), weather, NBA injuries history, Polymarket alternate li
 | Sofascore lineup scrapers / APIs | MIT wrappers around an unofficial API whose terms forbid it | Not used. |
 | JeffSackmann tennis_atp / tennis_wta (for tennis Elo) | CC BY-NC-SA (non-commercial, not on our allowed list); tennis_atp answers 404 on GitHub now | Not used. Tennis form/load factors already tested above: no gain. |
 | mxufc29/nbainjuries (official NBA injury report PDFs, historical) | MIT | Not added yet: the only history route for NBA injuries, but NBA is Extreme-only, the DraftKings closing line already prices the report, and parsing thousands of PDFs (Java/tabula) does not fit this pass. ESPN NBA injuries stay info-only. |
+
+## Selection rules (2026-12-28, `select.mjs`)
+
+Same football-data history and production `selectCombo`, train 2023-24 + 2024-25, held out 2025-26 + 2026-27
+(leg hit / combo hit, combos in brackets):
+
+| Variant | Easy | Medium | Hard | Extreme |
+|---|---|---|---|---|
+| current, held out | 83.4 / 61.0 (187) | 66.8 / 31.1 (193) | 55.6 / 18.4 (250) | 45.9 / 21.9 (269) |
+| **shared-match repair, tol 0** (shipped) | same | same | same | same |
+| repair, tol 0.005 | same | same | 55.5 / 18.4 | same |
+| kickoff-time spread on ties | 83.4 / 61.0 | 67.0 / 31.6 | 55.7 / 18.4 | same |
+| current, train | 83.5 / 61.1 (321) | 65.2 / 29.2 (318) | 54.8 / 16.4 (342) | 45.9 / 20.8 (380) |
+| kickoff-time spread, train | 83.2 / 60.4 | 65.2 / 28.6 | 54.8 / 15.8 | 46.0 / 21.6 |
+
+Shipped: after the greedy pass, a match two tiers share is swapped out of one of them when an unused match at least
+as likely fits that tier (`REPAIR_TOL = 0`); it never lowered a tier on train or held out. Not shipped: the kickoff
+spread (train Easy, Medium and Hard combos fell) and any looser repair tolerance (Hard legs fell).

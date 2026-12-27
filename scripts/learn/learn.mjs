@@ -9,7 +9,7 @@
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCsv } from '../../docs/js/combo-lib.js';
+import { parseCsv, isLive } from '../../docs/js/combo-lib.js';
 import {
   matchFromRow, ownObs, fitAdj, evaluate, decide, calibration, signalReport, neutral, loadLearned,
   marketType, tierOf, HOLDOUT_DAYS, PRIOR_N,
@@ -74,7 +74,7 @@ async function loadMatches() {
 async function loadOwn() {
   const days = [];
   try {
-    for (const f of (await readdir(COMBOS)).filter((x) => /^\d{4}-\d{2}-\d{2}\.json$/.test(x))) { const d = await readJson(join(COMBOS, f)); if (d) days.push(d); }
+    for (const f of (await readdir(COMBOS)).filter((x) => /^\d{4}-\d{2}-\d{2}\.json$/.test(x) && isLive(x.slice(0, 10)))) { const d = await readJson(join(COMBOS, f)); if (d) days.push(d); }
   } catch { /* none yet */ }
   return ownObs(days);
 }
