@@ -965,3 +965,58 @@ test('fitsPattern: one leg per key in either order, nothing else', () => {
   assert.ok(!L.fitsPattern(k('1X2:D'), ['1X2:D', 'OU:2.5:O']));
   assert.ok(L.fitsPattern(k('1X2:H', 'BTTS:Y'), null));
 });
+
+/* ---------- Hard reads Polymarket-priced football legs at their own price (v9, 2026-12-28) ---------- */
+
+// slate of Hard-band legs: per match a Polymarket 1st-half over 1.5 that our grid over-rates (+6 pts) at 2.20 and a
+// Polymarket BTTS yes at 2.02 priced as the market sees it (+1 pt); one Bet365 away win at 2.10 (+1 pt)
+function hardSlate(n, { sport = 'football' } = {}) {
+  return Array.from({ length: n }, (_, i) => {
+    const m = match(`h${i}`, `H${i}`, `A${i}`, 1e12 + i * 6e5);
+    m.league = { ...m.league, id: 700, order: 0 };
+    const leg = (key, odds, src, bonus) => { const prob = 1 / odds + bonus; return { key, odds, src, prob, market: prob, model: null, injury: 0, move: 0, ev: prob * odds - 1 }; };
+    return { match: m, sport, legs: [leg('H1OU:1.5:O', 2.2, 'Polymarket', 0.06), leg('BTTS:Y', 2.02, 'Polymarket', 0.01), leg('1X2:A', 2.1, 'Bet365', 0.01)], st: null, inj: { home: null, away: null } };
+  });
+}
+
+test('Hard tier reads Polymarket football legs at their own price; the other tiers keep ours', () => {
+  assert.deepEqual(L.TIERS.map((t) => t.fairPm || 0), [0, 0, 1, 0]);
+  const legs = [
+    { key: 'BTTS:Y', odds: 2, src: 'Polymarket', prob: 0.56, sport: 'football', matchId: 'a', leagueOrder: 0 },
+    { key: 'OU:2.5:O', odds: 2, src: 'Bet365', prob: 0.56, sport: 'football', matchId: 'b', leagueOrder: 0 },
+    { key: 'TML:H', odds: 2, src: 'Polymarket', prob: 0.56, sport: 'tennis', matchId: 'c', leagueOrder: 0 },
+  ].map((l) => ({ ...l, ev: l.prob * l.odds - 1 }));
+  const out = L.fairPmLegs(legs, 1, 's');
+  const by = Object.fromEntries(out.map((l) => [l.matchId, l]));
+  near(by.a.prob, 0.5); near(by.a.ev, 0); assert.equal(by.a.fair, true);
+  near(by.b.prob, 0.56); assert.equal(by.b.fair, undefined); // Bet365 price: ours
+  near(by.c.prob, 0.56); assert.equal(by.c.fair, undefined); // other sports: ours
+  near(L.fairPmLegs(legs, 0.5, 's').find((l) => l.matchId === 'a').prob, 0.53);
+  // the input legs are not changed
+  near(legs[0].prob, 0.56);
+});
+
+test('Hard: the grid-over-rated 1st-half leg no longer wins the pair; published chance is the market price', () => {
+  const hard = L.TIERS.find((t) => t.id === 'bold');
+  const t = L.selectCombo(hardSlate(6), { seed: 's', tiers: [hard] })[0];
+  assert.equal(t.legs.length, 2);
+  assert.ok(t.total >= 4 && t.total <= 6, `total ${t.total}`);
+  assert.ok(!t.legs.some((l) => l.key === 'H1OU:1.5:O'), t.legs.map((l) => l.key).join());
+  assert.deepEqual(t.legs.map((l) => l.key), ['BTTS:Y', 'BTTS:Y']); // 2.02 x 2.02 = 4.08, the safest pair at market prices
+  for (const l of t.legs) near(l.prob, Math.round(1000 / 2.02) / 1000, 1e-9);
+  // the same slate without the rule (as before v9) picks the over-rated 1st-half legs
+  const old = L.selectCombo(hardSlate(6), { seed: 's', tiers: [{ ...hard, fairPm: 0 }] })[0];
+  assert.ok(old.legs.some((l) => l.key === 'H1OU:1.5:O'), old.legs.map((l) => l.key).join());
+  // other sports priced by Polymarket keep our probability (only football was tested)
+  const tennisHard = L.selectCombo(hardSlate(6, { sport: 'tennis' }).map((a) => ({ ...a, legs: a.legs.map((l) => ({ ...l, key: l.key === '1X2:A' ? 'TML:A' : l.key })) })), { seed: 's', tiers: [hard] })[0];
+  assert.ok(tennisHard.legs.every((l) => l.key !== 'BTTS:Y' || l.prob > 0.5));
+});
+
+test('Hard fair-price rule never leaks into Easy, Medium or Extreme picks', () => {
+  const slate = hardSlate(10);
+  const withRule = L.selectCombo(slate, { seed: 's' });
+  const without = L.selectCombo(hardSlate(10), { seed: 's', tiers: L.TIERS.map((t) => ({ ...t, fairPm: 0 })) });
+  for (const i of [0, 1]) assert.deepEqual(withRule[i].legs.map((l) => [l.matchId, l.key, l.prob]), without[i].legs.map((l) => [l.matchId, l.key, l.prob]));
+  // legs the Hard tier did not take keep our probability everywhere
+  for (const i of [0, 1, 3]) for (const l of withRule[i].legs) assert.notEqual(l.prob, Math.round(1000 / l.odds) / 1000);
+});

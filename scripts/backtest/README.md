@@ -187,3 +187,58 @@ worse. Draw-rate signals (league and team draw rate, odds gap, under lean) add n
 residuals flip sign between train and held out. Per-leg odds bands on the pair (draw 2.8-4.5 / over 1.6-3.0 etc.)
 were noisier and not better, so the pattern uses none; the total range stays 7-10 (7-12 was no better).
 Fallback: when no draw + over 2.5 pair fits 7-10 the generic v7 pick is used (33 of 807 filled days in the backtest).
+
+## Wide pool and Hard fair price (2026-12-28, Pedi: "higher hit rate", `wide/`)
+
+What the live pool really carries (dry run for 2026-12-29, 47 matches): Bet365 via ESPN 1X2 + double chance (17 of 40
+summaries) and one O/U line; DraftKings 1X2 + O/U (37); Polymarket on 44 of 47 matches: match totals 0.5 to 8.5,
+1st-half totals 0.5 to 3.5 and BTTS (32), moneyline. No live source offers draw no bet or team totals, so those are not
+in the pool. The two-legs backtest only had Bet365 1X2 / DC / O/U 2.5, so it never saw the Polymarket legs the picker
+actually uses.
+
+Data: (1) football-data.co.uk 2023-24 to 2026-27 as above, with every key the live pool can carry graded from the
+real result (half-time HTHG/HTAG for 1st-half legs); (2) **real Polymarket prices**: 33,632 closed soccer events
+Aug-Dec 2026 (gamma `/events/keyset`, tag 100350), matched to 2,745 of 3,020 football-data matches, and each market's
+price at the 09:30 UTC publish from `data-api.polymarket.com/v2/prices-history` (hourly buckets; the trailing
+`resolution_seconds: 0` point is the settled price and is skipped): 1,745 matches with a pre-publish price
+(24,705 tokens, 15,687 priced). Before Aug 2026 Polymarket legs are modelled for 60% of matches (the coverage seen in
+Aug-Dec) at a calibrated price: grid probability + the real-minus-grid shift per market x probability decile
+(all seasons) - so those seasons test the selection, and only Aug-Dec 2026 tests real prices.
+Run (repo root): `node scripts/backtest/wide/pm-events.mjs <from> <to> out/ev-MM.json` per month, `pm-match.mjs`,
+`pm-prices.mjs` (repeat until todo 0), `build.mjs`, `python3 feat.py`, then `final.mjs`, `boot.mjs`, `python3 ctx.py`
+(`WIDE_OUT` = work dir, `FD_DIR` = the CSVs).
+
+Calibration of the goal grid (real minus predicted, train 2023-25 / held 2025-27, consistent in both): 1st half over
+0.5 at 60-80% +3.4/+2.0 pts, 1st half over 1.5 at 30-40% -2.1/-2.8, match over 1.5 at 70-80% -1.5/-1.9, over 0.5
++1.2/+1.2. Polymarket prices these better (Aug-Dec 2026: 1st half under 1.5 real 63.3%, Polymarket 62.8%, grid
+60.5%). Because the pair rule takes the safest pair at the price, it chased exactly the legs the grid over-rates
+(Hard picked 1st half over 1.5 at "48.6%" that hit 36%).
+
+Combo hit @ average total, return (days), wide pool:
+
+| Variant | Easy | Medium | Hard | Extreme |
+|---|---|---|---|---|
+| before (v8), train 23-25 | 48.8% @1.95, −5% | 37.4% @2.71, +1% | 20.8% @4.26, −12% | 12.3% @7.54, −8% (471) |
+| before, held 25-27 | 53.3% @1.95, +4% | 37.5% @2.72, +3% | 19.6% @4.32, −15% | 13.7% @7.54, +2% (336) |
+| before, real prices Aug-Dec 26 | 53.9% @1.96, +5% | 37.3% @2.77, +4% | 16.7% @4.36, −29% | 8.8% @7.62, −34% (102) |
+| **v9 (Hard reads Polymarket legs at their price), train** | same | same | **24.8% @4.23, +4%** | 12.7% @7.54, −5% |
+| **v9, held** | same | same | **24.4% @4.27, +3%** | 14.3% @7.55, +6% |
+| **v9, real prices Aug-Dec 26** | same | same | **22.5% @4.30, −6%** | 8.8% @7.61, −34% |
+
+Hard by season 20.3 -> 25.0, 21.3 -> 24.7, 21.1 -> 25.4, 16.3 -> 22.1; paired bootstrap over days (90% CI): train
++4.0 (+1.3..+7.0), held +4.3 (+0.4..+9.4), real prices +5.9 (0.0..+11.8). Extreme moves slightly only because Hard
+frees other matches. On the old Bet365-only pool nothing changes (no Polymarket legs there).
+
+Tried and not shipped (no consistent gain, often worse on the real-price months): the same rule for Easy (train +2.8,
+held 0.0, real −3.9) and Medium (train −1.9, held +6.4, real +2.0); weight 0.5 or 0.75 instead of 1 (Hard +0.6 / +0.6
+train); a static per-market calibration table on our probability (all keys: Easy held −3.7, Extreme −2.7; derived
+markets only: Hard held −3.3); blending the Polymarket price 50/50 for every tier. The theoretical ceiling of a fairly
+priced pair at the bottom of each range is about 1/lo: Easy 52.6%, Medium 38.5%, Hard 25%, Extreme 14.3%; Easy and
+Medium already sit at or above it on this pool, so more markets can't lift them much without changing the ranges.
+
+Match context as leg filters (`feat.py`, `ctx.py`; leak-free, built only from earlier results of the same season;
+real minus market chance for legs at 26-77%, train vs held): rest days (league games only, cups are not in the data),
+season stage, table position and "nothing to play for" late in the season, home/away form (last 5), big or small
+odds gaps, top-3 vs bottom-3. None is consistent: e.g. no-stake matches +3.5 pts more goals on train (z 5.4) and 0.0
+held; away side fresher by 3+ days: draws −8.2 train, −1.6 held; top-3 vs bottom-3 goals +1.0 train, −4.0 held. The
+market already prices them, so no context filter ships. Derbies can't be tested (no venue/city in the data).

@@ -18,7 +18,7 @@ import { teamSim, parseSummary } from './today-lib.js?v=2';
 export const TIERS = [
   { id: 'banker', name: 'Easy', lo: 1.90, hi: 2.20, legLo: 1.30, legHi: 1.62 },
   { id: 'value', name: 'Medium', lo: 2.60, hi: 3.50, legLo: 1.40, legHi: 2.10 },
-  { id: 'bold', name: 'Hard', lo: 4.00, hi: 6.00, legLo: 1.85, legHi: 2.75 },
+  { id: 'bold', name: 'Hard', lo: 4.00, hi: 6.00, legLo: 1.85, legHi: 2.75, fairPm: 1 },
   { id: 'wild', name: 'Extreme', lo: 7.00, hi: 10.00, legLo: 2.40, legHi: 3.80, pattern: ['1X2:D', 'OU:2.5:O'] },
 ];
 // combo-lib v8 (2026-12-28, Pedi): Extreme is a football specialty pair: a draw in one match + over 2.5 goals in
@@ -26,6 +26,12 @@ export const TIERS = [
 // when no such pair exists. Held out 2025-26 + 2026-27: hit 14.3% @7.55, return +6.8% vs 11.9% @8.38, -4.5%
 // (train 14.4% vs 11.7%); two draws, draw + over 3.5 and over 3.5 pairs all did worse
 // (scripts/backtest/README.md "Extreme specialty").
+// combo-lib v9 (2026-12-28, Pedi: higher hit rate): Hard reads a football leg priced by Polymarket (1st-half totals,
+// totals, BTTS) at Polymarket's own chance instead of our goal grid (TIERS[2].fairPm). The grid over-rates some of
+// these markets (1st half over 1.5 by about 2 pts, over 1.5 by 1 pt), and the safest-pair rule chased exactly those
+// legs. Real Polymarket prices at the 09:30 UTC publish, Aug-Dec 2026: Hard 16.7% -> 22.5% (102 days); football-data
+// seasons with modelled Polymarket prices: 2023-25 20.8% -> 24.8%, 2025-26 20.9% -> 25.2%, return up in every part.
+// Easy and Medium with the same rule were mixed, so they keep our probability (scripts/backtest/README.md "Wide pool").
 /** Reason line added to each leg of a specialty pattern pair. */
 export const PATTERN_NOTE = 'Extreme specialty: a draw in one match, over 2.5 goals in another';
 /** Steps a pattern pair may use (strict to "any league, weaker price"); none of them uses the per-leg band. */
@@ -854,8 +860,9 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
         if (got) { got.step = step; pat = true; }
       }
     }
+    const tierLegs = t.fairPm ? fairPmLegs(all, t.fairPm, seed) : all;
     for (let step = 0; step < QUALITY_STEPS && !got; step++) {
-      const pool = all.filter((l) => sportLegOk(l.sport, l.odds) && legPasses(l, step, maxEv) && (step >= 4 || inLegBand(l.odds, t)));
+      const pool = tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && legPasses(l, step, maxEv) && (step >= 4 || inLegBand(l.odds, t)));
       got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, step >= NEAREST_FROM, by)
         || bestSet(pool, t, n, seed, step >= NEAREST_FROM, by);
       if (got) got.step = step;
@@ -873,6 +880,16 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
       short: legs.length < n ? n - legs.length : 0, quality: step, ...(pat ? { pattern: t.pattern } : {}),
     };
   });
+}
+
+/** Legs of a tier that reads a football leg priced by Polymarket at that price (t.fairPm = weight of the price, 1 = only
+ *  it): prob = (1 - w) x ours + w x the price's chance, re-sorted. Other sports and other sources keep ours. */
+export function fairPmLegs(all, w, seed) {
+  return all.map((l) => {
+    if (l.src !== 'Polymarket' || (l.sport || 'football') !== 'football' || !(l.odds > 1)) return l;
+    const prob = (1 - w) * l.prob + w / l.odds;
+    return { ...l, prob, ev: prob * l.odds - 1, fair: true };
+  }).sort(legOrder(seed));
 }
 
 /** Best set of n legs from n different matches (n = 1 or 2): highest joint probability with the total in range;

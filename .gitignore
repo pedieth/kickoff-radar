@@ -3,3 +3,4 @@ node_modules/
 .wrangler/
 scripts/backtest/data/
 scripts/backtest/matches.json
+scripts/backtest/wide/out/
