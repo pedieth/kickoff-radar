@@ -63,7 +63,9 @@
       "line": 0.003,
       "learn": 0
      },
-     "result": "pending"
+     "result": "won",
+     "score": "1-2",
+     "ht": "0-1"
     },
     {
      "matchId": "401889123",
@@ -89,7 +91,9 @@
       "line": 0,
       "learn": 0
      },
-     "result": "pending"
+     "result": "won",
+     "score": "1-1",
+     "ht": "0-0"
     }
    ],
    "total": 1.55,
@@ -153,7 +157,9 @@
       "line": 0,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "2-6",
+     "ht": "1-3"
     },
     {
      "matchId": "401889115",
@@ -179,13 +185,15 @@
       "line": -0.002,
       "learn": 0
      },
-     "result": "pending"
+     "result": "won",
+     "score": "2-1",
+     "ht": "0-0"
     }
    ],
    "total": 3.17,
    "prob": 0.321,
    "short": 0,
-   "result": "pending"
+   "result": "lost"
   },
   {
    "id": "bold",
@@ -217,7 +225,9 @@
       "line": 0,
       "learn": 0
      },
-     "result": "pending"
+     "result": "won",
+     "score": "2-1",
+     "ht": "1-0"
     },
     {
      "matchId": "401889118",
@@ -243,7 +253,9 @@
       "line": -0.004,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "0-3",
+     "ht": "0-2"
     },
     {
      "matchId": "401889410",
@@ -269,13 +281,15 @@
       "line": 0.001,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "0-3",
+     "ht": "0-1"
     }
    ],
    "total": 5.27,
    "prob": 0.198,
    "short": 0,
-   "result": "pending"
+   "result": "lost"
   },
   {
    "id": "wild",
@@ -333,13 +347,15 @@
       "line": -0.002,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "3-1",
+     "ht": "0-1"
     }
    ],
    "total": 4.54,
    "prob": 0.234,
    "short": 0,
-   "result": "pending"
+   "result": "lost"
   }
  ],
  "stats": {

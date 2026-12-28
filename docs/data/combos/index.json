@@ -1,24 +1,24 @@
 {
  "v": 1,
- "updatedAt": 1798455445572,
+ "updatedAt": 1798488882170,
  "record": {
   "last30": {
-   "days": 0,
-   "legs": 0,
-   "legsWon": 0,
-   "combos": 0,
+   "days": 1,
+   "legs": 8,
+   "legsWon": 4,
+   "combos": 3,
    "combosWon": 0,
-   "legRate": null,
-   "comboRate": null
+   "legRate": 0.5,
+   "comboRate": 0
   },
   "all": {
-   "days": 0,
-   "legs": 0,
-   "legsWon": 0,
-   "combos": 0,
+   "days": 1,
+   "legs": 8,
+   "legsWon": 4,
+   "combos": 3,
    "combosWon": 0,
-   "legRate": null,
-   "comboRate": null
+   "legRate": 0.5,
+   "comboRate": 0
   }
  },
  "days": [
@@ -32,7 +32,7 @@
      "name": "Easy",
      "total": 1.55,
      "legs": 3,
-     "won": 0,
+     "won": 2,
      "lost": 0,
      "result": "pending"
     },
@@ -41,18 +41,18 @@
      "name": "Medium",
      "total": 3.17,
      "legs": 3,
-     "won": 0,
-     "lost": 0,
-     "result": "pending"
+     "won": 1,
+     "lost": 1,
+     "result": "lost"
     },
     {
      "id": "bold",
      "name": "Hard",
      "total": 5.27,
      "legs": 3,
-     "won": 0,
-     "lost": 0,
-     "result": "pending"
+     "won": 1,
+     "lost": 2,
+     "result": "lost"
     },
     {
      "id": "wild",
@@ -60,8 +60,8 @@
      "total": 4.54,
      "legs": 2,
      "won": 0,
-     "lost": 0,
-     "result": "pending"
+     "lost": 1,
+     "result": "lost"
     }
    ]
   }
