@@ -9,8 +9,8 @@ import {
 } from './today-lib.js?v=2';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const hm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const dshort = (ms) => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short', year: '2-digit' });
+const hm = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const dshort = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' });
 const SCORE_MS = 60_000;
 const MARKET_MS = 120_000;
 // 2026-12-05: nothing live and nothing kicking off soon, so the list only needs a refresh every few minutes

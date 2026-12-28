@@ -14,9 +14,9 @@ export const tipsUrl = (date) => `${SITE}/tips/${String(date).replace(/[^0-9-]/g
 const STALE_MS = 5 * 60e3;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const hm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const hm = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
-const when = (ms) => (sameDay(ms, Date.now()) ? hm(ms) : `${new Date(ms).toLocaleDateString([], { weekday: 'short' })} ${hm(ms)}`);
+const when = (ms) => (sameDay(ms, Date.now()) ? hm(ms) : `${new Date(ms).toLocaleDateString('en-GB', { weekday: 'short' })} ${hm(ms)}`);
 const pct = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`);
 const fx = (x) => Number(x).toFixed(2);
 
@@ -150,7 +150,7 @@ function recordLine(rec) {
 }
 
 const LEARNED_RAW = COMBOS_RAW.replace(/\/combos$/, '/learned.json');
-const shortDate = (id) => { const t = Date.parse(`${id}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', timeZone: 'UTC' }) : ''; };
+const shortDate = (id) => { const t = Date.parse(`${id}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : ''; };
 const num = (n) => Number(n).toLocaleString('en-US');
 
 /** One quiet line about the weekly learning step, or '' when learned.json is missing or odd. */

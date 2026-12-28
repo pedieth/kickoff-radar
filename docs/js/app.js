@@ -5,7 +5,7 @@ import {
   castText, composeUrl, eventUrl, RADAR_URL, onceOk,
 } from './lib.js?v=6';
 import { composeCast } from './miniapp.js?v=3';
-import { initCombo, showCombo, hideCombo } from './combo.js?v=10';
+import { initCombo, showCombo, hideCombo } from './combo.js?v=11';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -163,7 +163,7 @@ async function pollWhales() {
     const list = [...state.trades.values()].sort((a, b) => b.timestamp - a.timestamp).slice(0, MAX_FEED);
     state.trades = new Map(list.map((t) => [tradeKey(t), t]));
     renderWhales(added);
-    status.textContent = `${list.length} trades · updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    status.textContent = `${list.length} trades · updated ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
   } catch (err) {
     status.textContent = `Feed error (${err.message}), retrying…`;
   }
