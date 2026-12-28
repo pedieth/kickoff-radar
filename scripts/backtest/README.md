@@ -107,3 +107,28 @@ Same football-data history and production `selectCombo`, train 2023-24 + 2024-25
 Shipped: after the greedy pass, a match two tiers share is swapped out of one of them when an unused match at least
 as likely fits that tier (`REPAIR_TOL = 0`); it never lowered a tier on train or held out. Not shipped: the kickoff
 spread (train Easy, Medium and Hard combos fell) and any looser repair tolerance (Hard legs fell).
+
+## Run log 2026-12-28
+
+- Actions: no scheduled run of combo.yml (03:00 UTC) or learn.yml (Mon 04:00 UTC) fired on 2026-12-28 (0 runs ever). Added
+  off-the-hour backup crons (combo 10:41 and 12:17 UTC, publish stays once a day; learn 07:23 UTC Mon, skipped if that
+  day's run is already logged). The repo token cannot call workflow_dispatch (403).
+- Dropping odds (idea from menteymotivacionestoica-debug/dropping-odds-study, CC BY 4.0 summary data, Pinnacle drops
+  beat the fair close). Tested on football-data.co.uk market-average open (AvgH/AvgA) vs close (AvgCH/AvgCA), home and
+  away sides with close chance 0.42 to 0.90 (our bands). Real vs close chance, by open-to-close move:
+
+  | Move (pts) | train 23-24, 24-25 | held out 25-26, 26-27 |
+  |---|---|---|
+  | under -6 | 58.0 vs 52.6 (193) | 46.5 vs 52.1 (127) |
+  | -6 to -2 | 53.4 vs 53.3 (1509) | 54.1 vs 52.8 (981) |
+  | -2 to +2 | 56.6 vs 55.0 (5098) | 55.9 vs 54.5 (3677) |
+  | +2 to +6 | 58.3 vs 56.4 (2462) | 57.7 vs 55.6 (1771) |
+  | over +6 | 62.8 vs 56.9 (382) | 59.7 vs 55.8 (288) |
+
+  Steam toward a side keeps paying a little past the close (about +4 pts at +6 or more, about 1.3 SE held out), which
+  backs the sign of the existing DraftKings `lineNudge` (0.3 x move, cap 2 pts). Not shipped as a bigger nudge: the
+  test uses the closing price, which we never have at 13:00 Tehran, so it is not leak-free. Revisit once our own
+  graded legs (sig.line) give 300+ results in the learn loop.
+- Also looked at: tipsaudit/track-record-public (CC BY 4.0 tipster predictions with Pinnacle close; a record, not an
+  input, skip), AnishKhetani/premier-league-data (repackaged football-data.co.uk, EPL only; we already read the source),
+  ClubElo helpers (ratings blend already lost to market only).
