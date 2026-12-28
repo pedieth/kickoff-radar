@@ -1,0 +1,383 @@
+{
+ "v": 1,
+ "date": "2026-12-28",
+ "publishedAt": 1798450200000,
+ "window": [
+  1798450200000,
+  1798511400000
+ ],
+ "tiers": [
+  {
+   "id": "banker",
+   "name": "Easy",
+   "lo": 1.1,
+   "hi": 1.3,
+   "legs": [
+    {
+     "matchId": "401885352",
+     "league": "Primeira Liga",
+     "home": "FC Porto",
+     "away": "C.D. Nacional",
+     "homeShort": "FC Porto",
+     "awayShort": "Nacional",
+     "kickoff": 1798490700000,
+     "key": "OU:1.5:O",
+     "market": "Total goals",
+     "pick": "Over 1.5 goals",
+     "odds": 1.13,
+     "src": "Polymarket",
+     "prob": 0.895,
+     "ev": 0.011,
+     "reason": "Over 1.5 in 5/5 FC Porto and 3/5 Nacional games · line moving our way · market 88%, model 82%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.885,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.01,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401889120",
+     "league": "English National League",
+     "home": "FC Halifax Town",
+     "away": "Scunthorpe United",
+     "homeShort": "Halifax",
+     "awayShort": "Scunthorpe",
+     "kickoff": 1798470000000,
+     "key": "OU:1.5:O",
+     "market": "Total goals",
+     "pick": "Over 1.5 goals",
+     "odds": 1.17,
+     "src": "Polymarket",
+     "prob": 0.869,
+     "ev": 0.017,
+     "reason": "Over 1.5 in 5/5 Halifax and 5/5 Scunthorpe games · market 87%, model 85%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.866,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.003,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401889123",
+     "league": "English National League",
+     "home": "Altrincham",
+     "away": "Barrow",
+     "homeShort": "Altrincham",
+     "awayShort": "Barrow",
+     "kickoff": 1798470000000,
+     "key": "H1OU:2.5:U",
+     "market": "1st half goals",
+     "pick": "1st half under 2.5 goals",
+     "odds": 1.17,
+     "src": "Polymarket",
+     "prob": 0.85,
+     "ev": -0.006,
+     "reason": "Altrincham games avg 2.2 goals, Barrow 3.0 · market 85%, model 87%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.85,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "result": "pending"
+    }
+   ],
+   "total": 1.55,
+   "prob": 0.661,
+   "short": 0,
+   "result": "pending"
+  },
+  {
+   "id": "value",
+   "name": "Medium",
+   "lo": 1.4,
+   "hi": 1.6,
+   "legs": [
+    {
+     "matchId": "401885355",
+     "league": "Primeira Liga",
+     "home": "Gil Vicente",
+     "away": "Arouca",
+     "homeShort": "Gil Vicente",
+     "awayShort": "Arouca",
+     "kickoff": 1798483500000,
+     "key": "OU:1.5:O",
+     "market": "Total goals",
+     "pick": "Over 1.5 goals",
+     "odds": 1.42,
+     "src": "Polymarket",
+     "prob": 0.722,
+     "ev": 0.024,
+     "reason": "Over 1.5 in 3/5 Gil Vicente and 4/5 Arouca games · line moving against · market 73%, model 78%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.729,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.007,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401889117",
+     "league": "English National League",
+     "home": "Tamworth",
+     "away": "Kidderminster Harriers",
+     "homeShort": "Tamworth",
+     "awayShort": "Kid'minster",
+     "kickoff": 1798470000000,
+     "key": "OU:3.5:U",
+     "market": "Total goals",
+     "pick": "Under 3.5 goals",
+     "odds": 1.46,
+     "src": "Polymarket",
+     "prob": 0.685,
+     "ev": 0,
+     "reason": "Under 3.5 in 3/5 Tamworth and 2/5 Kid'minster games · market 69%, model 62%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.685,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401889115",
+     "league": "English National League",
+     "home": "Woking",
+     "away": "Yeovil Town",
+     "homeShort": "Woking",
+     "awayShort": "Yeovil",
+     "kickoff": 1798470000000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.53,
+     "src": "Polymarket",
+     "prob": 0.649,
+     "ev": -0.01,
+     "reason": "Both scored in 5/5 Woking and 3/5 Yeovil games · market 65%, model 64%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.65,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.002,
+      "learn": 0
+     },
+     "result": "pending"
+    }
+   ],
+   "total": 3.17,
+   "prob": 0.321,
+   "short": 0,
+   "result": "pending"
+  },
+  {
+   "id": "bold",
+   "name": "Hard",
+   "lo": 1.7,
+   "hi": 1.9,
+   "legs": [
+    {
+     "matchId": "401889124",
+     "league": "English National League",
+     "home": "AFC Fylde",
+     "away": "Gateshead",
+     "homeShort": "AFC Fylde",
+     "awayShort": "Gateshead",
+     "kickoff": 1798470000000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.72,
+     "src": "Polymarket",
+     "prob": 0.594,
+     "ev": 0.025,
+     "reason": "Both scored in 3/5 AFC Fylde and 4/5 Gateshead games · market 59%, model 54%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.594,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401889118",
+     "league": "English National League",
+     "home": "Sutton United",
+     "away": "Southend United",
+     "homeShort": "Sutton Utd",
+     "awayShort": "Southend Utd",
+     "kickoff": 1798470000000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.75,
+     "src": "Polymarket",
+     "prob": 0.578,
+     "ev": 0.014,
+     "reason": "Both scored in 2/5 Sutton Utd and 5/5 Southend Utd games · market 58%, model 58%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.582,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.004,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401889410",
+     "league": "English National League",
+     "home": "AFC Hornchurch",
+     "away": "Boreham Wood",
+     "homeShort": "Hornchurh",
+     "awayShort": "Boreham Wood",
+     "kickoff": 1798470000000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.75,
+     "src": "Polymarket",
+     "prob": 0.576,
+     "ev": 0.011,
+     "reason": "Both scored in 3/5 Hornchurh and 4/5 Boreham Wood games · wind 40 km/h · market 58%, model 56%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.581,
+      "injury": 0,
+      "weather": -0.006,
+      "line": 0.001,
+      "learn": 0
+     },
+     "result": "pending"
+    }
+   ],
+   "total": 5.27,
+   "prob": 0.198,
+   "short": 0,
+   "result": "pending"
+  },
+  {
+   "id": "wild",
+   "name": "Extreme",
+   "lo": 2,
+   "hi": 2.4,
+   "legs": [
+    {
+     "matchId": "401885354",
+     "league": "Primeira Liga",
+     "home": "Maritimo",
+     "away": "Braga",
+     "homeShort": "Maritimo",
+     "awayShort": "Braga",
+     "kickoff": 1798480800000,
+     "key": "BTTS:N",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: no",
+     "odds": 2.11,
+     "src": "Polymarket",
+     "prob": 0.493,
+     "ev": 0.039,
+     "reason": "A clean sheet in 0/5 Maritimo and 1/5 Braga games · line moving against · market 50%, model 33%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.498,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.005,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401889114",
+     "league": "English National League",
+     "home": "Worthing",
+     "away": "Aldershot Town",
+     "homeShort": "Worthing",
+     "awayShort": "Aldershot",
+     "kickoff": 1798470000000,
+     "key": "H1OU:1.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 1.5 goals",
+     "odds": 2.15,
+     "src": "Polymarket",
+     "prob": 0.475,
+     "ev": 0.021,
+     "reason": "Worthing games avg 2.8 goals, Aldershot 3.4 · market 48%, model 40%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.477,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.002,
+      "learn": 0
+     },
+     "result": "pending"
+    }
+   ],
+   "total": 4.54,
+   "prob": 0.234,
+   "short": 0,
+   "result": "pending"
+  }
+ ],
+ "stats": {
+  "matches": 13,
+  "analysed": 12,
+  "sharp": 12,
+  "polymarket": 12,
+  "injuries": true,
+  "absences": 0,
+  "weather": 12,
+  "clubElo": false,
+  "learned": 0,
+  "basketball": 3,
+  "tennis": 0,
+  "counts": {
+   "banker": 3,
+   "value": 3,
+   "bold": 3,
+   "wild": 2
+  },
+  "candidates": {
+   "banker": {
+    "legs": 37,
+    "matches": 12
+   },
+   "value": {
+    "legs": 21,
+    "matches": 11
+   },
+   "bold": {
+    "legs": 11,
+    "matches": 9
+   },
+   "wild": {
+    "legs": 12,
+    "matches": 10
+   }
+  }
+ },
+ "label": "Mon 28 Dec 2026"
+}
