@@ -6,6 +6,8 @@ name: weekly learning
 on:
   schedule:
     - cron: '0 4 * * 1'
+    # backup if GitHub drops the 04:00 run; skipped when this Monday's run is already in learn-log.json
+    - cron: '23 7 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -24,9 +26,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: already ran today
+        id: done
+        run: node -e "const l=require('./docs/data/learn-log.json');const d=new Date().toISOString().slice(0,10);if(process.env.EV==='schedule'&&l.runs&&l.runs[0]&&l.runs[0].date===d)console.log('skip=1')" >> "$GITHUB_OUTPUT"
+        env:
+          EV: ${{ github.event_name }}
       - run: node --test
+        if: steps.done.outputs.skip != '1'
       - run: node scripts/learn/learn.mjs --fetch
+        if: steps.done.outputs.skip != '1'
       - name: commit
+        if: steps.done.outputs.skip != '1'
         run: |
           git config user.name "kickoff-radar-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

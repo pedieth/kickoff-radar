@@ -332,7 +332,9 @@ test('daily Action: image and IndexNow steps can never fail the publish', () => 
   assert.ok(y.indexOf('- name: share image') < y.indexOf('- name: commit'), 'image is committed with the day');
   assert.ok(y.indexOf('- name: commit') < y.indexOf('- name: indexnow'), 'ping after publishing');
   assert.match(step('share image'), /--no-save/, 'package.json stays dependency-free');
-  assert.match(step('indexnow'), /if: github\.event\.schedule != '0 3 \* \* \*'/);
+  assert.match(step('indexnow'), /if: steps\.commit\.outputs\.new == '1'/, 'ping only when a new day was published');
+  assert.match(step('commit'), /id: commit/);
+  assert.ok((y.match(/- cron: /g) || []).length >= 3, 'backup schedules in case GitHub drops a run');
 });
 
 test('Combo tab links each day to its /tips page', async () => {
