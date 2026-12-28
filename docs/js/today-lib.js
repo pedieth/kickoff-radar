@@ -85,12 +85,21 @@ export function espnDates(startMs, endMs) {
 
 /* ---------- ESPN scoreboard ---------- */
 
+/** ESPN's short name, unless it is not part of the full name (feeds carry typos such as "Hornchurh"). */
+export function safeShort(full, short) {
+  if (!short) return full || '';
+  if (!full || /^[A-Z0-9]{2,4}$/.test(short)) return short;
+  const fw = full.toLowerCase().split(/[\s.'-]+/).filter(Boolean);
+  const ok = short.toLowerCase().split(/[\s.'-]+/).filter(Boolean).every((w) => fw.some((f) => f.startsWith(w)));
+  return ok ? short : full;
+}
+
 function side(c) {
   const t = c.team || {};
   return {
     id: String(t.id || ''),
     name: t.displayName || t.name || '',
-    short: t.shortDisplayName || t.abbreviation || t.displayName || '',
+    short: safeShort(t.displayName || t.name || '', t.shortDisplayName || t.abbreviation || t.displayName || ''),
     abbr: t.abbreviation || '',
     logo: t.logo || '',
     form: String(c.form || '').slice(-5),

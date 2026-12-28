@@ -789,3 +789,11 @@ test('early run prepares the coming day; readers hide it until its 09:30 UTC sta
   assert.ok(nextStart - early <= 150 * 60e3);
   assert.ok(Date.UTC(2027, 0, 5, 9, 30) - Date.UTC(2027, 0, 5, 3, 0) > 150 * 60e3); // 03:00 grading run never publishes early
 });
+
+test('team short names fall back to the full name when the feed short name is a typo', async () => {
+  const { safeShort } = await import('../docs/js/today-lib.js');
+  assert.equal(safeShort('AFC Hornchurch', 'Hornchurh'), 'AFC Hornchurch');
+  assert.equal(safeShort('Boreham Wood', 'Boreham Wood'), 'Boreham Wood');
+  assert.equal(safeShort('Manchester United', 'Man United'), 'Man United');
+  assert.equal(safeShort('Southend United', 'Southend'), 'Southend');
+});

@@ -148,10 +148,15 @@ dialog h3 { margin: 0 0 4px; font-size: 16px; }
 :root[data-theme="light"] .trade.sharp { border: 2px solid #e08a00; background: linear-gradient(180deg, rgba(224,138,0,.12), var(--card) 70%); box-shadow: 0 2px 10px rgba(224,138,0,.18); }
 
 /* ---------- tabs ---------- */
-.tabs { display: flex; gap: 22px; margin-top: 12px; border-bottom: 1px solid var(--line); }
-.tabs [role="tab"] { background: none; border: 0; border-radius: 0; padding: 8px 2px 9px; color: var(--muted); font-weight: 650; font-size: 14px; position: relative; }
-.tabs [role="tab"][aria-selected="true"] { color: var(--text); }
-.tabs [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.tabs { display: flex; gap: 10px; margin-top: 14px; padding: 4px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--line); }
+.tabs [role="tab"] { --t: #3b82f6; --t2: #6366f1; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); border: 1px solid color-mix(in srgb, var(--t) 45%, transparent); background: color-mix(in srgb, var(--t) 9%, var(--card)); color: color-mix(in srgb, var(--t) 80%, var(--text)); font-weight: 700; font-size: 14px; letter-spacing: .2px; cursor: pointer; transition: background .2s, color .2s, box-shadow .2s, transform .1s; }
+.tabs [role="tab"][data-tab="combo"] { --t: #f59e0b; --t2: #ef4444; }
+.tabs [role="tab"]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--t); box-shadow: 0 0 0 3px color-mix(in srgb, var(--t) 22%, transparent); }
+.tabs [role="tab"]:hover { background: color-mix(in srgb, var(--t) 16%, var(--card)); }
+.tabs [role="tab"]:active { transform: scale(.98); }
+.tabs [role="tab"][aria-selected="true"] { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--t), var(--t2)); box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--t) 70%, transparent); }
+.tabs [role="tab"][aria-selected="true"]::before { background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.28); }
+.tabs [role="tab"]:focus-visible { outline: 2px solid var(--t); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
 /* ---------- today ---------- */

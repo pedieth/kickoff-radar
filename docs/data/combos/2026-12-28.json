@@ -250,7 +250,7 @@
      "league": "English National League",
      "home": "AFC Hornchurch",
      "away": "Boreham Wood",
-     "homeShort": "Hornchurh",
+     "homeShort": "Hornchurch",
      "awayShort": "Boreham Wood",
      "kickoff": 1798470000000,
      "key": "BTTS:Y",
@@ -260,7 +260,7 @@
      "src": "Polymarket",
      "prob": 0.576,
      "ev": 0.011,
-     "reason": "Both scored in 3/5 Hornchurh and 4/5 Boreham Wood games · wind 40 km/h · market 58%, model 56%",
+     "reason": "Both scored in 3/5 Hornchurch and 4/5 Boreham Wood games · wind 40 km/h · market 58%, model 56%",
      "basis": "Betfair Exchange",
      "sig": {
       "market": 0.581,
