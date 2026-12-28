@@ -131,7 +131,9 @@
       "line": -0.007,
       "learn": 0
      },
-     "result": "pending"
+     "result": "won",
+     "score": "1-1",
+     "ht": "1-1"
     },
     {
      "matchId": "401889117",
