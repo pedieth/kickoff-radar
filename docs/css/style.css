@@ -402,3 +402,9 @@ dialog h3 { margin: 0 0 4px; font-size: 16px; }
 .cb-page:hover { color: var(--accent); border-color: var(--accent); text-decoration: none; }
 .tp .cb-match, .tp .cb-pick { white-space: normal; overflow: visible; }
 .tp .cb-why { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.35; margin-top: 2px; white-space: normal; }
+/* 2026-12-28: phones keep total odds, chance, Share and copy on one row (2-leg tiers) */
+@media (max-width: 420px) {
+  .cb-sum { gap: 6px; }
+  .cb-total, .cb-chance { min-width: 0; padding: 5px 10px; }
+  .cb-page { padding: 0 10px; }
+}

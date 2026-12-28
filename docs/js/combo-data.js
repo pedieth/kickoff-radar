@@ -16,8 +16,8 @@
 import { parseEspnEvent, espnDates, splitTitle } from './today-lib.js?v=2';
 import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
-  findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inTier, MIN_EV, sportAllowed,
-} from './combo-lib.js?v=6';
+  findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inLegBand, MIN_EV, sportLegOk, isReliable,
+} from './combo-lib.js?v=7';
 import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther } from './combo-sports.js?v=2';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score'];
@@ -201,9 +201,12 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
   const all = [...analyses, ...other];
   const tiers = selectCombo(all, { seed: day });
   // how many priced legs (and matches) each tier could choose from: thin days show up here
+  // (legs in the tier's per-leg band with EV >= MIN_EV; `reliable` = of those, from a reliable competition)
   const candidates = Object.fromEntries(TIERS.map((t) => {
-    const ok = all.filter((a) => sportAllowed(a.sport || 'football', t.id)).map((a) => a.legs.filter((l) => inTier(l.odds, t) && l.ev >= MIN_EV).length);
-    return [t.id, { legs: ok.reduce((s, x) => s + x, 0), matches: ok.filter(Boolean).length }];
+    const fit = (a) => a.legs.filter((l) => inLegBand(l.odds, t) && l.ev >= MIN_EV && sportLegOk(a.sport || 'football', l.odds));
+    const ok = all.map((a) => fit(a).length);
+    const rel = all.filter((a) => isReliable(a.match.league, a.sport || 'football')).map((a) => fit(a).length);
+    return [t.id, { legs: ok.reduce((s, x) => s + x, 0), matches: ok.filter(Boolean).length, reliable: rel.reduce((s, x) => s + x, 0) }];
   }));
   return {
     v: 1,
@@ -218,6 +221,7 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
       learned: learned?.adj?.size ? learned.version : 0,
       basketball: other.filter((a) => a.sport === 'basketball').length, tennis: other.filter((a) => a.sport === 'tennis').length,
       counts: Object.fromEntries(tiers.map((t) => [t.id, t.legs.length])),
+      quality: Object.fromEntries(tiers.map((t) => [t.id, t.quality])),
       candidates,
     },
   };

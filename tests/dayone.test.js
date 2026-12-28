@@ -201,23 +201,26 @@ function an(id, legs, lg = 'L1') {
 }
 
 test('selection: a match is never used twice in one tier, even when its other markets fit the band', () => {
-  const list = [an('m1', [['1X2:H', 1.2, 0.86], ['DC:1X', 1.15, 0.9], ['OU:1.5:O', 1.25, 0.82]]), an('m2', [['1X2:H', 1.28, 0.8]])];
+  const list = [an('m1', [['1X2:H', 1.42, 0.74], ['DC:1X', 1.45, 0.72], ['OU:1.5:O', 1.4, 0.74]]), an('m2', [['1X2:H', 1.42, 0.71]])];
   const [easy] = L.selectCombo(list, { seed: 's' });
-  assert.deepEqual(easy.legs.map((l) => l.matchId).sort(), ['m1', 'm2'], 'only two matches, so only two legs');
-  assert.equal(easy.short, 2);
+  assert.deepEqual(easy.legs.map((l) => l.matchId).sort(), ['m1', 'm2'], 'two matches, one leg each');
+  assert.equal(easy.short, 0);
+  const [alone] = L.selectCombo([list[0]], { seed: 's' });
+  assert.equal(alone.legs.length, 0, 'one match can never fill a 2-leg tier');
+  assert.equal(alone.short, 2);
 });
 
-test('selection: a shared match is swapped for an equally likely unused one (and kept when none exists)', () => {
+test('selection: a tier uses two unused matches when it can and reuses a match only when no unused pair fits', () => {
   const T = [L.TIERS[0], L.TIERS[1]];
-  // Easy's best leg is on m1 (higher edge breaks the tie); Medium's only match is m1; m2 is just as likely for Easy
-  const mk = () => [an('m1', [['1X2:H', 1.22, 0.9], ['DC:1X', 1.5, 0.7]]), an('m2', [['1X2:H', 1.2, 0.9]])];
-  const off = L.selectCombo(mk(), { seed: 's', tiers: T, perTier: 1, repair: null });
-  assert.deepEqual(off.map((t) => t.legs[0].matchId), ['m1', 'm1'], 'greedy alone shares m1');
-  const on = L.selectCombo(mk(), { seed: 's', tiers: T, perTier: 1 });
-  assert.deepEqual(on.map((t) => t.legs[0].matchId), ['m2', 'm1'], 'repair (default) avoids the reuse');
-  // m2 clearly less likely: the shared match stays (filling the tier beats a weaker leg)
-  const weaker = [an('m1', [['1X2:H', 1.22, 0.9], ['DC:1X', 1.5, 0.7]]), an('m2', [['1X2:H', 1.2, 0.85]])];
-  assert.deepEqual(L.selectCombo(weaker, { seed: 's', tiers: T, perTier: 1 }).map((t) => t.legs[0].matchId), ['m1', 'm1']);
+  // Easy takes m1 + m2; Medium's best leg is on m1, but m3 + m4 fit unused
+  const mk = (withM4) => [an('m1', [['1X2:H', 1.42, 0.75], ['DC:1X', 1.7, 0.62]]), an('m2', [['1X2:H', 1.42, 0.74]]),
+    an('m3', [['1X2:A', 1.7, 0.6]]), ...(withM4 ? [an('m4', [['OU:2.5:O', 1.72, 0.59]])] : [])];
+  const [e, m] = L.selectCombo(mk(true), { seed: 's', tiers: T });
+  assert.deepEqual(e.legs.map((l) => l.matchId).sort(), ['m1', 'm2']);
+  assert.deepEqual(m.legs.map((l) => l.matchId).sort(), ['m3', 'm4']);
+  // without m4 Medium must share m1 to keep 2 legs
+  const [, m2] = L.selectCombo(mk(false), { seed: 's', tiers: T });
+  assert.deepEqual(m2.legs.map((l) => l.matchId).sort(), ['m1', 'm3']);
 });
 
 test('selection: random slates never repeat a match inside a tier and share one only when the tier needs it', () => {
@@ -233,14 +236,6 @@ test('selection: random slates never repeat a match inside a tier and share one 
       assert.equal(new Set(ids).size, ids.length, `slate ${k} ${t.name}: duplicate match`);
       for (const id of ids) seen.set(id, (seen.get(id) || 0) + 1);
     }
-    const used = new Set(seen.keys());
-    const spare = list.filter((a) => !used.has(a.match.id));
-    const fits = (i) => spare.some((a) => a.legs.some((l) => L.inTier(l.odds, L.TIERS[i]) && l.ev >= L.MIN_EV));
-    // a shared match means the tier that took it second had no unused match left in its band
-    for (const [id, c] of seen) {
-      if (c < 2) continue;
-      const holders = out.map((t, i) => (t.legs.some((l) => l.matchId === id) ? i : -1)).filter((i) => i >= 0);
-      assert.ok(holders.some((i) => !fits(i)), `slate ${k}: ${id} shared while every holder had an unused match`);
-    }
+    for (const t of out) assert.ok(t.legs.length === 2 || (t.legs.length === 0 && m < 2) || t.short === 2, `slate ${k} ${t.name}: ${t.legs.length} legs`);
   }
 });

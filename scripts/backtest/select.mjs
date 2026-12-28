@@ -1,8 +1,9 @@
+// Superseded 2026-12-28 by two-legs.mjs (2-leg tiers; repair/spread options no longer exist). Kept for the record.
 // Selection variants on football-data.co.uk history (same data as the README): match-reuse repair and kickoff spread.
 // Run: node scripts/backtest/select.mjs [data dir]   (data dir default ../bt/data or scripts/backtest/data)
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { parseCsv, comboDay, selectCombo, TIERS } from '../../docs/js/combo-lib.js';
+import { parseCsv, comboDay, selectCombo, TIERS, LEGS_PER_TIER } from '../../docs/js/combo-lib.js';
 import { matchFromRow } from '../learn/learn-lib.mjs';
 
 const dir = process.argv[2] || 'scripts/backtest/data';
@@ -39,11 +40,11 @@ function run(opts, part) {
       const legs = out[i].legs, a = T[t.id];
       for (const l of legs) seen.set(l.matchId, (seen.get(l.matchId) || 0) + 1);
       const kos = legs.map((l) => l.kickoff); sameKo += kos.length - new Set(kos).size;
-      if (legs.length < (t.legs ?? 3)) a.short++;
+      if (legs.length < LEGS_PER_TIER) a.short++;
       if (!legs.length) return;
       const w = legs.map((l) => won.get(`${l.matchId}|${l.key}`));
       a.legs += legs.length; a.won += w.filter(Boolean).length;
-      if (legs.length === (t.legs ?? 3)) { a.combos++; if (w.every(Boolean)) a.cw++; }
+      if (legs.length === LEGS_PER_TIER) { a.combos++; if (w.every(Boolean)) a.cw++; }
     });
     for (const v of seen.values()) if (v > 1) reuse += v - 1;
   }

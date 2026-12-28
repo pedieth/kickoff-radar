@@ -104,7 +104,7 @@ export async function runDaily({ now = Date.now(), publishNow = now, dir, src, l
     const day = asPublished(await gatherCombo(src, { now: publishNow, learned }));
     await writeJson(join(dir, `${cd.id}.json`), day);
     days.push(day);
-    log(`published ${cd.id}: ${day.tiers.map((t) => `${t.name} ${t.legs.length}`).join(', ')}`);
+    log(`published ${cd.id}: ${day.tiers.map((t) => `${t.name} ${t.legs.length}${t.quality ? ` (quality step ${t.quality})` : ''}${t.short ? ' SHORT' : ''}`).join(', ')}`);
   } else log(`${cd.id} already published`);
   const index = buildIndex(days, now);
   await writeJson(join(dir, 'index.json'), index);

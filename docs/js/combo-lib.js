@@ -11,27 +11,68 @@ import { teamSim, parseSummary } from './today-lib.js?v=2';
 
 /* ---------- tiers ---------- */
 
+// combo-lib v7 (2026-12-28, Pedi): every tier is exactly 2 legs from 2 matches; tier = total-odds range of the pair
+// (Easy about 2.0 and up, each tier clearly above the one before), each leg inside the tier's per-leg band; quality
+// steps (reliable leagues, EV, line, model agreement) relax inside the tier instead of shipping fewer legs.
+// Ranges tuned on football-data.co.uk 2023-24 to 2026-27 (scripts/backtest/two-legs.mjs).
 export const TIERS = [
-  { id: 'banker', name: 'Easy', lo: 1.10, hi: 1.30 },
-  { id: 'value', name: 'Medium', lo: 1.40, hi: 1.60 },
-  { id: 'bold', name: 'Hard', lo: 1.70, hi: 1.90 },
-  { id: 'wild', name: 'Extreme', lo: 2.00, hi: 2.40, legs: 2 },
+  { id: 'banker', name: 'Easy', lo: 1.90, hi: 2.20, legLo: 1.30, legHi: 1.62 },
+  { id: 'value', name: 'Medium', lo: 2.60, hi: 3.50, legLo: 1.40, legHi: 2.10 },
+  { id: 'bold', name: 'Hard', lo: 4.00, hi: 6.00, legLo: 1.85, legHi: 2.75 },
+  { id: 'wild', name: 'Extreme', lo: 7.00, hi: 10.00, legLo: 2.40, legHi: 3.80 },
 ];
-export const LEGS_PER_TIER = 3;
-/** Which tiers each non-football sport may enter (backtest, scripts/backtest/README.md "Other sports"). Football: all. */
+export const LEGS_PER_TIER = 2;
+/** Calibration cells of the weekly learning step: per-leg odds bands (the pre-v7 tier bands, kept so
+ *  docs/data/learned.json keeps its meaning). Not the tiers any more. */
+export const LEARN_BANDS = [
+  { id: 'banker', lo: 1.10, hi: 1.30 },
+  { id: 'value', lo: 1.40, hi: 1.60 },
+  { id: 'bold', lo: 1.70, hi: 1.90 },
+  { id: 'wild', lo: 2.00, hi: 2.40 },
+];
+/** Which per-leg odds bands each non-football sport may enter (backtest, scripts/backtest/README.md "Other sports").
+ *  A leg's band is the highest LEARN_BANDS band starting at or below its odds. Football: all. */
 export const SPORT_TIERS = { basketball: ['wild'], tennis: ['banker', 'bold', 'wild'] };
 /** Sport of a leg key: BML = basketball moneyline, TML = tennis match winner, everything else football. */
 export const sportOf = (key) => (/^BML:/.test(key) ? 'basketball' : /^TML:/.test(key) ? 'tennis' : 'football');
-export const sportAllowed = (sport, tierId) => !SPORT_TIERS[sport] || SPORT_TIERS[sport].includes(tierId);
+export const sportAllowed = (sport, bandId) => !SPORT_TIERS[sport] || SPORT_TIERS[sport].includes(bandId);
+export const bandOf = (odds) => { let b = null; for (const x of LEARN_BANDS) if (odds >= x.lo - 1e-9) b = x.id; return b; };
+export const sportLegOk = (sport, odds) => !SPORT_TIERS[sport] || sportAllowed(sport, bandOf(odds));
+/** Legs a published tier should have: 2 for v7 days (range 'total'); before that 3, Extreme 2. */
+export const expectedLegs = (t) => (t?.range === 'total' ? LEGS_PER_TIER : t?.id === 'wild' ? 2 : 3);
+/** The range line of a published tier, true to the rules of its own day: "total odds 1.90-2.20, 2 legs" (v7) or
+ *  "each leg 1.10-1.30" (days before). `sep` joins the numbers ('–' in the app, ' to ' on tips pages). */
+export function rangeText(t, fx = (x) => Number(x).toFixed(2), sep = '–') {
+  const def = TIERS.find((x) => x.id === t?.id) || {};
+  const lo = t?.lo ?? def.lo, hi = t?.hi ?? def.hi;
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return '';
+  return t?.range === 'total' ? `total odds ${fx(lo)}${sep}${fx(hi)}, ${expectedLegs(t)} legs` : `each leg ${fx(lo)}${sep}${fx(hi)}`;
+}
+export const inLegBand = (odds, t) => Number.isFinite(odds) && odds >= (t.legLo ?? 1) - 1e-9 && odds <= (t.legHi ?? 1e9) + 1e-9;
+
+/**
+ * Reliable competitions (deep, sharp markets and full data): ESPN league ids, football-data.co.uk codes for the
+ * backtest, and NBA / ATP / WTA. Lower tiers (English National League, League Two, regional cups ...) are used
+ * only when a tier cannot be filled from these.
+ */
+export const RELIABLE_LEAGUES = new Set([
+  775, 776, 20296, // Champions League, Europa League, Conference League
+  700, 740, 730, 720, 710, // top five
+  725, 715, 3914, 3901, 3946, 735, 3927, // Eredivisie, Primeira, Championship, Belgium, Turkey, Scotland, 2. Bundesliga
+  'E0', 'SP1', 'I1', 'D1', 'F1', 'N1', 'P1', 'E1', 'B1', 'T1', 'SC0', 'D2',
+]);
+export const isReliable = (league, sport = 'football') => (sport !== 'football' ? true : RELIABLE_LEAGUES.has(league?.id));
+export const QUALITY_EV = -0.02;       // strict step: price no worse than 2% under our probability
+export const MAX_MOVE_AGAINST = 0.01;  // strict step: DraftKings line moved at most 1 pt against the leg
+export const MAX_MODEL_GAP = 0.06;
+export const MAX_EV = Infinity;     // strict step: stats model at most 6 pts below the market
+const POOL_CAP = 160;
+export const PAIR_BY = 'prob';          // 'prob' = safest pair in range; 'ev' = best value first (backtest option)                  // legs per pool considered for pairs (best first)
 export const WINDOW_MS = 24 * 3600e3;
 export const W_MARKET = 1;        // weight of the sharp market in the final probability (log-loss fit on 2022-25: 1.0)
 export const W_MODEL = 0;         // weight of the stats model (0.3 until 2026-12-27; it lowered held-out hit rates)
 export const MIN_EV = -0.05;      // a leg whose offered price is clearly worse than our probability is dropped
 const P_TIE = 0.005;              // probabilities this close are a tie, broken by edge
-// scripts/backtest/select.mjs (2026-12-28): swapping a shared match for an unused one at least as likely never lowered a
-// tier (train or held out), so it is on with tolerance 0; a kickoff-time spread lowered train Easy/Medium/Hard combos, so off.
-export const REPAIR_TOL = 0;
-export const SPREAD = false;
 
 export const inTier = (odds, t) => Number.isFinite(odds) && odds >= t.lo - 1e-9 && odds <= t.hi + 1e-9;
 
@@ -214,7 +255,7 @@ export const LEARN_CAP = 0.03;    // no learned adjustment ever moves a leg's pr
 
 /** Calibration cell of a leg: market key (O/U lines kept apart) x odds band (tier id). Null outside the tiers. */
 export function learnCell(key, odds) {
-  const t = TIERS.find((x) => inTier(odds, x));
+  const t = LEARN_BANDS.find((x) => inTier(odds, x));
   return t ? `${key}|${t.id}` : null;
 }
 
@@ -743,97 +784,119 @@ export function legOrder(seed) {
 }
 
 /**
- * Pick up to 3 legs per tier (a tier's own `legs` caps it: Extreme takes 2), one leg per match inside a tier; a match
- * is shared with another tier only when no unused match is left in range (so every tier fills when it can). Tiers take turns (Easy, Medium, Hard, Extreme),
- * each taking its most likely remaining leg; inside a tier a second leg from the same competition is only taken
- * when nothing from another competition is left (fewer correlated legs).
+ * Quality steps, strictest first. A tier takes its pair from the first step that can fill it with two legs, so a
+ * thin day relaxes quality inside the tier's own odds range instead of shipping fewer legs.
+ *   0 reliable league, EV >= QUALITY_EV, line not moving against us, stats model not clearly against the market
+ *   1 reliable league, EV >= MIN_EV
+ *   2 any league, the step-0 checks
+ *   3 any league, EV >= MIN_EV
+ *   4 any league, EV >= MIN_EV, no per-leg band (the pair total still inside the tier's range)
+ *   5 as 4 with EV >= LAST_EV (staying inside the range beats a better price)
+ *   6 EV >= MIN_EV, the pair whose total is nearest the range (only when nothing fits it)
+ *   7 EV >= LAST_EV, nearest the range; a leg priced worse than that is never used
  */
-export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, repair = REPAIR_TOL, spread = SPREAD } = {}) {
-  const pools = tiers.map((t) => {
-    const c = [];
-    for (const a of analyses) {
-      if (!a || !sportAllowed(a.sport || 'football', t.id)) continue;
-      for (const l of a.legs) {
-        if (!inTier(l.odds, t) || l.ev < MIN_EV) continue;
-        c.push({ ...l, matchId: a.match.id, leagueOrder: a.match.league.order, leagueKey: a.match.league.id || a.match.league.name, a });
-      }
-    }
-    return c.sort(legOrder(seed));
-  });
-  const used = new Set();
-  const picks = tiers.map(() => []);
-  const cap = tiers.map((t) => Math.min(t.legs ?? perTier, perTier));
-  for (let round = 0; round < perTier; round++) {
-    tiers.forEach((t, i) => {
-      if (picks[i].length >= cap[i]) return;
-      const leagues = new Set(picks[i].map((l) => l.leagueKey));
-      const mine = new Set(picks[i].map((l) => l.matchId));
-      // a match not used by any tier first; if none is left, a match another tier uses (never twice in one tier)
-      const free = pools[i].filter((l) => !used.has(l.matchId));
-      const reuse = pools[i].filter((l) => used.has(l.matchId) && !mine.has(l.matchId));
-      const pick = firstPick(free, leagues, picks[i], spread) || firstPick(reuse, leagues, picks[i], spread);
-      if (!pick) return;
-      used.add(pick.matchId);
-      picks[i].push(pick);
-    });
-  }
-  if (repair != null) repairReuse(picks, pools, repair);
-  return tiers.map((t, i) => {
-    const legs = picks[i].map((l) => outLeg(l));
-    const total = legs.reduce((p, l) => p * l.odds, 1);
-    const prob = legs.reduce((p, l) => p * l.prob, 1);
-    return { id: t.id, name: t.name, lo: t.lo, hi: t.hi, legs, total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null, short: legs.length < cap[i] ? legs.length : 0 };
-  });
+export const QUALITY_STEPS = 8;
+export const LAST_EV = -0.08;
+const NEAREST_FROM = 6;
+export function legPasses(l, step, maxEv = MAX_EV) {
+  if (step === 5 || step === 7) return l.ev >= LAST_EV && l.ev <= maxEv;
+  if (step >= 4) return l.ev >= MIN_EV && l.ev <= maxEv;
+  if (step <= 1 && !l.reliable) return false;
+  if (step === 1 || step === 3) return l.ev >= MIN_EV && l.ev <= maxEv;
+  return l.ev >= QUALITY_EV && l.ev <= maxEv && (l.move || 0) >= -MAX_MOVE_AGAINST && (l.model == null || l.model >= l.market - MAX_MODEL_GAP);
 }
-
-/** Best leg of a list for a tier: another competition first; with `spread`, among legs tied on probability, one at
- *  a kickoff time the tier doesn't have yet. */
-function firstPick(list, leagues, mine, spread) {
-  const other = list.filter((l) => !leagues.has(l.leagueKey));
-  const cand = other.length ? other : list;
-  if (!cand.length) return null;
-  if (!spread || !mine.length) return cand[0];
-  const kos = new Set(mine.map((l) => l.a.match.kickoff));
-  return cand.find((l) => Math.abs(cand[0].prob - l.prob) <= P_TIE && !kos.has(l.a.match.kickoff)) || cand[0];
-}
+const RELAX_NOTE = ['', 'thin day: price or line check relaxed', 'thin day: smaller league', 'thin day: smaller league, price check relaxed', 'thin day: safest legs left', 'thin day: safest legs left, weaker price', 'thin day: nearest odds to the range', 'thin day: nearest odds, weaker price'];
 
 /**
- * A match two tiers share stays shared only when no equal alternative exists: the other tier swaps its leg of
- * that match for an unused match whose leg is at most `tol` less likely (never twice in one tier).
+ * Pick exactly LEGS_PER_TIER (2) legs per tier, from two different matches, with the pair's total odds inside the
+ * tier's range and each leg inside the tier's per-leg band. Inside a quality step the pair with the highest joint
+ * probability wins (the safest way to reach the tier's odds); within P_TIE of it the higher edge, then two
+ * competitions, then two kick-off times, then the daily seed. Tiers go Easy to Extreme; a match another tier already
+ * uses is taken only when no pair of unused matches exists at that quality step (never twice in one tier).
+ * Each tier reports the step it used (`quality`, 0 = every check) and `short` (legs missing; 0 when full).
  */
-function repairReuse(picks, pools, tol) {
-  const holders = () => {
-    const m = new Map();
-    picks.forEach((ls, i) => ls.forEach((l) => { if (!m.has(l.matchId)) m.set(l.matchId, []); m.get(l.matchId).push(i); }));
-    return m;
-  };
-  let h = holders();
-  for (const [mid, tiersOf] of [...h]) {
-    if (tiersOf.length < 2) continue;
-    for (const j of tiersOf.slice()) {
-      if ((h.get(mid) || []).length < 2) break;
-      const k = picks[j].findIndex((l) => l.matchId === mid);
-      const cur = picks[j][k];
-      const others = picks[j].filter((_, x) => x !== k);
-      const leagues = new Set(others.map((l) => l.leagueKey));
-      const alt = pools[j].filter((l) => !h.has(l.matchId) && l.prob >= cur.prob - tol - 1e-12);
-      const pick = alt.find((l) => !leagues.has(l.leagueKey)) || (leagues.has(cur.leagueKey) ? alt[0] : null);
-      if (!pick) continue;
-      picks[j][k] = pick;
-      h = holders();
+export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV } = {}) {
+  const all = [];
+  for (const a of analyses) {
+    if (!a) continue;
+    const sport = a.sport || 'football';
+    const reliable = isReliable(a.match.league, sport);
+    for (const l of a.legs) {
+      if (!(l.odds > 1) || !Number.isFinite(l.prob)) continue;
+      all.push({ ...l, matchId: a.match.id, leagueOrder: a.match.league.order ?? 99, leagueKey: a.match.league.id || a.match.league.name, sport, reliable, a });
     }
   }
+  all.sort(legOrder(seed));
+  const used = new Set();
+  return tiers.map((t) => {
+    const n = Math.max(1, perTier);
+    let got = null;
+    for (let step = 0; step < QUALITY_STEPS && !got; step++) {
+      const pool = all.filter((l) => sportLegOk(l.sport, l.odds) && legPasses(l, step, maxEv) && (step >= 4 || inLegBand(l.odds, t)));
+      got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, step >= NEAREST_FROM, by)
+        || bestSet(pool, t, n, seed, step >= NEAREST_FROM, by);
+      if (got) got.step = step;
+    }
+    const picks = got ? got.legs : [];
+    for (const l of picks) used.add(l.matchId);
+    const step = got ? got.step : null;
+    const legs = picks.map((l) => outLeg(l, step && !(legPasses(l, 0, maxEv) && inLegBand(l.odds, t)) ? RELAX_NOTE[step] || '' : ''));
+    const total = legs.reduce((p, l) => p * l.odds, 1);
+    const prob = legs.reduce((p, l) => p * l.prob, 1);
+    return {
+      id: t.id, name: t.name, lo: t.lo, hi: t.hi, range: 'total', legs,
+      total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null,
+      short: legs.length < n ? n - legs.length : 0, quality: step,
+    };
+  });
 }
 
+/** Best set of n legs from n different matches (n = 1 or 2): highest joint probability with the total in range;
+ *  `nearest` = ignore the range and take the set whose total is closest to it. Null when none. */
+function bestSet(pool, t, n, seed, nearest, by) {
+  const cand = pool.slice(0, POOL_CAP);
+  const dist = (tot) => (tot < t.lo ? t.lo - tot : tot > t.hi ? tot - t.hi : 0);
+  let best = null;
+  const consider = (legs) => {
+    const tot = legs.reduce((p, l) => p * l.odds, 1);
+    if (!nearest && dist(r2(tot)) > 1e-9) return;
+    const s = {
+      legs, d: nearest ? dist(tot) : 0, p: legs.reduce((p, l) => p * l.prob, 1), ev: legs.reduce((p, l) => p * l.prob, 1) * tot - 1,
+      lg: new Set(legs.map((l) => l.leagueKey)).size, ko: new Set(legs.map((l) => l.a.match.kickoff)).size,
+      h: hash32(`${seed}|${t.id}|${legs.map((l) => `${l.matchId}|${l.key}`).sort().join(',')}`),
+    };
+    if (!best || better(s, best, by)) best = s;
+  };
+  if (n === 1) for (const l of cand) consider([l]);
+  else {
+    for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) {
+      if (cand[i].matchId === cand[j].matchId) continue;
+      consider([cand[i], cand[j]]);
+    }
+  }
+  return best ? { legs: best.legs } : null;
+}
+
+function better(x, y, by) {
+  if (Math.abs(x.d - y.d) > 1e-9) return x.d < y.d;
+  if (by === 'ev' && Math.abs(x.ev - y.ev) > 0.01) return x.ev > y.ev;
+  if (Math.abs(x.p - y.p) > 2 * P_TIE * Math.max(x.p, y.p)) return x.p > y.p; // joint chances within 1% (relative) tie
+  if (Math.abs(x.ev - y.ev) > 1e-9) return x.ev > y.ev;
+  if (x.lg !== y.lg) return x.lg > y.lg;
+  if (x.ko !== y.ko) return x.ko > y.ko;
+  return x.h < y.h;
+}
+
+const withNote = (reason, note) => (note ? [reason, note].filter(Boolean).join(' · ') : reason);
 const r3 = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : 0);
 
-function outLeg(l) {
+function outLeg(l, note = '') {
   const m = l.a.match;
   return {
     matchId: m.id, league: m.league.name, home: m.home.name, away: m.away.name, homeShort: m.home.short, awayShort: m.away.short,
     kickoff: m.kickoff, key: l.key, market: marketName(l.key), pick: legLabel(l.key, m.home.short, m.away.short),
     odds: l.odds, src: l.src, prob: Math.round(l.prob * 1000) / 1000, ev: Math.round(l.ev * 1000) / 1000,
-    reason: l.reason ?? reasonFor(l, l.a),
+    reason: withNote(l.reason ?? reasonFor(l, l.a), note),
     ...(l.a.sharpSrc ? { basis: l.a.sharpSrc } : {}),
     // the parts of prob, kept so the weekly learning step can tell which signals helped; f = info-only factors
     sig: { market: r3(l.market), injury: r3(l.injury), weather: r3(l.weather), line: r3(lineNudge(l.move || 0)), learn: r3(l.learn), ...(l.f && Object.keys(l.f).length ? { f: l.f } : {}) },

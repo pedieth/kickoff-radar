@@ -3,7 +3,7 @@
 // the probabilities we used, shrunk toward 0 with a prior worth PRIOR_N results and capped at LEARN_CAP.
 // A new adjustment is adopted only if it beats the current one on the most recent held-out window.
 import {
-  TIERS, MIN_EV, LEARN_CAP, learnCell, loadLearned, learnedAdj, devig, sharpFromFd, fitXg,
+  TIERS, LEARN_BANDS, LEGS_PER_TIER, MIN_EV, LEARN_CAP, learnCell, loadLearned, learnedAdj, devig, sharpFromFd, fitXg,
   londonToUtc, comboDay, selectCombo,
   sportOf,
 } from '../../docs/js/combo-lib.js';
@@ -17,7 +17,8 @@ const r4 = (x) => Math.round(x * 1e4) / 1e4;
 
 /** Market type for reporting: 1X2:H, DC, OU:2.5:O, H1OU:0.5:O, BTTS:Y ... */
 export const marketType = (key) => (key.startsWith('DC:') ? 'DC' : key);
-export const tierOf = (odds) => TIERS.find((t) => odds >= t.lo - 1e-9 && odds <= t.hi + 1e-9)?.id || null;
+/** Calibration band (pre-v7 per-leg odds bands, same ids as the tiers) of a leg's odds, or null. */
+export const tierOf = (odds) => LEARN_BANDS.find((t) => odds >= t.lo - 1e-9 && odds <= t.hi + 1e-9)?.id || null;
 
 /* ---------- data ---------- */
 
@@ -119,7 +120,7 @@ export function evaluate(matches, learned) {
       const a = tiers[t.id];
       const w = legs.map((l) => won.get(`${l.matchId}|${l.key}`));
       a.legs += legs.length; a.legsWon += w.filter(Boolean).length;
-      if (legs.length === (t.legs ?? 3)) { a.combos++; if (w.every(Boolean)) a.combosWon++; }
+      if (legs.length === LEGS_PER_TIER) { a.combos++; if (w.every(Boolean)) a.combosWon++; }
     });
   }
   for (const a of Object.values(tiers)) { a.legRate = a.legs ? r4(a.legsWon / a.legs) : null; a.comboRate = a.combos ? r4(a.combosWon / a.combos) : null; }

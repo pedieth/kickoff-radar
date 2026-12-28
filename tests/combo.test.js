@@ -142,21 +142,29 @@ test('football-data: CSV, UK time to UTC (GMT and BST), Betfair Exchange first t
 
 /* ---------- tiers and selection ---------- */
 
-test('four tiers in order with their odds ranges, inclusive', () => {
-  assert.deepEqual(L.TIERS.map((t) => [t.name, t.lo, t.hi]), [['Easy', 1.1, 1.3], ['Medium', 1.4, 1.6], ['Hard', 1.7, 1.9], ['Extreme', 2, 2.4]]);
+test('four tiers in order: 2-leg total-odds ranges, each clearly above the one before, Easy about 2.0', () => {
+  assert.deepEqual(L.TIERS.map((t) => [t.name, t.lo, t.hi]), [['Easy', 1.9, 2.2], ['Medium', 2.6, 3.5], ['Hard', 4, 6], ['Extreme', 7, 10]]);
+  assert.equal(L.LEGS_PER_TIER, 2);
+  for (let i = 1; i < L.TIERS.length; i++) assert.ok(L.TIERS[i].lo > L.TIERS[i - 1].hi, `${L.TIERS[i].name} starts above ${L.TIERS[i - 1].name}`);
+  for (const t of L.TIERS) {
+    assert.ok(t.legLo ** 2 <= t.lo + 1e-9 && t.legHi ** 2 >= t.hi - 1e-9, `${t.name}: per-leg band can reach the whole total range`);
+    assert.ok(t.legLo > 1 && t.legHi > t.legLo);
+  }
   const [banker, , , wild] = L.TIERS;
-  assert.ok(L.inTier(1.1, banker) && L.inTier(1.3, banker));
-  assert.ok(!L.inTier(1.31, banker) && !L.inTier(1.09, banker));
-  assert.ok(L.inTier(2.4, wild) && !L.inTier(2.41, wild) && !L.inTier(1.99, wild));
+  assert.ok(L.inTier(1.9, banker) && L.inTier(2.2, banker));
+  assert.ok(!L.inTier(2.21, banker) && !L.inTier(1.89, banker));
+  assert.ok(L.inTier(10, wild) && !L.inTier(10.01, wild) && !L.inTier(6.99, wild));
+  assert.ok(L.inLegBand(1.42, banker) && !L.inLegBand(1.2, banker));
 });
 
-// many matches, each with a leg in every tier: probability equal to implied plus a per-match bonus
+// many matches, each with a leg for every tier (1.42^2 Easy, 1.7^2 Medium, 2.2^2 Hard, 2.9^2 Extreme): probability
+// equal to implied plus a per-match bonus; reliable leagues
 function fakeAnalyses(n, { seedShift = 0 } = {}) {
   const out = [];
   for (let i = 0; i < n; i++) {
     const m = match(100 + i, `H${i}`, `A${i}`, 1e12 + i * 6e5, i % 3 ? 700 : 740);
     m.league = { ...m.league, id: [700, 740, 730][i % 3], name: ['EPL', 'LaLiga', 'Serie A'][i % 3] };
-    const legs = [1.2, 1.5, 1.8, 2.2].map((odds, k) => {
+    const legs = [1.42, 1.7, 2.2, 2.9].map((odds, k) => {
       const prob = 1 / odds + ((i * 7 + k * 3 + seedShift) % 11) / 200;
       return { key: ['DC:1X', 'OU:1.5:O', '1X2:H', 'BTTS:Y'][k], odds, src: 'Bet365', prob, market: prob, model: prob, injury: 0, move: 0, ev: prob * odds - 1 };
     });
@@ -166,35 +174,99 @@ function fakeAnalyses(n, { seedShift = 0 } = {}) {
   return out;
 }
 
-test('selection: 3 legs per tier (Extreme 2), odds in range, one leg per match across all tiers, most likely first', () => {
+test('selection: every tier exactly 2 legs from 2 matches, total in range, no match shared across tiers, safest pair first', () => {
   const tiers = L.selectCombo(fakeAnalyses(20), { seed: '2026-12-27' });
   assert.equal(tiers.length, 4);
   const ids = tiers.flatMap((t) => t.legs.map((l) => l.matchId));
-  assert.equal(ids.length, 11);
-  assert.equal(new Set(ids).size, 11, 'no match twice');
+  assert.equal(ids.length, 8);
+  assert.equal(new Set(ids).size, 8, 'no match twice');
   for (const t of tiers) {
-    assert.equal(t.legs.length, t.id === 'wild' ? 2 : 3);
-    for (const l of t.legs) assert.ok(l.odds >= t.lo && l.odds <= t.hi, `${l.odds} in ${t.name}`);
+    assert.equal(t.legs.length, 2, `${t.name} has 2 legs`);
+    assert.equal(t.short, 0);
+    assert.equal(t.quality, 0, 'strict quality step fills it');
+    assert.equal(t.range, 'total');
+    assert.ok(t.total >= t.lo && t.total <= t.hi, `${t.total} in ${t.name}`);
+    for (const l of t.legs) assert.ok(L.inLegBand(l.odds, L.TIERS.find((x) => x.id === t.id)));
     near(t.total, Math.round(t.legs.reduce((p, l) => p * l.odds, 1) * 100) / 100, 1e-9);
-    assert.equal(new Set(t.legs.map((l) => l.league)).size, t.legs.length, 'different competitions inside a tier when possible');
+    assert.equal(new Set(t.legs.map((l) => l.league)).size, 2, 'two competitions inside a tier when possible');
   }
-  // round-robin: Banker takes the most likely banker leg of all
-  const all = fakeAnalyses(20).flatMap((a) => a.legs.filter((l) => l.odds === 1.2).map((l) => l.prob));
-  near(tiers[0].legs[0].prob, Math.round(Math.max(...all) * 1000) / 1000, 1e-9);
+  // Easy takes the most likely Easy leg of all
+  const all = fakeAnalyses(20).flatMap((a) => a.legs.filter((l) => l.odds === 1.42).map((l) => l.prob));
+  near(tiers[0].legs.map((l) => l.prob).sort((x, y) => y - x)[0], Math.round(Math.max(...all) * 1000) / 1000, 1e-9);
 });
 
-test('selection: few matches - a tier may reuse a match another tier has, never twice in one tier', () => {
-  const tiers = L.selectCombo(fakeAnalyses(5), { seed: 'x' });
-  const n = tiers.reduce((s, t) => s + t.legs.length, 0);
-  assert.ok(n > 5, `tiers fill by sharing matches (${n} legs from 5 matches)`);
+test('selection: few matches - a tier may reuse a match another tier has, never twice in one tier, still 2 legs', () => {
+  const tiers = L.selectCombo(fakeAnalyses(3), { seed: 'x' });
   for (const t of tiers) assert.equal(new Set(t.legs.map((l) => l.matchId)).size, t.legs.length, `${t.name}: one leg per match`);
-  assert.deepEqual(tiers.map((t) => t.legs.length), [3, 3, 3, 2]);
+  assert.deepEqual(tiers.map((t) => t.legs.length), [2, 2, 2, 2]);
 });
 
-test('selection: a clearly overpriced leg (EV < -5%) is never picked', () => {
-  const a = fakeAnalyses(1);
-  a[0].legs = [{ key: '1X2:H', odds: 1.2, src: 'Bet365', prob: 0.7, market: 0.7, model: 0.7, injury: 0, move: 0, ev: 0.7 * 1.2 - 1 }];
-  assert.equal(L.selectCombo(a, { seed: 'x' })[0].legs.length, 0);
+test('selection: never 1 or 3 legs - random slates always give 2 legs per tier when 2 matches exist', () => {
+  let seed = 11;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2 ** 31; return seed / 2 ** 31; };
+  for (let k = 0; k < 120; k++) {
+    const nm = 2 + Math.floor(rnd() * 10);
+    const list = Array.from({ length: nm }, (_, i) => {
+      const m = match(`r${k}x${i}`, `H${i}`, `A${i}`, 1e12 + i * 6e5, [700, 3914, 999][i % 3]);
+      m.league = { ...m.league, id: [700, 3914, 999][i % 3], order: i % 3 };
+      const legs = ['1X2:H', '1X2:A', 'DC:1X', 'OU:2.5:O', 'OU:2.5:U'].map((key) => {
+        const odds = Math.round((1.15 + rnd() * 2.6) * 100) / 100;
+        const prob = Math.min(0.97, 1 / odds + (rnd() - 0.6) * 0.05);
+        return { key, odds, src: 'Bet365', prob, market: prob, model: null, injury: 0, move: 0, ev: prob * odds - 1 };
+      });
+      return { match: m, legs, st: null, inj: { home: null, away: null } };
+    });
+    const out = L.selectCombo(list, { seed: `d${k}` });
+    for (const t of out) {
+      assert.ok(t.legs.length === 2 || (t.legs.length === 0 && t.short === 2), `slate ${k} ${t.name}: ${t.legs.length} legs`);
+      if (t.legs.length) {
+        assert.notEqual(t.legs[0].matchId, t.legs[1].matchId);
+        assert.ok(t.legs.every((l) => l.ev >= L.LAST_EV - 1e-9), 'never a leg priced worse than LAST_EV');
+        if (t.quality < 6) assert.ok(t.total >= t.lo && t.total <= t.hi, `slate ${k} ${t.name} total ${t.total} in range at step ${t.quality}`);
+        if (t.quality > 0) assert.ok(t.legs.some((l) => /thin day/.test(l.reason)), 'a relaxed tier says so on the leg that needed it');
+      }
+    }
+  }
+});
+
+test('selection: reliable leagues first - a National League leg is used only when the top leagues cannot fill the tier', () => {
+  const mk = (id, lgId, lgName, odds, prob) => {
+    const m = match(id, `H${id}`, `A${id}`, 1e12, lgId);
+    m.league = { ...m.league, id: lgId, name: lgName, order: 50 };
+    return { match: m, legs: [{ key: 'OU:1.5:O', odds, src: 'Bet365', prob, market: prob, model: null, injury: 0, move: 0, ev: prob * odds - 1 }], st: null, inj: {} };
+  };
+  assert.ok(L.isReliable({ id: 700 }) && L.isReliable({ id: 'E1' }) && !L.isReliable({ id: 3936 }) && L.isReliable({ id: 'nba' }, 'basketball'));
+  // the National League legs are more likely, but two reliable-league legs fit: they win
+  const list = [mk('nl1', 3936, 'English National League', 1.42, 0.74), mk('nl2', 3936, 'English National League', 1.42, 0.74),
+    mk('e1', 700, 'Premier League', 1.42, 0.7), mk('e2', 740, 'LaLiga', 1.42, 0.7)];
+  const [easy] = L.selectCombo(list, { seed: 's' });
+  assert.deepEqual(easy.legs.map((l) => l.matchId).sort(), ['e1', 'e2']);
+  assert.equal(easy.quality, 0);
+  assert.doesNotMatch(easy.legs[0].reason, /thin day/);
+  // only one reliable leg: the tier still gets 2 legs, relaxed, and says so
+  const [thin] = L.selectCombo(list.slice(0, 3), { seed: 's' });
+  assert.equal(thin.legs.length, 2);
+  assert.equal(thin.quality, 2);
+  assert.ok(thin.legs.every((l) => /thin day: smaller league/.test(l.reason)));
+});
+
+test('selection: strict step skips legs whose line moves against us, priced under -2% EV or the model clearly disagrees', () => {
+  const leg = (o) => ({ ev: 0, move: 0, model: null, market: 0.7, reliable: true, ...o });
+  assert.ok(L.legPasses(leg({}), 0));
+  assert.ok(!L.legPasses(leg({ move: -0.02 }), 0) && L.legPasses(leg({ move: -0.02 }), 1));
+  assert.ok(!L.legPasses(leg({ ev: -0.03 }), 0) && L.legPasses(leg({ ev: -0.03 }), 1));
+  assert.ok(!L.legPasses(leg({ model: 0.6 }), 0) && L.legPasses(leg({ model: 0.66 }), 0));
+  assert.ok(!L.legPasses(leg({ reliable: false }), 0) && !L.legPasses(leg({ reliable: false }), 1) && L.legPasses(leg({ reliable: false }), 2));
+  assert.ok(!L.legPasses(leg({ ev: -0.06 }), 4) && L.legPasses(leg({ ev: -0.06 }), 5) && !L.legPasses(leg({ ev: -0.09 }), 7));
+});
+
+test('selection: a clearly overpriced leg (EV < -8%) is never picked; one match alone is a short tier', () => {
+  const a = fakeAnalyses(2);
+  a[0].legs = [{ key: '1X2:H', odds: 1.42, src: 'Bet365', prob: 0.6, market: 0.6, model: 0.6, injury: 0, move: 0, ev: 0.6 * 1.42 - 1 }];
+  const [easy] = L.selectCombo(a, { seed: 'x' });
+  assert.equal(easy.legs.length, 0);
+  assert.equal(easy.short, 2);
+  assert.equal(L.selectCombo(fakeAnalyses(1), { seed: 'x' })[0].legs.length, 0, 'never 1 leg');
 });
 
 test('deterministic: same data gives the same combo in any input order', () => {
@@ -205,7 +277,7 @@ test('deterministic: same data gives the same combo in any input order', () => {
   const tie = () => [0, 1, 2, 3].map((i) => {
     const m = match(200 + i, `T${i}`, `U${i}`, 1e12, 700);
     m.league = { ...m.league, id: 700 + i };
-    return { match: m, legs: [{ key: 'DC:1X', odds: 1.2, src: 'Bet365', prob: 0.85, market: 0.85, model: 0.85, injury: 0, move: 0, ev: 0.02 }], st: null, inj: {} };
+    return { match: m, legs: [{ key: 'DC:1X', odds: 1.42, src: 'Bet365', prob: 0.72, market: 0.72, model: 0.72, injury: 0, move: 0, ev: 0.02 }], st: null, inj: {} };
   });
   const x = L.selectCombo(tie(), { seed: '2026-12-27' })[0].legs.map((l) => l.matchId);
   const y = L.selectCombo(tie().reverse(), { seed: '2026-12-27' })[0].legs.map((l) => l.matchId);
@@ -421,8 +493,13 @@ test('gatherCombo: the same data gives the same legs, one per match, inside the 
   for (const l of a.tiers.flatMap((t) => t.legs)) assert.ok(l.kickoff < KO0 + 17 * 3600e3, 'nothing after 06:00 Iran time');
   const legs = a.tiers.flatMap((t) => t.legs);
   for (const t of a.tiers) assert.equal(new Set(t.legs.map((l) => l.matchId)).size, t.legs.length);
-  for (const t of a.tiers) for (const l of t.legs) assert.ok(l.odds >= t.lo && l.odds <= t.hi && l.reason && l.kickoff > now);
-  assert.ok(legs.length >= 8, `${legs.length} legs`);
+  for (const t of a.tiers) for (const l of t.legs) assert.ok(l.reason && l.kickoff > now);
+  for (const t of a.tiers) {
+    assert.equal(t.legs.length, 2, `${t.name}: 2 legs`);
+    if (t.quality < 6) assert.ok(t.total >= t.lo && t.total <= t.hi, `${t.name} total ${t.total}`);
+  }
+  assert.equal(legs.length, 8, `${legs.length} legs`);
+  assert.deepEqual(Object.keys(a.stats.quality), ['banker', 'value', 'bold', 'wild']);
   assert.deepEqual(a.tiers.map((t) => t.name), ['Easy', 'Medium', 'Hard', 'Extreme']);
 });
 
@@ -608,11 +685,19 @@ test('index.html: Combo replaces Today, Trades untouched, footer disclaimer, cre
   assert.doesNotMatch(html, /bet365\.com|sportsbook\.draftkings/i);
 });
 
-test('Extreme always takes at most 2 legs; other tiers keep 3', () => {
-  assert.equal(L.TIERS.find((t) => t.id === 'wild').legs, 2);
+test('every tier takes exactly 2 legs, even with 40 matches to choose from', () => {
   const out = L.selectCombo(fakeAnalyses(40), { seed: 'x' });
-  assert.deepEqual(out.map((t) => t.legs.length), [3, 3, 3, 2]);
-  assert.equal(out[3].short, 0, 'two Extreme legs is a full tier');
+  assert.deepEqual(out.map((t) => t.legs.length), [2, 2, 2, 2]);
+  assert.ok(out.every((t) => t.short === 0));
+  assert.equal(L.expectedLegs(out[0]), 2);
+  assert.equal(L.expectedLegs({ id: 'banker' }), 3, 'days before v7 had 3 legs');
+  assert.equal(L.expectedLegs({ id: 'wild' }), 2);
+});
+
+test('range line: v7 tiers show the total range and 2 legs; older days keep their own per-leg range', () => {
+  assert.equal(L.rangeText({ id: 'banker', lo: 1.9, hi: 2.2, range: 'total' }), 'total odds 1.90–2.20, 2 legs');
+  assert.equal(L.rangeText({ id: 'banker', lo: 1.1, hi: 1.3 }), 'each leg 1.10–1.30');
+  assert.equal(L.rangeText({ id: 'wild', lo: 2, hi: 2.4 }, undefined, ' to '), 'each leg 2.00 to 2.40');
 });
 
 /* ---------- weather ---------- */
@@ -707,7 +792,7 @@ test('learned.json: the daily build adds the learned nudge to a leg\'s probabili
   const off = L.analyseMatch({ match: pl(), summary: plSummary(), learned: L.loadLearned({ v: 1, adj: 'broken' }) });
   assert.deepEqual(off.legs.map((l) => l.prob), base.legs.map((l) => l.prob));
   // published legs carry the parts of prob, so the weekly step can judge each signal
-  const [t] = L.selectCombo([a], { seed: 'x' }).filter((x) => x.legs.length);
+  const [t] = L.selectCombo([a], { seed: 'x', perTier: 1 }).filter((x) => x.legs.length);
   assert.ok(t.legs[0].sig && 'weather' in t.legs[0].sig && 'learn' in t.legs[0].sig);
 });
 

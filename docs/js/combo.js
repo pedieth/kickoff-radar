@@ -1,7 +1,7 @@
 // Combo tab: today's Daily Combo (published once a day at 09:30 UTC = 13:00 Iran time) and every past combo, graded.
 // The daily GitHub Action commits each day to docs/data/combos/; this tab reads those files from GitHub
 // (no deploy needed) and only asks the worker when today's file isn't there yet.
-import { comboDay, dayLabel, tierResult, TIERS, isLive, dayNumber, notPublished } from './combo-lib.js?v=6';
+import { comboDay, dayLabel, tierResult, isLive, dayNumber, notPublished, rangeText, expectedLegs } from './combo-lib.js?v=7';
 // v7 (2026-12-27): sport mark per pick (football, basketball, tennis)
 // v8 (2026-12-27): "Open page" link to the day's crawlable /tips/YYYY-MM-DD page (rich link previews when shared)
 // v9 (2026-12-28): the record starts at Day 1 (FIRST_DAY); each day row shows its day number; no days before it
@@ -101,7 +101,6 @@ export function comboText(t, label) {
 }
 
 function tierBody(t, date, { graded = false, past = false } = {}) {
-  const def = TIERS.find((x) => x.id === t.id) || t;
   const res = graded ? (t.result || tierResult(t.legs)) : null;
   const n = t.legs.length;
   if (!n) return `<p class="cb-none">No picks in this range ${past ? 'that day' : 'today'}.</p>`;
@@ -113,7 +112,7 @@ function tierBody(t, date, { graded = false, past = false } = {}) {
 
       <button type="button" class="cb-copy${copied ? ' done' : ''}" data-tier="${esc(t.id)}" aria-label="${copied ? 'Copied' : `Copy ${esc(t.name)} picks`}" title="Copy picks">${copied ? OK_ICON : COPY_ICON}</button>
     </div>
-    <p class="cb-range"><span>each leg ${fx(def.lo)}–${fx(def.hi)}${n < (def.legs || 3) ? ` · only ${n} pick${n === 1 ? '' : 's'}` : ''}</span>${res && res !== 'pending' ? `<span class="cb-tres r-${res}">${MARK[res]} ${WORD[res]}</span>` : ''}</p>
+    <p class="cb-range"><span>${esc(rangeText(t, fx))}${n < expectedLegs(t) ? ` · only ${n} pick${n === 1 ? '' : 's'}` : ''}</span>${res && res !== 'pending' ? `<span class="cb-tres r-${res}">${MARK[res]} ${WORD[res]}</span>` : ''}</p>
     <ol class="cb-legs">${byTime(t.legs).map((l) => legRow(l, graded)).join('')}</ol>`;
 }
 

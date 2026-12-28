@@ -132,3 +132,29 @@ spread (train Easy, Medium and Hard combos fell) and any looser repair tolerance
 - Also looked at: tipsaudit/track-record-public (CC BY 4.0 tipster predictions with Pinnacle close; a record, not an
   input, skip), AnishKhetani/premier-league-data (repackaged football-data.co.uk, EPL only; we already read the source),
   ClubElo helpers (ratings blend already lost to market only).
+
+## Two-leg tiers (2026-12-28, `two-legs.mjs`)
+
+Pedi's rule from 2026-12-29: every tier exactly 2 legs from 2 matches, Easy total about 2.0 and each tier clearly above the
+one before. Same football-data history (19 leagues, Bet365 offered, Betfair/average sharp), 899 combo days, train
+2023-24 + 2024-25, held out 2025-26 + 2026-27. Combo hit @ average total odds, flat-stake return (ROI) at the offered price:
+
+| | Easy | Medium | Hard | Extreme |
+|---|---|---|---|---|
+| before, train (3 legs, X 2) | 61.1% @1.56, −5.8% (321, 124 days short) | 29.2% @3.06, −11.5% (318) | 16.4% @5.48, −11.7% (342) | 20.8% @4.27, −10.7% (380) |
+| before, held out | 61.0% @1.57, −4.7% (187, 92 short) | 31.1% @3.08, −4.4% (193) | 18.4% @5.51, +2.5% (250) | 21.9% @4.31, −6.9% (269) |
+| **v7, train** | 50.3% @1.97, −1.0% (471) | 32.7% @2.89, −5.6% (471) | 18.0% @4.38, −21.9% (471) | 11.7% @8.49, −3.3% (471) |
+| **v7, held out** | 47.6% @1.99, −6.2% (336) | 34.2% @2.88, −2.0% (336) | 21.4% @4.38, −6.8% (336) | 11.9% @8.38, −4.5% (336) |
+
+v7 fills every tier on every day with 2+ matches (the 92 remaining short days have one match in the window); before,
+up to 124 days per tier were short. Joint chance predicted vs real on Hard: 22.8% vs 19.5% (long double chance at 2.0+
+and away wins are over-rated by the grid; learn-log shows the same cells negative).
+
+Variants tried (all days, combo hit / ROI): reliable-league preference on vs off: Easy 49.1% / −3.6% vs 46.1% / −9.3%,
+Medium 33.6% / −3.6% vs 32.8% / −5.8%, Hard 21.2% / −8.6% vs 22.3% / −5.0%, Extreme 11.5% / −4.8% vs 12.6% / +6.9%
+(Hard/Extreme within noise; kept on for every tier as Pedi asked, it also keeps out leagues this data can't test such as
+the English National League). Best value first instead of safest pair: lower on train in every tier. EV cap (legs with a
+big "edge" hit 9 to 13 pts under their probability: the edge is usually stale or mismatched data) at 1 to 8%: no
+consistent gain. No long double chance (≥1.70 / ≥1.85): Hard +0.7 pts, Extreme −1.4 to −1.8, not shipped. Wider or
+narrower per-leg bands and Hard 4-5 / Extreme 7-8.5: within noise, not shipped. The strict step's line and model checks
+can't be tested here (no DraftKings history, no model in this data).

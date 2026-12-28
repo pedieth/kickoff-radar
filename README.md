@@ -53,9 +53,18 @@ One definition, so the numbers are not a mystery:
 
 ## Daily Combo
 
-Four tiers by decimal odds per leg: **Easy** 1.10–1.30, **Medium** 1.40–1.60, **Hard** 1.70–1.90, **Extreme** 2.00–2.40. Three matches per tier, one pick per match, and a match is used at most once across all tiers. Only matches that kick off after publish time and before 09:30 UTC the next day. If a tier has fewer than three qualifying picks, it shows what exists ("Only N picks today").
+Since 2026-12-29 every tier is exactly **2 legs from 2 different matches**, and a tier is a range of the pair's total odds (each leg also inside a per-leg band so the pair stays balanced):
 
-**Other sports** (`docs/js/combo-sports.js`, daily Action only): tennis match winner (ATP, WTA) may enter Easy, Hard and Extreme; NBA moneyline may enter Extreme. Probability = the de-vigged sharp market (Polymarket mid when liquid, else DraftKings from ESPN), ranked together with football by probability under the same MIN_EV rule and one leg per event. Tennis needs a Polymarket price; a player who retired or gave a walkover in the last 14 days is skipped; a retirement or walkover in the match itself is void. NBA injuries (ESPN), back-to-backs and tennis matches this week are shown and recorded in each leg's `sig.f` as info only (none beat market-only on held-out combos). Graded at the 03:00 UTC run from ESPN (NBA summary, tennis scoreboard). Spreads, totals, WNBA, EuroLeague and college basketball are off (see `scripts/backtest/README.md`, "Other sports").
+| Tier | Total odds | Each leg |
+|---|---|---|
+| Easy | 1.90–2.20 | 1.30–1.62 |
+| Medium | 2.60–3.50 | 1.40–2.10 |
+| Hard | 4.00–6.00 | 1.85–2.75 |
+| Extreme | 7.00–10.00 | 2.40–3.80 |
+
+Inside a tier the pair with the highest joint probability in range wins (ties: higher edge, two competitions, two kick-off times, daily seed). Quality steps, strictest first, and a tier takes the first that can fill it: (0) reliable competition (UCL/UEL/UECL, top five, Eredivisie, Primeira, Championship, Belgium, Turkey, Scotland, 2. Bundesliga, NBA, ATP/WTA), EV ≥ −2%, DraftKings line not moving more than 1 pt against, stats model not more than 6 pts below the market; (1) reliable, EV ≥ −5%; (2)/(3) the same for any competition; (4) any per-leg odds, EV ≥ −5%, total still in range; (5) EV ≥ −8% in range; (6)/(7) nearest total to the range. A relaxed leg says "thin day: …" in its reason and the step is in `tier.quality` / `stats.quality`. A match is shared between tiers only when no unused pair exists at that step; one match alone can't fill a tier (it stays empty, logged as SHORT). Days before 2026-12-29 keep their own rules (3 legs, Extreme 2, per-leg bands) and the app shows each day's own range. Backtest: `scripts/backtest/two-legs.mjs`.
+
+**Other sports** (`docs/js/combo-sports.js`, daily Action only): tennis match winner (ATP, WTA) may be a leg at 1.10–1.39 or 1.70 and up; NBA moneyline at 2.00 and up (the per-leg price bands where each tested well). Probability = the de-vigged sharp market (Polymarket mid when liquid, else DraftKings from ESPN), ranked together with football by probability under the same MIN_EV rule and one leg per event. Tennis needs a Polymarket price; a player who retired or gave a walkover in the last 14 days is skipped; a retirement or walkover in the match itself is void. NBA injuries (ESPN), back-to-backs and tennis matches this week are shown and recorded in each leg's `sig.f` as info only (none beat market-only on held-out combos). Graded at the 03:00 UTC run from ESPN (NBA summary, tennis scoreboard). Spreads, totals, WNBA, EuroLeague and college basketball are off (see `scripts/backtest/README.md`, "Other sports").
 
 How each pick's probability is made (`docs/js/combo-lib.js`):
 
