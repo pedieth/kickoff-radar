@@ -779,3 +779,13 @@ test('absences: only top-five leagues and MLS are asked, at most 60 teams', asyn
   assert.equal(list[0].legs[0].prob, 0.5);
   assert.deepEqual(list[0].legs[0].f, { absH: 1, absA: 1 });
 });
+
+test('early run prepares the coming day; readers hide it until its 09:30 UTC start', async () => {
+  const { comboDay } = await import('../docs/js/combo-lib.js');
+  const early = Date.UTC(2027, 0, 5, 7, 10); // 07:10 UTC, before the 09:30 start
+  const nextStart = comboDay(early).start + 86400e3;
+  assert.equal(comboDay(nextStart).id, '2027-01-05');
+  assert.equal(comboDay(early).id, '2027-01-04'); // still yesterday's day for readers
+  assert.ok(nextStart - early <= 150 * 60e3);
+  assert.ok(Date.UTC(2027, 0, 5, 9, 30) - Date.UTC(2027, 0, 5, 3, 0) > 150 * 60e3); // 03:00 grading run never publishes early
+});

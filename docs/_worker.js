@@ -228,7 +228,9 @@ async function publishedIndex() {
     if (!r.ok) return null;
     const d = await r.json();
     // a stale copy may still list days before Day 1; they are never shown
-    return d && Array.isArray(d.days) ? { ...d, days: d.days.filter((x) => isLive(x?.date)) } : null;
+    // a day prepared early (before its 09:30 UTC start) stays hidden until then
+    const today = comboDay(Date.now()).id;
+    return d && Array.isArray(d.days) ? { ...d, days: d.days.filter((x) => isLive(x?.date) && x.date <= today) } : null;
   } catch { return null; }
 }
 

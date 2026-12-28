@@ -85,7 +85,7 @@ export async function readLearned(file) {
   try { return loadLearned(JSON.parse(await readFile(file, 'utf8'))); } catch { return null; }
 }
 
-export async function runDaily({ now = Date.now(), dir, src, learned = null, log = console.log } = {}) {
+export async function runDaily({ now = Date.now(), publishNow = now, dir, src, learned = null, log = console.log } = {}) {
   await mkdir(dir, { recursive: true });
   // days before FIRST_DAY (the retired trial) are never graded, listed or republished, even if a file turns up
   const names = (await readdir(dir)).filter((f) => ID_RE.test(f) && isLive(f.slice(0, 10))).sort();
@@ -96,10 +96,12 @@ export async function runDaily({ now = Date.now(), dir, src, learned = null, log
     if (g !== d) { await writeJson(join(dir, f), g); log(`graded ${d.date}`); d = g; }
     days.push(d);
   }
-  const cd = comboDay(now);
+  // publishNow may be the coming 09:30 UTC start (early run): the file then lands before 13:00 Tehran and the
+  // site reveals it exactly at the start, since every reader gates on comboDay(Date.now())
+  const cd = comboDay(publishNow);
   if (!isLive(cd.id)) log(`${cd.id} is before Day 1, not published`);
   else if (!days.some((d) => d.date === cd.id)) {
-    const day = asPublished(await gatherCombo(src, { now, learned }));
+    const day = asPublished(await gatherCombo(src, { now: publishNow, learned }));
     await writeJson(join(dir, `${cd.id}.json`), day);
     days.push(day);
     log(`published ${cd.id}: ${day.tiers.map((t) => `${t.name} ${t.legs.length}`).join(', ')}`);
@@ -117,7 +119,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // BigBallsData absences (info-only, needs the BBS_API_KEY secret); without a key nothing changes
   const key = process.env.BBS_API_KEY || '';
   console.log(key ? 'absences: BigBallsData (log-only)' : 'absences: no BBS_API_KEY, skipped');
-  const idx = await runDaily({ dir, learned, src: serverSources({ weather: fetchWeather, sports: true, absences: key ? bbsAbsences(key) : null }) });
+  // AHEAD_MIN: an early run within that many minutes before today's 09:30 UTC start prepares today's combo now
+  const ahead = Number(process.env.AHEAD_MIN || 0);
+  const realNow = Date.now();
+  const nextStart = comboDay(realNow).start + 86400e3;
+  const publishNow = ahead > 0 && nextStart - realNow <= ahead * 60e3 ? nextStart : realNow;
+  if (publishNow !== realNow) console.log(`early run: preparing ${comboDay(publishNow).id} ahead of ${new Date(nextStart).toISOString()}`);
+  const idx = await runDaily({ dir, learned, publishNow, src: serverSources({ weather: fetchWeather, sports: true, absences: key ? bbsAbsences(key) : null }) });
   const r = idx.record.all;
   console.log(`record: ${r.legsWon}/${r.legs} legs, ${r.combosWon}/${r.combos} combos`);
 }

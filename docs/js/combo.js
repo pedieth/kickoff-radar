@@ -202,7 +202,7 @@ async function load({ quiet = false } = {}) {
       getJson(rawUrl('index.json')).catch(() => null), loadToday(id),
       getJson(`${LEARNED_RAW}?t=${Math.floor(Date.now() / STALE_MS)}`, 5000).catch(() => null),
     ]);
-    if (idx && Array.isArray(idx.days)) st.index = idx;
+    if (idx && Array.isArray(idx.days)) st.index = { ...idx, days: idx.days.filter((d) => d.date <= id) }; // early-prepared day hidden until its start
     if (learned) st.learned = learned;
     st.today = today;
     st.at = Date.now();

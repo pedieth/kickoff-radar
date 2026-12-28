@@ -11,6 +11,12 @@ on:
     # only publish if the 09:30 run never happened
     - cron: '41 10 * * *'
     - cron: '17 12 * * *'
+    # early runs (07:05, 07:50, 08:35, 09:05 UTC): prepare today's combo before 13:00 Tehran so it shows on time even
+    # when GitHub delays or drops the 09:30 run; the site keeps it hidden until 09:30 UTC (AHEAD_MIN below)
+    - cron: '5 7 * * *'
+    - cron: '50 7 * * *'
+    - cron: '35 8 * * *'
+    - cron: '5 9 * * *'
   workflow_dispatch:
 
 permissions:
@@ -32,6 +38,7 @@ jobs:
       - run: node scripts/combo-daily.mjs
         env:
           BBS_API_KEY: ${{ secrets.BBS_API_KEY }}
+          AHEAD_MIN: '150'
       # share image for /tips/YYYY-MM-DD link previews (docs/data/combos/YYYY-MM-DD.png); never blocks the publish
       - name: share image
         continue-on-error: true
