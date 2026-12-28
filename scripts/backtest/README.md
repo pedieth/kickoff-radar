@@ -158,3 +158,32 @@ big "edge" hit 9 to 13 pts under their probability: the edge is usually stale or
 consistent gain. No long double chance (≥1.70 / ≥1.85): Hard +0.7 pts, Extreme −1.4 to −1.8, not shipped. Wider or
 narrower per-leg bands and Hard 4-5 / Extreme 7-8.5: within noise, not shipped. The strict step's line and model checks
 can't be tested here (no DraftKings history, no model in this data).
+
+## Extreme specialty (2026-12-28, Pedi)
+
+Question: can Extreme (2 legs, total 7-10) hit more often as a football "specialty" pair? Same data and split as above;
+study scripts outside the repo, the shipped rule re-checked with production `selectCombo` in `two-legs.mjs`.
+History has Bet365 prices for 1X2 and O/U 2.5 only, so over 3.5 / 4.5 and BTTS-and-over 2.5 were priced synthetically
+(Poisson from the fitted xG x that match's Bet365 O/U 2.5 margin, +3% for the bet-builder) - their hit rates are real,
+their returns are an estimate. Extreme only (other tiers pick first and are unchanged).
+
+| Design (7-10 unless noted) | train hit @ avg odds, return | held-out hit @ avg odds, return |
+|---|---|---|
+| v7 generic (before) | 11.7% @8.49, -3.3% | 11.9% @8.38, -4.5% |
+| (a) two draws, safest pair | 9.1% @9.56, -13.8% | 9.0% @9.58, -11.8% |
+| (a) two draws by signals (league / team draw rate, odds gap, under-lean) | 7.9% @9.62, -25.2% | 7.1% @9.62, -29.6% |
+| (a) two draws 7-12 | 8.2% @10.74, -11.6% | 9.3% @10.75, +0.1% |
+| (b) draw + over 3.5* | 11.0% @8.11, -13.2% | 11.1% @8.12, -11.2% |
+| **draw + over 2.5 (shipped)** | **13.6% @7.53, +2.3%** | **14.0% @7.57, +4.2%** |
+| (d) over 3.5* + over 3.5* | 11.2% @7.80, -14.2% | 14.8% @7.89, +16.5% (train says noise) |
+| (d) over 3.5* + BTTS & over 2.5* | 12.4% @7.41, -9.2% | 12.5% @7.29, -8.0% |
+| (d) over 4.5* + over 2.5 | 13.0% @7.96, +1.6% | 11.2% @7.96, -11.1% |
+
+Calibration of the shipped pair (predicted joint chance vs real): train 13.4% vs 13.6%, held out 13.3% vs 14.0%
+(v7: 12.1% vs 11.7%, 12.4% vs 11.9%). Every season beat v7 on hit rate in the study sim (23-24 13.0 vs 10.8, 24-25 15.8 vs 12.6,
+25-26 16.0 vs 13.4, 26-27 10.3 vs 8.7). The return gain is not significant on its own (paired bootstrap over days,
+held out +15.7 pts, 90% CI -15.6..+48.2), so it ships on the consistent hit-rate gain at similar odds with return no
+worse. Draw-rate signals (league and team draw rate, odds gap, under lean) add nothing over the market price: their
+residuals flip sign between train and held out. Per-leg odds bands on the pair (draw 2.8-4.5 / over 1.6-3.0 etc.)
+were noisier and not better, so the pattern uses none; the total range stays 7-10 (7-12 was no better).
+Fallback: when no draw + over 2.5 pair fits 7-10 the generic v7 pick is used (33 of 807 filled days in the backtest).

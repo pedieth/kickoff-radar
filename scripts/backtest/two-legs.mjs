@@ -30,7 +30,7 @@ const analysesOf = (ms) => ms.map((m) => ({
 
 /** select(analyses, seed) -> tiers; returns per-tier stats for one part. */
 export function run(select, part, names) {
-  const T = names.map((name) => ({ name, combos: 0, cw: 0, legs: 0, lw: 0, odds: 0, ret: 0, short: 0, steps: {} }));
+  const T = names.map((name) => ({ name, combos: 0, cw: 0, legs: 0, lw: 0, odds: 0, ret: 0, pr: 0, pat: 0, short: 0, steps: {} }));
   for (const [id, ms] of days) {
     if ((id >= HELD) !== (part === 'held')) continue;
     const won = new Map(ms.flatMap((m) => m.legs.map((l) => [`${m.id}|${l.key}`, l.won])));
@@ -42,25 +42,26 @@ export function run(select, part, names) {
       if (!t.legs.length || t.short) return;
       const w = t.legs.map((l) => won.get(`${l.matchId}|${l.key}`));
       a.legs += w.length; a.lw += w.filter(Boolean).length;
-      a.combos++; a.odds += t.total;
+      a.combos++; a.odds += t.total; a.pr += t.prob; if (t.pattern) a.pat++;
       if (w.every(Boolean)) { a.cw++; a.ret += t.total; }
     });
   }
   return T;
 }
-export const fmt = (T) => T.map((a) => `${a.name} ${a.combos ? (100 * a.cw / a.combos).toFixed(1) : '-'}% @${a.combos ? (a.odds / a.combos).toFixed(2) : '-'} ROI ${a.combos ? (100 * (a.ret / a.combos - 1)).toFixed(1) : '-'}% (${a.combos}${a.short ? `, short ${a.short}` : ''})`).join(' | ');
+export const fmt = (T) => T.map((a) => `${a.name} ${a.combos ? (100 * a.cw / a.combos).toFixed(1) : '-'}% @${a.combos ? (a.odds / a.combos).toFixed(2) : '-'} ROI ${a.combos ? (100 * (a.ret / a.combos - 1)).toFixed(1) : '-'}% pred ${a.combos ? (100 * a.pr / a.combos).toFixed(1) : '-'}% (${a.combos}${a.pat ? `, pattern ${a.pat}` : ''}${a.short ? `, short ${a.short}` : ''})`).join(' | ');
 export const stepsOf = (T) => T.map((a) => `${a.name} ${JSON.stringify(a.steps)}`).join(' ');
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const names = L.TIERS.map((t) => t.name);
   let old = null;
-  // before/after: save the pre-v7 lib as docs/js/zz-old-lib.tmp.js (git show 7430eff:docs/js/combo-lib.js) to compare
+  // before/after: save an earlier lib as docs/js/zz-old-lib.tmp.js (git show 627fcab:docs/js/combo-lib.js = v7, before
+  // the Extreme specialty pattern) to compare
   try { old = await import('../../docs/js/zz-old-lib.tmp.js'); } catch { /* not present: after only */ }
   for (const part of ['train', 'held']) {
     console.log(`\n${part}`);
-    if (old) console.log(`before (3 legs, Extreme 2): ${fmt(run((a, s) => old.selectCombo(a, { seed: s }), part, old.TIERS.map((t) => t.name)))}`);
+    if (old) console.log(`before (old lib):            ${fmt(run((a, s) => old.selectCombo(a, { seed: s }), part, old.TIERS.map((t) => t.name)))}`);
     const now = run((a, s) => L.selectCombo(a, { seed: s }), part, names);
-    console.log(`after  (2 legs, v7):        ${fmt(now)}`);
+    console.log(`after  (current lib):        ${fmt(now)}`);
     console.log(`quality steps used: ${stepsOf(now)}`);
   }
 }

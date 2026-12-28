@@ -888,3 +888,80 @@ test('published legs are in kick-off order', async () => {
   const d = asPublished({ date: '2027-01-05', tiers: [{ id: 'easy', name: 'Easy', legs: [{ kickoff: 3, odds: 1.2 }, { kickoff: 1, odds: 1.2 }, { kickoff: 2, odds: 1.2 }] }] });
   assert.deepEqual(d.tiers[0].legs.map((l) => l.kickoff), [1, 2, 3]);
 });
+
+/* ---------- Extreme specialty pattern (v8, 2026-12-28) ---------- */
+
+// slate: per match a draw, over 2.5, and a generic Extreme-band leg; `drawOdds`/`overOdds` per match
+function patternSlate(n, { drawOdds = () => 3.4, overOdds = () => 2.3, noDraw = false, leagueOf = () => 700 } = {}) {
+  return Array.from({ length: n }, (_, i) => {
+    const m = match(`p${i}`, `H${i}`, `A${i}`, 1e12 + i * 6e5);
+    m.league = { ...m.league, id: leagueOf(i), order: 0 };
+    const leg = (key, odds, bonus = 0) => { const prob = 1 / odds + bonus; return { key, odds, src: 'Bet365', prob, market: prob, model: null, injury: 0, move: 0, ev: prob * odds - 1 }; };
+    const legs = [leg('DC:1X', 1.42), leg('OU:1.5:O', 1.7), leg('1X2:H', 2.2), leg('BTTS:Y', 2.9, 0.02), leg('OU:2.5:O', overOdds(i), (i % 5) / 400)];
+    if (!noDraw) legs.push(leg('1X2:D', drawOdds(i), (i % 7) / 400));
+    return { match: m, legs, st: null, inj: { home: null, away: null } };
+  });
+}
+
+test('Extreme specialty: a draw in one match + over 2.5 goals in another, total 7-10, reason says so', () => {
+  const wild = L.TIERS.find((t) => t.id === 'wild');
+  assert.deepEqual(wild.pattern, ['1X2:D', 'OU:2.5:O']);
+  const tiers = L.selectCombo(patternSlate(16), { seed: '2026-12-29' });
+  const x = tiers[3];
+  assert.equal(x.name, 'Extreme');
+  assert.equal(x.legs.length, 2);
+  assert.deepEqual(x.legs.map((l) => l.key).sort(), ['1X2:D', 'OU:2.5:O']);
+  assert.notEqual(x.legs[0].matchId, x.legs[1].matchId, 'two different matches');
+  assert.ok(x.total >= 7 && x.total <= 10, `total ${x.total}`);
+  assert.deepEqual(x.pattern, ['1X2:D', 'OU:2.5:O']);
+  assert.equal(x.quality, 0);
+  for (const l of x.legs) assert.match(l.reason, /Extreme specialty: a draw in one match, over 2\.5 goals in another/);
+  // other tiers never carry the pattern or its note
+  for (const t of tiers.slice(0, 3)) { assert.equal(t.pattern, undefined); for (const l of t.legs) assert.doesNotMatch(l.reason, /specialty/); }
+  // the safest pattern pair in range wins (highest joint probability)
+  const slate = patternSlate(16);
+  const used = new Set(tiers.slice(0, 3).flatMap((t) => t.legs.map((l) => l.matchId)));
+  let best = 0;
+  for (const a of slate) for (const b of slate) {
+    if (a === b || used.has(a.match.id) || used.has(b.match.id)) continue;
+    const d = a.legs.find((l) => l.key === '1X2:D'), o = b.legs.find((l) => l.key === 'OU:2.5:O');
+    const tot = Math.round(d.odds * o.odds * 100) / 100;
+    if (tot >= 7 && tot <= 10) best = Math.max(best, d.prob * o.prob);
+  }
+  near(x.prob, Math.round(best * 1000) / 1000, 0.0015);
+});
+
+test('Extreme specialty: leg odds outside the old per-leg band are fine; pair total must still be in range', () => {
+  // draw 4.6 x over 1.75 = 8.05 (both outside 2.40-3.80)
+  const x = L.selectCombo(patternSlate(10, { drawOdds: () => 4.6, overOdds: () => 1.75 }), { seed: 's' })[3];
+  assert.deepEqual(x.legs.map((l) => l.key).sort(), ['1X2:D', 'OU:2.5:O']);
+  near(x.total, 8.05, 1e-9);
+  // draw 3.4 x over 3.2 = 10.88: out of range, no pattern pair -> generic Extreme fallback, still 2 legs in range
+  const y = L.selectCombo(patternSlate(10, { overOdds: () => 3.2 }), { seed: 's' })[3];
+  assert.equal(y.pattern, undefined);
+  assert.equal(y.legs.length, 2);
+  assert.ok(y.total >= 7 && y.total <= 10);
+  for (const l of y.legs) assert.doesNotMatch(l.reason, /specialty/);
+});
+
+test('Extreme specialty: no draws on the slate -> generic Extreme pick; reliable leagues before others', () => {
+  const x = L.selectCombo(patternSlate(10, { noDraw: true }), { seed: 's' })[3];
+  assert.equal(x.pattern, undefined);
+  assert.equal(x.legs.length, 2);
+  assert.ok(!x.legs.some((l) => l.key === '1X2:D'));
+  // only matches 0-1 are reliable (700); the pattern pair comes from them at step 0 even though others score higher
+  const s = patternSlate(12, { leagueOf: (i) => (i < 2 ? 700 : 999) });
+  for (const a of s.slice(2)) for (const l of a.legs) { l.prob += 0.01; l.market = l.prob; l.ev = l.prob * l.odds - 1; }
+  const tiers = L.selectCombo(s, { seed: 's', tiers: [L.TIERS[3]] });
+  assert.deepEqual(tiers[0].legs.map((l) => l.matchId).sort(), ['p0', 'p1']);
+  assert.equal(tiers[0].quality, 0);
+});
+
+test('fitsPattern: one leg per key in either order, nothing else', () => {
+  const k = (...keys) => keys.map((key) => ({ key }));
+  assert.ok(L.fitsPattern(k('OU:2.5:O', '1X2:D'), ['1X2:D', 'OU:2.5:O']));
+  assert.ok(!L.fitsPattern(k('1X2:D', '1X2:D'), ['1X2:D', 'OU:2.5:O']));
+  assert.ok(!L.fitsPattern(k('1X2:D', 'OU:3.5:O'), ['1X2:D', 'OU:2.5:O']));
+  assert.ok(!L.fitsPattern(k('1X2:D'), ['1X2:D', 'OU:2.5:O']));
+  assert.ok(L.fitsPattern(k('1X2:H', 'BTTS:Y'), null));
+});

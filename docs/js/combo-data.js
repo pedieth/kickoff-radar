@@ -201,9 +201,10 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
   const all = [...analyses, ...other];
   const tiers = selectCombo(all, { seed: day });
   // how many priced legs (and matches) each tier could choose from: thin days show up here
-  // (legs in the tier's per-leg band with EV >= MIN_EV; `reliable` = of those, from a reliable competition)
+  // (legs in the tier's per-leg band, or of its pattern keys for Extreme, with EV >= MIN_EV; `reliable` = of those,
+  // from a reliable competition)
   const candidates = Object.fromEntries(TIERS.map((t) => {
-    const fit = (a) => a.legs.filter((l) => inLegBand(l.odds, t) && l.ev >= MIN_EV && sportLegOk(a.sport || 'football', l.odds));
+    const fit = (a) => a.legs.filter((l) => l.ev >= MIN_EV && (t.pattern ? (a.sport || 'football') === 'football' && t.pattern.includes(l.key) : inLegBand(l.odds, t) && sportLegOk(a.sport || 'football', l.odds)));
     const ok = all.map((a) => fit(a).length);
     const rel = all.filter((a) => isReliable(a.match.league, a.sport || 'football')).map((a) => fit(a).length);
     return [t.id, { legs: ok.reduce((s, x) => s + x, 0), matches: ok.filter(Boolean).length, reliable: rel.reduce((s, x) => s + x, 0) }];

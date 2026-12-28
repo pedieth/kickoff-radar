@@ -19,8 +19,23 @@ export const TIERS = [
   { id: 'banker', name: 'Easy', lo: 1.90, hi: 2.20, legLo: 1.30, legHi: 1.62 },
   { id: 'value', name: 'Medium', lo: 2.60, hi: 3.50, legLo: 1.40, legHi: 2.10 },
   { id: 'bold', name: 'Hard', lo: 4.00, hi: 6.00, legLo: 1.85, legHi: 2.75 },
-  { id: 'wild', name: 'Extreme', lo: 7.00, hi: 10.00, legLo: 2.40, legHi: 3.80 },
+  { id: 'wild', name: 'Extreme', lo: 7.00, hi: 10.00, legLo: 2.40, legHi: 3.80, pattern: ['1X2:D', 'OU:2.5:O'] },
 ];
+// combo-lib v8 (2026-12-28, Pedi): Extreme is a football specialty pair: a draw in one match + over 2.5 goals in
+// another (TIERS[3].pattern), any leg odds, total still 7.00-10.00; the generic Extreme pick is only the fallback
+// when no such pair exists. Held out 2025-26 + 2026-27: hit 14.3% @7.55, return +6.8% vs 11.9% @8.38, -4.5%
+// (train 14.4% vs 11.7%); two draws, draw + over 3.5 and over 3.5 pairs all did worse
+// (scripts/backtest/README.md "Extreme specialty").
+/** Reason line added to each leg of a specialty pattern pair. */
+export const PATTERN_NOTE = 'Extreme specialty: a draw in one match, over 2.5 goals in another';
+/** Steps a pattern pair may use (strict to "any league, weaker price"); none of them uses the per-leg band. */
+const PATTERN_STEPS = 6;
+/** True when two legs fill a tier pattern (one leg per pattern key, in either order). */
+export function fitsPattern(legs, pattern) {
+  if (!pattern) return true;
+  const a = legs.map((l) => l.key).sort(), b = [...pattern].sort();
+  return a.length === b.length && a.every((k, i) => k === b[i]);
+}
 export const LEGS_PER_TIER = 2;
 /** Calibration cells of the weekly learning step: per-leg odds bands (the pre-v7 tier bands, kept so
  *  docs/data/learned.json keeps its meaning). Not the tiers any more. */
@@ -830,7 +845,15 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
   const used = new Set();
   return tiers.map((t) => {
     const n = Math.max(1, perTier);
-    let got = null;
+    let got = null, pat = false;
+    if (t.pattern && n === t.pattern.length) {
+      for (let step = 0; step < PATTERN_STEPS && !got; step++) {
+        const pool = all.filter((l) => l.sport === 'football' && t.pattern.includes(l.key) && legPasses(l, step, maxEv));
+        got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, false, by, t.pattern)
+          || bestSet(pool, t, n, seed, false, by, t.pattern);
+        if (got) { got.step = step; pat = true; }
+      }
+    }
     for (let step = 0; step < QUALITY_STEPS && !got; step++) {
       const pool = all.filter((l) => sportLegOk(l.sport, l.odds) && legPasses(l, step, maxEv) && (step >= 4 || inLegBand(l.odds, t)));
       got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, step >= NEAREST_FROM, by)
@@ -840,24 +863,26 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     const picks = got ? got.legs : [];
     for (const l of picks) used.add(l.matchId);
     const step = got ? got.step : null;
-    const legs = picks.map((l) => outLeg(l, step && !(legPasses(l, 0, maxEv) && inLegBand(l.odds, t)) ? RELAX_NOTE[step] || '' : ''));
+    const relax = (l) => (step && !(legPasses(l, 0, maxEv) && (pat || inLegBand(l.odds, t))) ? RELAX_NOTE[step] || '' : '');
+    const legs = picks.map((l) => outLeg(l, [pat ? PATTERN_NOTE : '', relax(l)].filter(Boolean).join(' · ')));
     const total = legs.reduce((p, l) => p * l.odds, 1);
     const prob = legs.reduce((p, l) => p * l.prob, 1);
     return {
       id: t.id, name: t.name, lo: t.lo, hi: t.hi, range: 'total', legs,
       total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null,
-      short: legs.length < n ? n - legs.length : 0, quality: step,
+      short: legs.length < n ? n - legs.length : 0, quality: step, ...(pat ? { pattern: t.pattern } : {}),
     };
   });
 }
 
 /** Best set of n legs from n different matches (n = 1 or 2): highest joint probability with the total in range;
  *  `nearest` = ignore the range and take the set whose total is closest to it. Null when none. */
-function bestSet(pool, t, n, seed, nearest, by) {
+function bestSet(pool, t, n, seed, nearest, by, pattern = null) {
   const cand = pool.slice(0, POOL_CAP);
   const dist = (tot) => (tot < t.lo ? t.lo - tot : tot > t.hi ? tot - t.hi : 0);
   let best = null;
   const consider = (legs) => {
+    if (pattern && !fitsPattern(legs, pattern)) return;
     const tot = legs.reduce((p, l) => p * l.odds, 1);
     if (!nearest && dist(r2(tot)) > 1e-9) return;
     const s = {
