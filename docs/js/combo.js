@@ -52,6 +52,7 @@ const WORD = { won: 'Won', lost: 'Lost', void: 'Void', pending: 'Pending' };
 const MARK = { won: '✓', lost: '✗', void: '↺', pending: '·' };
 const LIVE_MS = 135 * 60e3; // a match counts as live for 2h15m after kickoff
 const CHEV = '<svg class="cb-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>';
+const SHARE_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>';
 const COPY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M5 15V6.5A1.5 1.5 0 0 1 6.5 5H15" /></svg>';
 const OK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>';
 // "Italian Serie B" -> "Serie B": the country is noise on a phone-width row
@@ -107,7 +108,7 @@ function tierBody(t, date, { graded = false, past = false } = {}) {
   const chance = t.prob > 0 && t.prob <= 1 ? `<span class="cb-chance"><small>Chance</small><b>${pct(t.prob)}</b></span>` : '';
   return `<div class="cb-sum">
       <span class="cb-total"><small>Total odds</small><b>${fx(t.total)}</b></span>${chance}
-      <a class="cb-page" href="${esc(tipsUrl(date))}" target="_blank" rel="noopener" title="Open this day's page to share">Open page</a>
+      <a class="cb-page" href="${esc(tipsUrl(date))}" target="_blank" rel="noopener" title="Share this day's combo">${SHARE_ICON}Share</a>
 
       <button type="button" class="cb-copy${copied ? ' done' : ''}" data-tier="${esc(t.id)}" aria-label="${copied ? 'Copied' : `Copy ${esc(t.name)} picks`}" title="Copy picks">${copied ? OK_ICON : COPY_ICON}</button>
     </div>
@@ -245,6 +246,13 @@ export function initCombo(c) {
       st.tier.set(date, tab.dataset.tier);
       render();
       ctx.root.querySelector(`#cbt-${tid(date)}-${tid(tab.dataset.tier)}`)?.focus?.({ preventScroll: true });
+      return;
+    }
+    const sh = e.target.closest?.('.cb-page');
+    if (sh && typeof navigator !== 'undefined' && navigator.share) {
+      // native share sheet (phones); desktop keeps the plain link, which opens the page
+      e.preventDefault();
+      navigator.share({ title: 'Kickoff Radar daily combo', url: sh.href }).catch(() => {});
       return;
     }
     const cp = e.target.closest?.('.cb-copy');
