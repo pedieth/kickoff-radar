@@ -1,23 +1,23 @@
 {
  "v": 1,
- "updatedAt": 1798488882170,
+ "updatedAt": 1798492201069,
  "record": {
   "last30": {
    "days": 1,
-   "legs": 8,
-   "legsWon": 4,
+   "legs": 9,
+   "legsWon": 5,
    "combos": 3,
    "combosWon": 0,
-   "legRate": 0.5,
+   "legRate": 0.5555555555555556,
    "comboRate": 0
   },
   "all": {
    "days": 1,
-   "legs": 8,
-   "legsWon": 4,
+   "legs": 9,
+   "legsWon": 5,
    "combos": 3,
    "combosWon": 0,
-   "legRate": 0.5,
+   "legRate": 0.5555555555555556,
    "comboRate": 0
   }
  },
@@ -59,7 +59,7 @@
      "name": "Extreme",
      "total": 4.54,
      "legs": 2,
-     "won": 0,
+     "won": 1,
      "lost": 1,
      "result": "lost"
     }
