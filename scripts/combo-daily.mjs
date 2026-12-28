@@ -54,7 +54,7 @@ export async function gradeDay(day, src, now) {
 /** A freshly built combo as a published day: every leg pending. */
 export function asPublished(combo) {
   const tiers = combo.tiers.map((t) => {
-    const legs = t.legs.map((l) => ({ ...l, result: 'pending' }));
+    const legs = t.legs.map((l) => ({ ...l, result: 'pending' })).sort((a, b) => (a.kickoff || 0) - (b.kickoff || 0)); // by kick-off time
     return { ...t, legs, result: tierResult(legs) };
   });
   return { ...combo, label: dayLabel(combo.date), tiers };

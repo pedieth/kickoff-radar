@@ -52,6 +52,7 @@ const WORD = { won: 'Won', lost: 'Lost', void: 'Void', pending: 'Pending' };
 const MARK = { won: '✓', lost: '✗', void: '↺', pending: '·' };
 const LIVE_MS = 135 * 60e3; // a match counts as live for 2h15m after kickoff
 const CHEV = '<svg class="cb-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>';
+const byTime = (legs) => [...legs].sort((a, b) => (a.kickoff || 0) - (b.kickoff || 0)); // legs always in kick-off order
 const SHARE_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>';
 const COPY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M5 15V6.5A1.5 1.5 0 0 1 6.5 5H15" /></svg>';
 const OK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>';
@@ -95,7 +96,7 @@ function legRow(l, graded) {
 
 /** Plain text of one tier, for the copy button. No links, nothing but the picks. */
 export function comboText(t, label) {
-  const lines = t.legs.map((l) => `${l.homeShort || l.home} v ${l.awayShort || l.away}: ${l.pick} @ ${fx(l.odds)}`);
+  const lines = byTime(t.legs).map((l) => `${l.homeShort || l.home} v ${l.awayShort || l.away}: ${l.pick} @ ${fx(l.odds)}`);
   return [`Kickoff Radar ${t.name} combo${label ? `, ${label}` : ''}`, ...lines, `Total odds ${fx(t.total)}`].join('\n');
 }
 
@@ -113,7 +114,7 @@ function tierBody(t, date, { graded = false, past = false } = {}) {
       <button type="button" class="cb-copy${copied ? ' done' : ''}" data-tier="${esc(t.id)}" aria-label="${copied ? 'Copied' : `Copy ${esc(t.name)} picks`}" title="Copy picks">${copied ? OK_ICON : COPY_ICON}</button>
     </div>
     <p class="cb-range"><span>each leg ${fx(def.lo)}–${fx(def.hi)}${n < (def.legs || 3) ? ` · only ${n} pick${n === 1 ? '' : 's'}` : ''}</span>${res && res !== 'pending' ? `<span class="cb-tres r-${res}">${MARK[res]} ${WORD[res]}</span>` : ''}</p>
-    <ol class="cb-legs">${t.legs.map((l) => legRow(l, graded)).join('')}</ol>`;
+    <ol class="cb-legs">${byTime(t.legs).map((l) => legRow(l, graded)).join('')}</ol>`;
 }
 
 /** One day: a tappable row; open, it shows four tier tabs and only the chosen tier. */

@@ -587,7 +587,7 @@ test('Combo tab polish: chance, aria tabs, league badge, live badge, copy button
   assert.match(h, /class="cb-copy" data-tier="banker" aria-label="Copy Easy picks"/);
   assert.doesNotMatch(h, /—/, 'no em dashes');
   await tap('.cb-copy', el({ dataset: { tier: 'banker' }, closest: (s) => (s === '.cb-hday' ? tday : null) }));
-  assert.equal(copied, 'Kickoff Radar Easy combo, Sun 27 Dec\nSampdoria v Verona: Over 0.5 goals @ 1.10\nArsenal v Verona: Home win @ 1.25\nTotal odds 1.38');
+  assert.equal(copied, 'Kickoff Radar Easy combo, Sun 27 Dec\nArsenal v Verona: Home win @ 1.25\nSampdoria v Verona: Over 0.5 goals @ 1.10\nTotal odds 1.38');
   assert.doesNotMatch(copied, /https?:|bet365|draftkings/i, 'copied text has no links');
   assert.match(list.innerHTML, /cb-copy done[^>]*aria-label="Copied"/);
   assert.match(root.querySelector('#combo-status').textContent, /Easy picks copied/);
@@ -796,4 +796,10 @@ test('team short names fall back to the full name when the feed short name is a 
   assert.equal(safeShort('Boreham Wood', 'Boreham Wood'), 'Boreham Wood');
   assert.equal(safeShort('Manchester United', 'Man United'), 'Man United');
   assert.equal(safeShort('Southend United', 'Southend'), 'Southend');
+});
+
+test('published legs are in kick-off order', async () => {
+  const { asPublished } = await import('../scripts/combo-daily.mjs');
+  const d = asPublished({ date: '2027-01-05', tiers: [{ id: 'easy', name: 'Easy', legs: [{ kickoff: 3, odds: 1.2 }, { kickoff: 1, odds: 1.2 }, { kickoff: 2, odds: 1.2 }] }] });
+  assert.deepEqual(d.tiers[0].legs.map((l) => l.kickoff), [1, 2, 3]);
 });

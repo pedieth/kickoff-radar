@@ -162,7 +162,7 @@ function tierSection(t, graded) {
   return `<section class="cb-panel tp-tier t-${esc(t.id)}">${head}
 <div class="cb-sum"><span class="cb-total"><small>Total odds</small><b>${fx(t.total)}</b></span>${chance}${res !== 'pending' ? `<span class="cb-tres r-${res}">${MARK[res]} ${WORD[res]}</span>` : ''}</div>
 <p class="cb-range"><span>each leg ${fx(def.lo)} to ${fx(def.hi)}, ${t.legs.length} pick${t.legs.length === 1 ? '' : 's'}</span></p>
-<ol class="cb-legs">${t.legs.map((l) => legLi(l, graded)).join('')}</ol>
+<ol class="cb-legs">${[...t.legs].sort((a, b) => (a.kickoff || 0) - (b.kickoff || 0)).map((l) => legLi(l, graded)).join('')}</ol>
 </section>`;
 }
 
