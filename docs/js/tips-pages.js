@@ -8,7 +8,7 @@ export const HOST = 'https://kickoff-radar.pages.dev';
 export const INDEXNOW_KEY = '5c1f2e8a9b7d4630a1e4f08d6b2c9e71';
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const REPO_COMBOS = 'https://github.com/pedieth/kickoff-radar/tree/main/docs/data/combos';
-const CSS_V = 19;
+const CSS_V = 21;
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fx = (x) => Number(x).toFixed(2);
