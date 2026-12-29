@@ -1,0 +1,327 @@
+{
+ "v": 1,
+ "date": "2026-12-29",
+ "publishedAt": 1798536600000,
+ "window": [
+  1798536600000,
+  1798597800000
+ ],
+ "tiers": [
+  {
+   "id": "banker",
+   "name": "Easy",
+   "lo": 1.9,
+   "hi": 2.2,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401879190",
+     "league": "Premier League",
+     "home": "Hull City",
+     "away": "Leeds United",
+     "homeShort": "Hull",
+     "awayShort": "Leeds",
+     "kickoff": 1798572600000,
+     "key": "H1OU:0.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 0.5 goals",
+     "odds": 1.48,
+     "src": "Polymarket",
+     "prob": 0.667,
+     "ev": -0.012,
+     "reason": "Hull games avg 2.2 goals, Leeds 2.0 · Hull: McBurnie out, Giles doubtful · market 67%, model 66%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.669,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.002,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401879192",
+     "league": "Premier League",
+     "home": "Everton",
+     "away": "Manchester City",
+     "homeShort": "Everton",
+     "awayShort": "Man City",
+     "kickoff": 1798575300000,
+     "key": "H1OU:0.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 0.5 goals",
+     "odds": 1.33,
+     "src": "Polymarket",
+     "prob": 0.747,
+     "ev": -0.004,
+     "reason": "Everton games avg 3.2 goals, Man City 4.0 · market 75%, model 75%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.747,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "result": "pending"
+    }
+   ],
+   "total": 1.97,
+   "prob": 0.498,
+   "short": 0,
+   "quality": 0,
+   "result": "pending"
+  },
+  {
+   "id": "value",
+   "name": "Medium",
+   "lo": 2.6,
+   "hi": 3.5,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401879676",
+     "league": "Championship",
+     "home": "Bristol City",
+     "away": "Stoke City",
+     "homeShort": "Bristol City",
+     "awayShort": "Stoke",
+     "kickoff": 1798573500000,
+     "key": "H1OU:0.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 0.5 goals",
+     "odds": 1.49,
+     "src": "Polymarket",
+     "prob": 0.662,
+     "ev": -0.012,
+     "reason": "Bristol City games avg 3.6 goals, Stoke 2.6 · market 66%, model 72%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.664,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.002,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401879668",
+     "league": "Championship",
+     "home": "Watford",
+     "away": "Wolverhampton Wanderers",
+     "homeShort": "Watford",
+     "awayShort": "Wolverhampton Wanderers",
+     "kickoff": 1798573500000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.79,
+     "src": "Polymarket",
+     "prob": 0.566,
+     "ev": 0.011,
+     "reason": "Both scored in 5/5 Watford and 4/5 Wolverhampton Wanderers games · market 56%, model 67%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.565,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.001,
+      "learn": 0
+     },
+     "result": "pending"
+    }
+   ],
+   "total": 2.67,
+   "prob": 0.375,
+   "short": 0,
+   "quality": 0,
+   "result": "pending"
+  },
+  {
+   "id": "bold",
+   "name": "Hard",
+   "lo": 4,
+   "hi": 6,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401879672",
+     "league": "Championship",
+     "home": "Millwall",
+     "away": "Portsmouth",
+     "homeShort": "Millwall",
+     "awayShort": "Portsmouth",
+     "kickoff": 1798573500000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.96,
+     "src": "Polymarket",
+     "prob": 0.51,
+     "ev": 0,
+     "reason": "Both scored in 4/5 Millwall and 1/5 Portsmouth games · market 50%, model 56%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.504,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.002,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401879667",
+     "league": "Championship",
+     "home": "West Bromwich Albion",
+     "away": "Preston North End",
+     "homeShort": "West Brom",
+     "awayShort": "Preston",
+     "kickoff": 1798573500000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 2.06,
+     "src": "Polymarket",
+     "prob": 0.485,
+     "ev": 0,
+     "reason": "Both scored in 1/5 West Brom and 4/5 Preston games · market 48%, model 48%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.476,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "result": "pending"
+    }
+   ],
+   "total": 4.04,
+   "prob": 0.247,
+   "short": 0,
+   "quality": 0,
+   "result": "pending"
+  },
+  {
+   "id": "wild",
+   "name": "Extreme",
+   "lo": 7,
+   "hi": 10,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401879673",
+     "league": "Championship",
+     "home": "Middlesbrough",
+     "away": "Bolton Wanderers",
+     "homeShort": "Middlesbrough",
+     "awayShort": "Bolton",
+     "kickoff": 1798573500000,
+     "key": "1X2:D",
+     "market": "Match result",
+     "pick": "Draw",
+     "odds": 5,
+     "src": "Bet365",
+     "prob": 0.201,
+     "ev": 0.005,
+     "reason": "1st v 13th in the table · 0 draws in last 1 recent meetings · market 20%, model 28% · Extreme specialty: a draw in one match, over 2.5 goals in another",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.198,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.003,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401879677",
+     "league": "Championship",
+     "home": "Birmingham City",
+     "away": "Cardiff City",
+     "homeShort": "Birmingham",
+     "awayShort": "Cardiff",
+     "kickoff": 1798574400000,
+     "key": "OU:2.5:O",
+     "market": "Total goals",
+     "pick": "Over 2.5 goals",
+     "odds": 1.4,
+     "src": "Polymarket",
+     "prob": 0.734,
+     "ev": 0.026,
+     "reason": "Over 2.5 in 2/5 Birmingham and 3/5 Cardiff games · line moving our way · market 72%, model 59% · Extreme specialty: a draw in one match, over 2.5 goals in another · thin day: price or line check relaxed",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.716,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.018,
+      "learn": 0
+     },
+     "result": "pending"
+    }
+   ],
+   "total": 7,
+   "prob": 0.148,
+   "short": 0,
+   "quality": 1,
+   "pattern": [
+    "1X2:D",
+    "OU:2.5:O"
+   ],
+   "result": "pending"
+  }
+ ],
+ "stats": {
+  "matches": 47,
+  "analysed": 40,
+  "sharp": 3,
+  "polymarket": 44,
+  "injuries": true,
+  "absences": 0,
+  "weather": 39,
+  "clubElo": false,
+  "learned": 0,
+  "basketball": 6,
+  "tennis": 0,
+  "counts": {
+   "banker": 2,
+   "value": 2,
+   "bold": 2,
+   "wild": 2
+  },
+  "quality": {
+   "banker": 0,
+   "value": 0,
+   "bold": 0,
+   "wild": 1
+  },
+  "candidates": {
+   "banker": {
+    "legs": 74,
+    "matches": 39,
+    "reliable": 35
+   },
+   "value": {
+    "legs": 101,
+    "matches": 39,
+    "reliable": 50
+   },
+   "bold": {
+    "legs": 85,
+    "matches": 41,
+    "reliable": 37
+   },
+   "wild": {
+    "legs": 51,
+    "matches": 40,
+    "reliable": 23
+   }
+  }
+ },
+ "label": "Tue 29 Dec 2026"
+}
