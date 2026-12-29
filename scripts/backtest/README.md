@@ -306,3 +306,4 @@ below covers the other markets only.
 ## Working principle (Pedi 2026-12-29)
 - Each lost leg gets a one-line post-mortem (which signal failed). Group misses by shared cause, fix the cause, try a different angle next.
 - Keep it lean: keep only factors that measurably raise hit rate; remove noise. Focus on the main drivers.
+- Low odds are not a guarantee (Pedi 2026-12-29): a leg needs independent support (form, lineups, injuries, stats model) besides a short price; never pick a leg just because its odds are low.
