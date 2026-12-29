@@ -89,7 +89,7 @@ function legRow(l, graded) {
     <div class="cb-lmain">
       <span class="cb-meta">${sportMark(l.sport)}${lg ? `<span class="cb-lg">${esc(lg)}</span>` : ''}${l.score ? `<span class="cb-ft">FT ${esc(l.score)}${l.ht ? ` (HT ${esc(l.ht)})` : ''}</span>` : ''}</span>
       <span class="cb-match">${esc(l.homeShort || l.home)} <i>v</i> ${esc(l.awayShort || l.away)}</span>
-      <span class="cb-pick">${esc(l.pick)}</span>
+      <span class="cb-pick">${esc(l.pick)}${l.prob > 0 && l.prob <= 1 ? ` <span class="cb-lp">· ${pct(l.prob)} chance</span>` : ''}</span>
     </div>
     <div class="cb-lside"><span class="cb-odds">${fx(l.odds)}</span>${legStatus(l, graded)}</div>
   </li>`;

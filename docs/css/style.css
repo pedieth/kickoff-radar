@@ -346,6 +346,7 @@ dialog h3 { margin: 0 0 4px; font-size: 16px; }
 .cb-match { font-weight: 650; font-size: 14.5px; letter-spacing: -.1px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-match i { font-style: normal; color: var(--muted); font-weight: 500; font-size: 12.5px; margin: 0 1px; }
 .cb-pick { color: var(--tc); font-weight: 600; font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-lp { color: var(--muted); font-weight: 500; }
 .cb-lside { flex: none; display: grid; justify-items: end; gap: 5px; }
 .cb-odds { font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; line-height: 26px; min-width: 50px; text-align: center; }
 .cb-ko, .cb-st { font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 18px; }
