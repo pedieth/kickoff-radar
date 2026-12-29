@@ -170,7 +170,7 @@ test('Combo tab before Day 1: "Day 1 is on the way", no History, no record line,
   await settle();
   const h = root.querySelector('#combo-list').innerHTML;
   assert.match(h, /Day 1 is on the way/);
-  assert.match(h, /13:00 Iran time/);
+  assert.doesNotMatch(h, /Iran/);
   assert.doesNotMatch(h, /History|Last 30 days|NaN|undefined|28 Dec|yesterday/i);
   assert.ok(!urls.some((u) => /2026-12-28\.json/.test(u)), 'never asks for the trial file');
 });

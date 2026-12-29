@@ -11,7 +11,7 @@ import { teamSim, parseSummary } from './today-lib.js?v=2';
 
 /* ---------- tiers ---------- */
 
-// combo-lib v7 (2026-12-28, Pedi): every tier is exactly 2 legs from 2 matches; tier = total-odds range of the pair
+// combo-lib v7 (2026-12-28, owner): every tier is exactly 2 legs from 2 matches; tier = total-odds range of the pair
 // (Easy about 2.0 and up, each tier clearly above the one before), each leg inside the tier's per-leg band; quality
 // steps (reliable leagues, EV, line, model agreement) relax inside the tier instead of shipping fewer legs.
 // Ranges tuned on football-data.co.uk 2023-24 to 2026-27 (scripts/backtest/two-legs.mjs).
@@ -21,7 +21,7 @@ export const TIERS = [
   { id: 'bold', name: 'Hard', lo: 4.00, hi: 6.00, legLo: 1.85, legHi: 2.75, fairPm: 1, strict: true },
   { id: 'wild', name: 'Extreme', lo: 7.00, hi: 10.00, legLo: 2.40, legHi: 3.40, strict: true },
 ];
-// combo-lib v12 (2026-12-29, Pedi; replaces the v8 draw + over 2.5 specialty from the 2026-12-30 combo): Extreme is
+// combo-lib v12 (2026-12-29, owner; replaces the v8 draw + over 2.5 specialty from the 2026-12-30 combo): Extreme is
 // exactly 2 legs from 2 matches, total 7.00-10.00, BOTH legs inside 2.40-3.40 (no short-priced filler next to a long
 // leg), any allowed market (a draw only when it qualifies like any other leg). Every leg must pass strictLegOk: EV not
 // negative at the offered price (our chance x odds >= 1), our chance not below the de-vigged market, the stats model
@@ -30,16 +30,16 @@ export const TIERS = [
 // checks); no relaxed band or nearest-odds steps. Since v14 (below) a tier with no strict pair falls back to the
 // best-supported pair in its band instead of shipping no picks.
 // Held-out numbers: scripts/backtest/README.md "Extreme v12".
-// combo-lib v13 (2026-12-29 13:44 Tehran, Pedi: nothing is forced in any tier): the v12 checks apply to EVERY tier
+// combo-lib v13 (2026-12-29 13:44 UTC+3:30, owner: nothing is forced in any tier): the v12 checks apply to EVERY tier
 // (strict: true), any allowed market, no fixed patterns. A leg also needs the stats model (when present) at or above
 // the market (MODEL_TOL rounding) and recent form that points the same way as the pick (formAgrees). No qualifying
 // pair = that tier has no picks. README "Every tier strict (v13)".
-// combo-lib v8 (2026-12-28, Pedi): Extreme is a football specialty pair: a draw in one match + over 2.5 goals in
+// combo-lib v8 (2026-12-28, owner): Extreme is a football specialty pair: a draw in one match + over 2.5 goals in
 // another (TIERS[3].pattern), any leg odds, total still 7.00-10.00; the generic Extreme pick is only the fallback
 // when no such pair exists. Held out 2025-26 + 2026-27: hit 14.3% @7.55, return +6.8% vs 11.9% @8.38, -4.5%
 // (train 14.4% vs 11.7%); two draws, draw + over 3.5 and over 3.5 pairs all did worse
 // (scripts/backtest/README.md "Extreme specialty").
-// combo-lib v9 (2026-12-28, Pedi: higher hit rate): Hard reads a football leg priced by Polymarket (1st-half totals,
+// combo-lib v9 (2026-12-28, owner: higher hit rate): Hard reads a football leg priced by Polymarket (1st-half totals,
 // totals, BTTS) at Polymarket's own chance instead of our goal grid (TIERS[2].fairPm). The grid over-rates some of
 // these markets (1st half over 1.5 by about 2 pts, over 1.5 by 1 pt), and the safest-pair rule chased exactly those
 // legs. Real Polymarket prices at the 09:30 UTC publish, Aug-Dec 2026: Hard 16.7% -> 22.5% (102 days); football-data
@@ -61,7 +61,7 @@ export const LEGS_PER_TIER = 2;
 export const LEGACY_TIERS = TIERS.map((t) => ({ ...t, strict: false }));
 /** v12: quality steps a strict tier (Extreme) may use; the others relax and are never taken. */
 export const STRICT_STEPS = [0, 2];
-/** v13: recent form must point the same way as the pick (Pedi 2026-12-29: no BTTS for a side that saw both teams
+/** v13: recent form must point the same way as the pick (owner 2026-12-29: no BTTS for a side that saw both teams
  *  score in 1 of its last 5). Share of each side's last games that would have landed the leg >= prob - FORM_SLACK
  *  (draw and "12": both sides together; 1st half totals: average match goals, since the form has no half-time
  *  scores). Needs at least FORM_MIN games per side. 2nd half over 1.5 has its own gate (h2Ok). */
@@ -113,7 +113,7 @@ export function strictLegOk(l, t, support = legSupport) {
 /** True when a side-by-side form check is possible (both sides have FORM_MIN games with scores). */
 export const hasForm = (l) => { const st = l?.a?.st; return st?.home?.n >= FORM_MIN && st?.away?.n >= FORM_MIN && Array.isArray(st.home.scores) && Array.isArray(st.away.scores); };
 
-// combo-lib v14 (2026-12-29 13:59 Tehran, Pedi: NO tier may ever be empty). The v13 strict checks still rank first
+// combo-lib v14 (2026-12-29 13:59 UTC+3:30, owner: NO tier may ever be empty). The v13 strict checks still rank first
 // (quality 0 = reliable league, 2 = any league). When no pair passes them for a tier, the tier falls back one level
 // at a time to the best-supported pair inside its odds range and per-leg band (never a fixed market pattern):
 //   3 price up to RELAX_EV (about 3%, normal bookmaker margin) under our chance; everything else strict
@@ -162,7 +162,7 @@ export function relaxedLegOk(l, t, lv, support = legSupport) {
   return hasForm(l) ? formAgrees(l, RELAX_FORM_SLACK) : hasModel; // 5
 }
 
-// combo-lib v10 (2026-12-29, Pedi): legs may use ONLY these football markets. Everything else (Under 3.5 and other
+// combo-lib v10 (2026-12-29, owner): legs may use ONLY these football markets. Everything else (Under 3.5 and other
 // lines, 1st half unders, over 0.5, draw no bet, NBA / tennis legs ...) is never picked.
 //   1X2 home / draw / away; double chance 1X, X2, 12; total goals over 1.5 / 2.5 / 3.5 and under 1.5 / 2.5;
 //   1st half over 0.5 / 1.5; both teams to score yes / no; handicap plus side +1.5 / +2.5 for home or away
@@ -179,7 +179,7 @@ export const ALLOWED_MARKETS = new Set([
 ]);
 export const marketAllowed = (key) => ALLOWED_MARKETS.has(String(key || ''));
 
-// combo-lib v11 (2026-12-29 10:15 Tehran, Pedi): NBA moneyline and tennis match winner may come back, but only as
+// combo-lib v11 (2026-12-29 10:15 UTC+3:30, owner): NBA moneyline and tennis match winner may come back, but only as
 // high-quality legs, for combos dated OTHER_FROM and later (the 2026-12-29 combo and every published day keep v10).
 // A leg qualifies (otherLegOk) when: priced by a sharp source we already read (Polymarket mid, else DraftKings
 // de-vigged), its odds are inside the tier's per-leg band and the market chance is at least 1 / the band's top,
@@ -224,12 +224,12 @@ export const H2_MIN_H2H = 3;
 const h2Share = (x, min) => !!x && x.n >= min && x.goals > 0 && x.second / x.goals >= H2_SHARE - 1e-9;
 export const h2Form = (h2) => !!h2 && h2Share(h2.home, H2_MIN_GAMES) && h2Share(h2.away, H2_MIN_GAMES);
 export const h2Meet = (h2) => !!h2 && h2Share(h2.h2h, H2_MIN_H2H);
-/** H2H is secondary to current form (Pedi 2026-12-29): recent meetings alone can trigger the leg only when both
+/** H2H is secondary to current form (owner 2026-12-29): recent meetings alone can trigger the leg only when both
  *  sides' current games (at least H2_MIN_GAMES each) also lean to the 2nd half (H2_FORM_FLOOR of their goals). */
 export const H2_FORM_FLOOR = 0.5;
 const formLeans = (h2) => !!h2 && ['home', 'away'].every((s) => h2[s] && h2[s].n >= H2_MIN_GAMES && h2[s].goals > 0 && h2[s].second / h2[s].goals >= H2_FORM_FLOOR - 1e-9);
 export const h2Ok = (h2) => h2Form(h2) || (h2Meet(h2) && formLeans(h2));
-/** Head-to-head only counts from the start of last season (1 July a year before the current season began; Pedi
+/** Head-to-head only counts from the start of last season (1 July a year before the current season began; owner
  *  2026-12-29: older meetings mislead once squads and coaches change). No free manager-change source yet. */
 export function h2hSince(t) {
   const d = new Date(t);
@@ -845,7 +845,7 @@ export function teamStats(summary, m) {
     };
   };
   const since = h2hSince(m.kickoff);
-  const recent = S.h2h.filter((g) => !(g.date < since)); // only current / last season meetings (Pedi 2026-12-29)
+  const recent = S.h2h.filter((g) => !(g.date < since)); // only current / last season meetings (owner 2026-12-29)
   const h2h = { n: recent.length, homeWins: 0, awayWins: 0, draws: 0 };
   for (const g of recent) {
     if (!g.winnerId) h2h.draws++;
@@ -1089,7 +1089,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
       if (!(l.odds > 1) || !Number.isFinite(l.prob)) continue;
       const leg = () => ({ ...l, matchId: a.match.id, leagueOrder: a.match.league.order ?? 99, leagueKey: a.match.league.id || a.match.league.name, sport, reliable, a });
       if (sport !== 'football') { if (OTHER_MARKETS.has(l.key)) others.push(leg()); continue; } // v11: gated, never in the football pool
-      if (!marketAllowed(l.key)) continue; // Pedi's market whitelist (v10)
+      if (!marketAllowed(l.key)) continue; // owner's market whitelist (v10)
       if (l.key.startsWith('H2OU:') && !h2Ok(a.h2)) continue;
       all.push(leg());
     }
@@ -1249,13 +1249,13 @@ function outLeg(l, note = '') {
 }
 
 /**
- * The combo day: a new combo is published every day at 09:30 UTC (13:00 Iran time; Asia/Tehran has no DST)
+ * The combo day: a new combo is published every day at 09:30 UTC
  * and covers kickoffs until 09:30 UTC the next day. id = the UTC date the window starts on.
  */
 export const PUBLISH_UTC = { h: 9, m: 30 };
-/** Picks only use games kicking off before 02:30 UTC next day = 06:00 Iran time (Pedi, 2026-12-27). */
+/** Picks only use games kicking off before 02:30 UTC next day (owner, 2026-12-27). */
 export const PICKS_END_UTC = { h: 2, m: 30 };
-/** Day 1 of the public record (Pedi, 2026-12-29: the strategy changed to 2-leg tiers, so the 2026-12-27 trial and
+/** Day 1 of the public record (owner, 2026-12-29: the strategy changed to 2-leg tiers, so the 2026-12-27 trial and
  * the 2026-12-28 combo are both retired). Earlier days are never
  *  published, graded, listed or learned from. */
 export const FIRST_DAY = '2026-12-29';

@@ -1,7 +1,7 @@
 // Crawlable /tips pages, rendered by the Pages worker (docs/_worker.js) from the published combo files.
 // Pure string templates: no fetching here, no combo building. The worker fetches at most two small JSON
 // files per request (the day and index.json) and caches the HTML at the edge.
-import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=18';
+import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=19';
 // v2 (2026-12-28): the record starts at Day 1 (FIRST_DAY); days before it are never listed; leg reason and odds source
 
 export const HOST = 'https://kickoff-radar.pages.dev';
@@ -35,7 +35,7 @@ export const GUIDES = [
     title: 'How we pick daily accumulator tips (and why market odds beat models)',
     desc: 'How Kickoff Radar builds four daily accumulators from sharp market prices, why we trust the market over our own model, and how every pick is graded in public.',
     match: () => true,
-    body: `<p>Every day at 09:30 UTC (13:00 Iran time) a script publishes four accumulators: Double, Medium, Hard and Extreme. Each tier is exactly two legs from two different matches, with total odds of about 1.90 to 2.20 for Double, 2.60 to 3.50 for Medium, 4 to 6 for Hard and 7 to 10 for Extreme. Bigger leagues with deep markets are used first.</p>
+    body: `<p>Every day at 09:30 UTC a script publishes four accumulators: Double, Medium, Hard and Extreme. Each tier is exactly two legs from two different matches, with total odds of about 1.90 to 2.20 for Double, 2.60 to 3.50 for Medium, 4 to 6 for Hard and 7 to 10 for Extreme. Bigger leagues with deep markets are used first.</p>
 <p>No market is forced. Picks priced at or above their fair chance, with the stats model and recent form agreeing, always come first; both Extreme picks are priced 2.40 to 3.40. When no pair passes every check, the tier takes the best-supported pair left (for example a price within the normal bookmaker margin) and says it relaxed; a pick with clear evidence against it is never used.</p>
 <h2>Where the chance of each pick comes from</h2>
 <p>The chance we show is the price of a sharp market with the bookmaker margin taken out: Betfair Exchange or the average of many bookmakers where we have it, else Polymarket, Bet365 or DraftKings. Small nudges are added for Premier League injuries, line moves and weather. We then pick the most likely pair that lands in each tier's range, one pick per match.</p>
@@ -258,8 +258,8 @@ export function renderNotYet(index, now = Date.now()) {
   const latest = (index?.days || []).map((d) => d.date).filter((d) => validDate(d) && isLive(d)).sort().pop();
   const cur = comboDay(now).id;
   const lead = isLive(cur)
-    ? `A new combo is published every day at 09:30 UTC (13:00 Iran time). Today's file for ${esc(dayTitleLabel(cur))} is not out yet.`
-    : `Day 1 of the public record is published on ${esc(dayLabel(FIRST_DAY))} at 09:30 UTC (13:00 Iran time), then a new combo every day at the same time.`;
+    ? `A new combo is published every day at 09:30 UTC. Today's file for ${esc(dayTitleLabel(cur))} is not out yet.`
+    : `Day 1 of the public record is published on ${esc(dayLabel(FIRST_DAY))} at 09:30 UTC, then a new combo every day at the same time.`;
   const body = `<h1 class="tp-h1">Today's accumulator tips are on the way</h1>
 <p class="tp-lead">${lead}</p>
 ${latest ? `<p><a class="tp-btn" href="/tips/${latest}">See the latest tips: ${esc(dayTitleLabel(latest))}</a></p>` : ''}

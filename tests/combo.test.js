@@ -676,13 +676,13 @@ test('Combo tab polish: chance, aria tabs, league badge, live badge, copy button
   assert.equal(mod.comboText({ name: 'Hard', total: 3.2, legs: [] }, ''), 'Kickoff Radar Hard combo\nTotal odds 3.20');
 });
 
-test('index.html: Combo replaces Today, Trades untouched, footer disclaimer, credit', async () => {
+test('index.html: Combo replaces Today, Trades untouched, footer disclaimer, no personal info', async () => {
   const html = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
   assert.match(html, /data-tab="trades"[^>]*>Trades</);
   assert.match(html, /data-tab="combo"[^>]*>Combo</);
   assert.doesNotMatch(html, /data-tab="today"/);
   assert.match(html, /For info only\. 18\+\. Bet responsibly\./);
-  assert.match(html, /github\.com\/Hicruben\/theopenmodel/);
+  assert.doesNotMatch(html, /Built by|farcaster\.xyz\/pk|x\.com\/Pedi_eth/);
   assert.doesNotMatch(html, /bet365\.com|sportsbook\.draftkings/i);
 });
 

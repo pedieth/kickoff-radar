@@ -1,7 +1,7 @@
-// Combo tab: today's Daily Combo (published once a day at 09:30 UTC = 13:00 Iran time) and every past combo, graded.
+// Combo tab: today's Daily Combo (published once a day at 09:30 UTC) and every past combo, graded.
 // The daily GitHub Action commits each day to docs/data/combos/; this tab reads those files from GitHub
 // (no deploy needed) and only asks the worker when today's file isn't there yet.
-import { comboDay, dayLabel, tierResult, isLive, dayNumber, notPublished, rangeText, expectedLegs } from './combo-lib.js?v=18';
+import { comboDay, dayLabel, tierResult, isLive, dayNumber, notPublished, rangeText, expectedLegs } from './combo-lib.js?v=19';
 // v7 (2026-12-27): sport mark per pick (football, basketball, tennis)
 // v8 (2026-12-27): "Open page" link to the day's crawlable /tips/YYYY-MM-DD page (rich link previews when shared)
 // v9 (2026-12-28): the record starts at Day 1 (FIRST_DAY); each day row shows its day number; no days before it
@@ -171,7 +171,7 @@ function todayHtml() {
     const first = !isLive(cd.id);
     const at = notPublished(Date.now()).publishAt;
     const head = first ? 'Day 1 is on the way' : "Today's combo isn't out yet";
-    const sub = first ? `The first combo lands ${esc(when(at))} your time (13:00 Iran time).` : `A new one lands every day at ${esc(hm(cd.end))} your time (13:00 Iran time).`;
+    const sub = first ? `The first combo lands ${esc(when(at))} your time.` : `A new one lands every day at ${esc(hm(cd.end))} your time.`;
     return `<div class="cb-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg><b>${head}</b><span>${sub}</span></div>`;
   }
   return dayCard(d.date, d.label || dayLabel(d.date), true, d.tiers, d);

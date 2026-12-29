@@ -18,7 +18,7 @@ import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
   findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inLegBand, MIN_EV, sportLegOk, isReliable,
   finalScore, h2EventIds, halfSplit,
-} from './combo-lib.js?v=18';
+} from './combo-lib.js?v=19';
 import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther, nbaDoubt } from './combo-sports.js?v=7';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score', 'spreads', 'second_half_totals'];
@@ -225,8 +225,8 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
     const rel = all.filter((a) => isReliable(a.match.league, a.sport || 'football')).map((a) => fit(a).length);
     return [t.id, { legs: ok.reduce((s, x) => s + x, 0), matches: ok.filter(Boolean).length, reliable: rel.reduce((s, x) => s + x, 0) }];
   }));
-  // v14 (Pedi 2026-12-29): no tier may be empty. When even the fallback levels leave a tier short, the day has too few
-  // usable matches before 06:00 Iran time: widen once to every kick-off before the next combo day's 09:30 UTC start
+  // v14 (owner 2026-12-29): no tier may be empty. When even the fallback levels leave a tier short, the day has too few
+  // usable matches before 02:30 UTC: widen once to every kick-off before the next combo day's 09:30 UTC start
   // (those matches can never be in the next day's combo, which starts after them).
   if (widen && !until && tiers.some((t) => t.short) && cd.end > end) {
     const wide = await gatherCombo(src, { now, maxSummaries, concurrency, learned, tiers: tierDefs, widen: false, until: cd.end });
