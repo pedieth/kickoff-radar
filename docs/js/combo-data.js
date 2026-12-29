@@ -18,8 +18,8 @@ import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
   findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inLegBand, MIN_EV, sportLegOk, isReliable,
   finalScore, h2EventIds, halfSplit,
-} from './combo-lib.js?v=12';
-import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther } from './combo-sports.js?v=5';
+} from './combo-lib.js?v=13';
+import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther, nbaDoubt } from './combo-sports.js?v=6';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score', 'spreads', 'second_half_totals'];
 const PM_PAGES = { moneyline: 3, totals: 5, first_half_totals: 3, both_teams_to_score: 2, spreads: 5, second_half_totals: 3 };
@@ -73,6 +73,13 @@ export function nbaOut(d) {
   return m;
 }
 
+/** Every player on the ESPN NBA injury list, any status: Map(team display name -> Set(player names)). */
+export function nbaInjured(d) {
+  const m = new Map();
+  for (const t of d?.injuries || []) m.set(t.displayName, new Set((t.injuries || []).map((i) => i.athlete?.displayName).filter(Boolean)));
+  return m;
+}
+
 /**
  * NBA and tennis analyses for [now, end]: ESPN schedule (and DraftKings moneyline for NBA), Polymarket moneyline
  * mids, info-only factors (NBA injuries and back-to-backs, tennis matches this week). Missing sources are skipped.
@@ -86,7 +93,9 @@ export async function gatherOther(src, { now, end, learned = null }) {
     if (L.sport === 'basketball') {
       const events = await settle(src.sport(L.path, espnDates(now - 36 * 3600e3, end))) || [];
       const games = events.map(parseNbaEvent).filter(Boolean);
-      const inj = src.nbaInjuries ? nbaOut(await settle(src.nbaInjuries())) : new Map();
+      const injRaw = src.nbaInjuries ? await settle(src.nbaInjuries()) : null;
+      const inj = injRaw ? nbaOut(injRaw) : new Map();
+      const injNames = Array.isArray(injRaw?.injuries) ? nbaInjured(injRaw) : null; // null = unknown: every game is in doubt
       const seen = new Set();
       for (const g of games) {
         if (seen.has(g.id) || !eligible(g, now, end)) continue;
@@ -96,6 +105,7 @@ export async function gatherOther(src, { now, end, learned = null }) {
           match: g, pmHome: pmHomeProb(pmBy.NBA, g, nbaSim), learned,
           injuries: inj.size ? { home: inj.get(g.home.name) || 0, away: inj.get(g.away.name) || 0 } : null,
           b2b: { home: played(g.home), away: played(g.away) },
+          doubt: nbaDoubt(g, injNames),
         });
         if (a) out.push(a);
       }

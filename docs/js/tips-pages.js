@@ -1,7 +1,7 @@
 // Crawlable /tips pages, rendered by the Pages worker (docs/_worker.js) from the published combo files.
 // Pure string templates: no fetching here, no combo building. The worker fetches at most two small JSON
 // files per request (the day and index.json) and caches the HTML at the edge.
-import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=12';
+import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=13';
 // v2 (2026-12-28): the record starts at Day 1 (FIRST_DAY); days before it are never listed; leg reason and odds source
 
 export const HOST = 'https://kickoff-radar.pages.dev';
@@ -72,7 +72,7 @@ export const GUIDES = [
     title: 'Tennis favourite tips today',
     desc: 'Today\'s tennis match winner picks from the Kickoff Radar daily combo, how favourites are chosen from market prices, and how retirements are graded.',
     match: (l) => l.sport === 'tennis' || /^TML:/.test(l.key || ''),
-    body: `<p>Tennis match winner picks join the daily combo in the Easy, Hard and Extreme tiers, but only when the favourite ranks as likely as the best football legs. That mix was tested on past seasons of tennis odds before it went live.</p>
+    body: `<p>Tennis match winner picks join the daily combo in the Easy, Medium and Hard tiers, but only when the price is no worse than the fair chance, neither player retired or gave a walkover in the last two weeks, and the pair is clearly safer than the best football pair. That mix was tested on past seasons of tennis odds before it went live.</p>
 <h2>How favourites are chosen</h2>
 <p>The chance comes from the market price with the margin removed. Heavy favourites in early rounds often fit the Easy band; closer matches can fit Hard or Extreme. There is no tennis pick on days when no match fits a band.</p>
 <h2>Retirements and walkovers</h2>

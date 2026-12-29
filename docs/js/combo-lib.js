@@ -60,6 +60,43 @@ export const ALLOWED_MARKETS = new Set([
   'H2OU:1.5:O',
 ]);
 export const marketAllowed = (key) => ALLOWED_MARKETS.has(String(key || ''));
+
+// combo-lib v11 (2026-12-29 10:15 Tehran, Pedi): NBA moneyline and tennis match winner may come back, but only as
+// high-quality legs, for combos dated OTHER_FROM and later (the 2026-12-29 combo and every published day keep v10).
+// A leg qualifies (otherLegOk) when: priced by a sharp source we already read (Polymarket mid, else DraftKings
+// de-vigged), its odds are inside the tier's per-leg band and the market chance is at least 1 / the band's top,
+// no key-player doubt (NBA: none of either side's ESPN season leaders on the ESPN injury list, and the list must have
+// loaded; tennis: no retirement or walkover in the last 14 days, already dropped in analyseOther), and EV not negative
+// (OTHER_MIN_EV allows the 2-decimal rounding of the shown price). Football stays the default: a pair with a
+// non-football leg replaces the tier's football pair only when it is strictly safer (joint chance beyond the tie
+// margin) or, inside the tie, clearly better value, at the same or a stricter quality step (0 to 3). Extreme tries
+// it only when its football specialty pair is missing. Same tier rules: 2 legs, 2 matches, same ranges.
+// OTHER_TIERS = which sports each tier may mix in, set from the held-out backtest
+// (scripts/backtest/sports/mixed-v11.mjs, README "Mixed sports v11"); an empty list = off for that tier.
+export const OTHER_FROM = '2026-12-30';
+export const OTHER_MARKETS = new Set(['BML:H', 'BML:A', 'TML:H', 'TML:A']);
+export const OTHER_SRC = new Set(['Polymarket', 'DraftKings']);
+export const OTHER_MIN_EV = -0.005;
+export const OTHER_STEPS = 4; // quality steps 0..3 (strict ones, per-leg band kept)
+// Held out 2025-07 to 2026-12 (matched days, football only -> mixed), shipped config: Easy 47.6 -> 47.9, Medium
+// 34.2 -> 37.2, Hard 21.4 -> 22.0, Extreme 14.0 -> 14.6. Tennis in Extreme cost train 13.6 -> 13.2, so Extreme stays
+// football; NBA cost held-out Medium 34.2 -> 31.0 and Hard 21.4 -> 20.2 (train Easy 50.3 -> 47.8), so NBA is off in
+// every tier (code kept, gated).
+export const OTHER_TIERS = { banker: ['tennis'], value: ['tennis'], bold: ['tennis'], wild: [] };
+/** Sports tier `tierId` may mix in on combo day `day` (none before OTHER_FROM). */
+export function otherSports(day, tierId, { from = OTHER_FROM, tiers = OTHER_TIERS } = {}) {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day < from) return [];
+  return tiers[tierId] || [];
+}
+/** A non-football leg is good enough for tier t (see v11 above). l.a = its analysis. */
+export function otherLegOk(l, t) {
+  if (!l || !OTHER_MARKETS.has(l.key) || !l.a) return false;
+  if (!OTHER_SRC.has(l.a.sharpSrc)) return false;
+  if (l.a.doubt) return false;
+  if (!inLegBand(l.odds, t)) return false;
+  if (!(Number.isFinite(l.market) && l.market >= 1 / (t.legHi ?? 1e9) - 1e-9)) return false;
+  return Number.isFinite(l.ev) && l.ev >= OTHER_MIN_EV;
+}
 /** 2nd half over 1.5 gate (h2 = {home, away, h2h}, each {n games with a half-time score, goals, second}): either
  *  both sides' recent games (at least H2_MIN_GAMES each) or their recent meetings (at least H2_MIN_H2H) put at least
  *  H2_SHARE of all goals after half-time. */
@@ -924,20 +961,23 @@ const RELAX_NOTE = ['', 'thin day: price or line check relaxed', 'thin day: smal
  * uses is taken only when no pair of unused matches exists at that quality step (never twice in one tier).
  * Each tier reports the step it used (`quality`, 0 = every check) and `short` (legs missing; 0 when full).
  */
-export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV } = {}) {
-  const all = [];
+export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS } = {}) {
+  const all = [], others = [];
   for (const a of analyses) {
     if (!a) continue;
     const sport = a.sport || 'football';
     const reliable = isReliable(a.match.league, sport);
     for (const l of a.legs) {
       if (!(l.odds > 1) || !Number.isFinite(l.prob)) continue;
+      const leg = () => ({ ...l, matchId: a.match.id, leagueOrder: a.match.league.order ?? 99, leagueKey: a.match.league.id || a.match.league.name, sport, reliable, a });
+      if (sport !== 'football') { if (OTHER_MARKETS.has(l.key)) others.push(leg()); continue; } // v11: gated, never in the football pool
       if (!marketAllowed(l.key)) continue; // Pedi's market whitelist (v10)
       if (l.key.startsWith('H2OU:') && !h2Ok(a.h2)) continue;
-      all.push({ ...l, matchId: a.match.id, leagueOrder: a.match.league.order ?? 99, leagueKey: a.match.league.id || a.match.league.name, sport, reliable, a });
+      all.push(leg());
     }
   }
   all.sort(legOrder(seed));
+  others.sort(legOrder(seed));
   const used = new Set();
   return tiers.map((t) => {
     const n = Math.max(1, perTier);
@@ -951,25 +991,50 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
       }
     }
     const tierLegs = t.fairPm ? fairPmLegs(all, t.fairPm, seed) : all;
+    const footPool = (step) => tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && legPasses(l, step, maxEv) && (step >= 4 || inLegBand(l.odds, t)));
     for (let step = 0; step < QUALITY_STEPS && !got; step++) {
-      const pool = tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && legPasses(l, step, maxEv) && (step >= 4 || inLegBand(l.odds, t)));
+      const pool = footPool(step);
       got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, step >= NEAREST_FROM, by)
         || bestSet(pool, t, n, seed, step >= NEAREST_FROM, by);
       if (got) got.step = step;
     }
+    // v11: a pair with a gated NBA / tennis leg replaces the football pair only when it scores better
+    const sports = pat || n !== 2 ? [] : otherSports(day, t.id, { from: otherFrom, tiers: otherTiers });
+    let mixed = false;
+    if (sports.length) {
+      const ok = others.filter((l) => sports.includes(l.sport) && otherLegOk(l, t));
+      const has = (legs) => legs.some((l) => l.sport !== 'football');
+      const last = Math.min(OTHER_STEPS - 1, got ? got.step : OTHER_STEPS - 1);
+      for (let step = 0; step <= last && ok.length; step++) {
+        const pool = [...ok, ...footPool(step)]; // gated legs first so the pool cap never drops them
+        const m = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, false, by, null, has)
+          || bestSet(pool, t, n, seed, false, by, null, has);
+        if (!m) continue;
+        if (!got || step < got.step || clearlyBetter(m, got)) { got = { ...m, step }; mixed = true; }
+        break;
+      }
+    }
     const picks = got ? got.legs : [];
     for (const l of picks) used.add(l.matchId);
     const step = got ? got.step : null;
-    const relax = (l) => (step && !(legPasses(l, 0, maxEv) && (pat || inLegBand(l.odds, t))) ? RELAX_NOTE[step] || '' : '');
+    const relax = (l) => (step && l.sport === 'football' && !(legPasses(l, 0, maxEv) && (pat || inLegBand(l.odds, t))) ? RELAX_NOTE[step] || '' : '');
     const legs = picks.map((l) => outLeg(l, [pat ? PATTERN_NOTE : '', relax(l)].filter(Boolean).join(' · ')));
     const total = legs.reduce((p, l) => p * l.odds, 1);
     const prob = legs.reduce((p, l) => p * l.prob, 1);
     return {
       id: t.id, name: t.name, lo: t.lo, hi: t.hi, range: 'total', legs,
       total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null,
-      short: legs.length < n ? n - legs.length : 0, quality: step, ...(pat ? { pattern: t.pattern } : {}),
+      short: legs.length < n ? n - legs.length : 0, quality: step, ...(pat ? { pattern: t.pattern } : {}), ...(mixed ? { mixed: true } : {}),
     };
   });
+}
+
+/** v11: the mixed pair beats the football pair on joint chance beyond the tie margin, or inside the tie on value
+ *  (EV more than 1 pt higher). Tie-breaks (leagues, kick-offs, seed) never let a non-football leg in. */
+function clearlyBetter(m, f) {
+  if (m.p > f.p + 2 * P_TIE * Math.max(m.p, f.p)) return true;
+  if (f.p > m.p + 2 * P_TIE * Math.max(m.p, f.p)) return false;
+  return m.ev > f.ev + 0.01;
 }
 
 /** Legs of a tier that reads a football leg priced by Polymarket at that price (t.fairPm = weight of the price, 1 = only
@@ -984,12 +1049,13 @@ export function fairPmLegs(all, w, seed) {
 
 /** Best set of n legs from n different matches (n = 1 or 2): highest joint probability with the total in range;
  *  `nearest` = ignore the range and take the set whose total is closest to it. Null when none. */
-function bestSet(pool, t, n, seed, nearest, by, pattern = null) {
+function bestSet(pool, t, n, seed, nearest, by, pattern = null, need = null) {
   const cand = pool.slice(0, POOL_CAP);
   const dist = (tot) => (tot < t.lo ? t.lo - tot : tot > t.hi ? tot - t.hi : 0);
   let best = null;
   const consider = (legs) => {
     if (pattern && !fitsPattern(legs, pattern)) return;
+    if (need && !need(legs)) return;
     const tot = legs.reduce((p, l) => p * l.odds, 1);
     if (!nearest && dist(r2(tot)) > 1e-9) return;
     const s = {
@@ -1006,7 +1072,7 @@ function bestSet(pool, t, n, seed, nearest, by, pattern = null) {
       consider([cand[i], cand[j]]);
     }
   }
-  return best ? { legs: best.legs } : null;
+  return best ? { legs: best.legs, p: best.p, ev: best.ev } : null;
 }
 
 function better(x, y, by) {

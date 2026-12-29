@@ -137,6 +137,95 @@ test('v10 whitelist (Pedi 2026-12-29): NBA and tennis legs are never picked, foo
   assert.ok(!L.sportLegOk('basketball', 1.42) && L.sportLegOk('basketball', 2.5) && L.sportLegOk('football', 1.42));
 });
 
+/* ---------- v11: gated NBA / tennis legs from 2026-12-30 ---------- */
+
+const gated = (id, sport, key, odds, prob, { src = 'Polymarket', doubt = false } = {}) => {
+  const a = otherA(id, sport, key, odds, prob);
+  a.sharpSrc = src; a.doubt = doubt;
+  return a;
+};
+const footEasy = () => [footA('f1', [['OU:1.5:O', 1.45, 0.66]], 700), footA('f2', [['OU:2.5:U', 1.46, 0.65]], 740)];
+
+test('v11 date guard: no tennis leg on the 2026-12-29 combo (or any earlier day), tennis allowed from 2026-12-30', () => {
+  assert.equal(L.OTHER_FROM, '2026-12-30');
+  const an = [...footEasy(), gated('ten:1', 'tennis', 'TML:H', 1.40, 0.714)];
+  for (const day of ['2026-12-28', '2026-12-29']) {
+    const t = L.selectCombo(an, { seed: day })[0];
+    assert.deepEqual(t.legs.map((l) => l.matchId).sort(), ['f1', 'f2'], day);
+    assert.ok(!t.mixed);
+  }
+  const t = L.selectCombo(an, { seed: '2026-12-30' })[0];
+  assert.ok(t.mixed);
+  assert.deepEqual(t.legs.map((l) => l.matchId).sort(), ['f1', 'ten:1']);
+  assert.equal(t.legs.find((l) => l.matchId === 'ten:1').sport, 'tennis');
+  assert.ok(t.total >= 1.90 && t.total <= 2.20);
+  assert.equal(new Set(t.legs.map((l) => l.matchId)).size, 2);
+  assert.deepEqual(L.otherSports('2026-12-29', 'banker'), []);
+  assert.deepEqual(L.otherSports('2027-01-02', 'banker'), ['tennis']);
+  assert.deepEqual(L.otherSports('x', 'banker'), []);
+});
+
+test('v11: football stays the default when the tennis pair is only as good (tie-breaks never let it in)', () => {
+  const foot = [footA('f1', [['OU:1.5:O', 1.45, 0.70]], 700), footA('f2', [['OU:2.5:U', 1.46, 0.69]], 740), footA('f3', [['OU:1.5:O', 1.40, 0.714]], 710)];
+  const an = [...foot, gated('ten:1', 'tennis', 'TML:H', 1.45, 0.70)]; // a twin of f1
+  const t = L.selectCombo(an, { seed: '2026-12-30' })[0];
+  assert.ok(!t.mixed);
+  assert.ok(t.legs.every((l) => !l.sport));
+  // a clearly safer tennis leg at the same odds does get in
+  const t2 = L.selectCombo([...foot, gated('ten:1', 'tennis', 'TML:H', 1.45, 0.74)], { seed: '2026-12-30' })[0];
+  assert.ok(t2.mixed && t2.legs.some((l) => l.sport === 'tennis'));
+});
+
+test('v11 otherLegOk: sharp source, leg band, market chance, EV not negative, no key-player doubt', () => {
+  const easy = L.TIERS[0];
+  const leg = (o = {}) => { const a = gated('ten:1', 'tennis', 'TML:H', 1.40, 0.714, o); return { ...a.legs[0], a, ...(o.leg || {}) }; };
+  assert.ok(L.otherLegOk(leg(), easy));
+  assert.ok(!L.otherLegOk(leg({ src: 'Bet365' }), easy));
+  assert.ok(!L.otherLegOk(leg({ doubt: true }), easy));
+  assert.ok(!L.otherLegOk(leg({ leg: { odds: 1.70, ev: 0.714 * 1.7 - 1 } }), easy)); // outside the Easy leg band
+  assert.ok(!L.otherLegOk(leg({ leg: { ev: -0.03 } }), easy));
+  assert.ok(!L.otherLegOk(leg({ leg: { market: 0.55 } }), easy)); // below 1 / 1.62
+  assert.ok(!L.otherLegOk(leg({ leg: { key: 'OU:2.5:O' } }), easy));
+});
+
+test('v11: NBA is off in every tier by default; when switched on, a key-player doubt or a negative EV keeps it out', () => {
+  assert.ok(Object.values(L.OTHER_TIERS).every((s) => !s.includes('basketball')));
+  assert.deepEqual(L.OTHER_TIERS.wild, []);
+  const nba = (o) => gated('nba:1', 'basketball', 'BML:H', 1.40, 0.714, o);
+  assert.ok(!L.selectCombo([...footEasy(), nba()], { seed: '2026-12-30' })[0].mixed);
+  const on = { otherTiers: { banker: ['basketball'] } };
+  assert.ok(L.selectCombo([...footEasy(), nba()], { seed: '2026-12-30', ...on })[0].mixed);
+  assert.ok(!L.selectCombo([...footEasy(), nba({ doubt: true })], { seed: '2026-12-30', ...on })[0].mixed);
+  const dk = gated('nba:1', 'basketball', 'BML:H', 1.38, 0.714, { src: 'DraftKings' }); // EV -1.5%
+  assert.ok(!L.selectCombo([...footEasy(), dk], { seed: '2026-12-30', ...on })[0].mixed);
+});
+
+test('v11 nbaDoubt: a key player on the injury list, unknown leaders or a missing list mean doubt', () => {
+  const ev = nbaEvent('401', 'Atlanta Hawks', 'Chicago Bulls', 'Tue 2026-12-29 4:30 AM (UTC+03:30)');
+  const lead = (n) => [{ name: 'pointsPerGame', leaders: [{ athlete: { displayName: n } }] }];
+  ev.competitions[0].competitors[0].leaders = lead('Trae Young');
+  ev.competitions[0].competitors[1].leaders = lead('Josh Giddey');
+  const g = S.parseNbaEvent(ev);
+  assert.deepEqual(g.keys, { home: ['Trae Young'], away: ['Josh Giddey'] });
+  const inj = (o) => new Map(Object.entries(o).map(([k, v]) => [k, new Set(v)]));
+  assert.equal(S.nbaDoubt(g, inj({ 'Atlanta Hawks': ['Bench Guy'] })), false);
+  assert.equal(S.nbaDoubt(g, inj({ 'Chicago Bulls': ['Josh Giddey'] })), true);
+  assert.equal(S.nbaDoubt(g, null), true);
+  assert.equal(S.nbaDoubt({ ...g, keys: { home: [], away: ['Josh Giddey'] } }, inj({})), true);
+  assert.equal(S.analyseOther({ match: g, pmHome: 0.6, doubt: true }).doubt, true);
+});
+
+test('v11 gatherOther marks NBA doubt from ESPN injuries and leaders', async () => {
+  const ev = nbaEvent('401', 'Atlanta Hawks', 'Chicago Bulls', new Date(T0 + 6 * 3600e3).toISOString());
+  ev.competitions[0].competitors[0].leaders = [{ leaders: [{ athlete: { displayName: 'Trae Young' } }] }];
+  ev.competitions[0].competitors[1].leaders = [{ leaders: [{ athlete: { displayName: 'Josh Giddey' } }] }];
+  const base = { sport: async (path) => (/nba/.test(path) ? [ev] : []) };
+  const run = async (inj) => (await gatherOther({ ...base, nbaInjuries: async () => inj }, { now: T0, end: T0 + 20 * 3600e3 })).find((a) => a.sport === 'basketball');
+  assert.equal((await run({ injuries: [{ displayName: 'Chicago Bulls', injuries: [{ status: 'Day-To-Day', athlete: { displayName: 'Josh Giddey' } }] }] })).doubt, true);
+  assert.equal((await run({ injuries: [{ displayName: 'Chicago Bulls', injuries: [{ status: 'Out', athlete: { displayName: 'Someone Else' } }] }] })).doubt, false);
+  assert.equal((await run(null)).doubt, true);
+});
+
 /* ---------- grading and void rules ---------- */
 
 test('gradeLeg settles BML and TML; nbaFinal counts overtime; tennis retirement and walkover are void', () => {

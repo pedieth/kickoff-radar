@@ -44,6 +44,37 @@ last 26 runs and realized-vs-predicted tables per market, tier, league and (own 
 First run (held out 25 Aug to 23 Dec 2026): candidate log loss 0.63090 vs 0.63111, but Easy combos 59.1% vs 65.1%,
 so not adopted; the shipped file is neutral.
 
+## Mixed sports v11 (2026-12-29)
+
+Pedi (2026-12-29 10:15 Tehran): tennis and NBA legs may join whenever one is genuinely good. Rule (combo-lib v11,
+`otherLegOk`, `clearlyBetter`, `OTHER_TIERS`, from combos dated 2026-12-30): NBA moneyline or tennis match winner,
+priced by Polymarket (mid) or DraftKings de-vigged, odds inside the tier's per-leg band, market chance >= 1 / band top,
+no key-player doubt (NBA: ESPN season leaders vs the ESPN injury list, unknown = doubt; tennis: no retirement or
+walkover in 14 days), EV >= -0.5% (price rounding). The pair with it replaces the football pair only at a stricter
+quality step, or at the same step with a joint chance beyond the 1% tie margin (or, inside the tie, EV 1 pt higher).
+Extreme tries it only when its draw + over 2.5 pair is missing. 2 legs, 2 matches, same ranges.
+
+`sports/mixed-v11.mjs` (production selectCombo; football-data days as two-legs.mjs; bt/sports/other.json from
+build_other.py). NBA and tennis legs are modelled at the Polymarket fair price (odds = 1 / de-vigged sharp chance),
+since production prices tennis by Polymarket only. No injury history, so doubt = false in the test. Void = push.
+Matched days (tier filled by football alone and by the mixed run), football only -> mixed:
+
+| Held out 2025-07 to 2026-12 | Easy | Medium | Hard | Extreme |
+|---|---|---|---|---|
+| tennis, all tiers | 47.6 -> 47.9 (336) | 34.2 -> 37.2 | 21.4 -> 22.0 | 14.0 -> 14.3 |
+| NBA, all tiers | 47.6 -> 49.1 | 34.2 -> 31.0 | 21.4 -> 20.2 | 14.0 -> 14.6 |
+| **shipped: tennis Easy/Medium/Hard** | 47.6 -> 47.9 (+15 days at 60.0%) | 34.2 -> 37.2 (+17 at 41.2%) | 21.4 -> 22.0 (+16 at 25.0%) | 14.0 -> 14.6 |
+
+Train 2023-24 + 2024-25, same: tennis all tiers Easy 50.3 -> 53.1, Medium 32.7 -> 35.2, Hard 18.0 -> 23.8, Extreme
+13.6 -> 13.2 (so Extreme stays football); NBA Easy 50.3 -> 47.8, Medium 32.7 -> 33.8, Hard 18.0 -> 17.8, Extreme
+13.6 -> 12.7. Shipped config on train: Easy 53.1, Medium 35.2, Hard 23.8, Extreme 13.6 -> 13.4 (one combo; Extreme
+takes no tennis, the change comes from other tiers using fewer football matches). NBA is off in every tier (code kept,
+gated). Mixed share of held-out combos: Easy 139 of 351, Medium 151 of 353, Hard 123 of 352 (tennis season only).
+Caveats: tennis-data sharp prices are Pinnacle closing, a bit sharper than a Polymarket mid at 09:30 UTC; with the
+Bet365 price instead of the fair price (variant `book`) tennis came in rarely and held-out Easy/Medium dipped 0.3 pts,
+which does not match production pricing. In production an NBA leg is offered at the lowest quote (DraftKings, with
+margin), so its EV is usually below zero and it would rarely pass even if switched on.
+
 ## Other sports (2026-12-27)
 
 Data (free): tennis-data.co.uk ATP and WTA 2023 to mid 2026 (19,053 matches; Bet365 offered, Pinnacle de-vigged else

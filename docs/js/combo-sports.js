@@ -4,8 +4,10 @@
 // 2 points, so tennis is allowed in Easy, Hard and Extreme only. NBA moneyline only helped in Extreme (spreads and
 // totals lowered Hard), so NBA is allowed in Extreme only, moneyline only. No factor nudge beat market-only on
 // held-out combos (tennis form, rest, load, surface, H2H; NBA back-to-back), so they are recorded and shown, not added.
+// v11 (2026-12-29): the v10 whitelist dropped both; they come back from 2026-12-30 only as gated legs
+// (combo-lib otherLegOk / OTHER_TIERS). nbaDoubt marks a game whose key players are on the injury list.
 import { teamSim, splitTitle } from './today-lib.js?v=2';
-import { amerToDec, priceToDec, devig, learnedAdj, SPORT_TIERS, sportOf, sportAllowed } from './combo-lib.js?v=12';
+import { amerToDec, priceToDec, devig, learnedAdj, SPORT_TIERS, sportOf, sportAllowed } from './combo-lib.js?v=13';
 
 export const SPORT_ICON = { football: '⚽', basketball: '🏀', tennis: '🎾' };
 /** ESPN leagues read for each sport (path under /apis/site/v2/sports/). */
@@ -38,9 +40,28 @@ export function parseNbaEvent(e) {
     league: { id: 'NBA', name: 'NBA', order: 1 },
     home: team(H), away: team(A), kickoff: Date.parse(e.date), state: st.state || '', statusName: st.name || '',
     dk: ml && ml.h && ml.a ? ml : null,
+    keys: { home: leaderNames(H), away: leaderNames(A) },
   };
 }
 
+/** Key players of one side: ESPN's season leaders on the scoreboard (points, rebounds, assists, rating). */
+export function leaderNames(x) {
+  const out = new Set();
+  for (const c of x?.leaders || []) for (const l of c.leaders || []) if (l.athlete?.displayName) out.add(l.athlete.displayName);
+  return [...out];
+}
+/** NBA key-player doubt (v11): true when a side's key players are unknown, the injury list did not load, or any key
+ *  player is on it (Out, Day-To-Day, Questionable, Doubtful ... any status). inj = Map(team name -> Set(player names)). */
+export function nbaDoubt(g, inj) {
+  if (!inj || !g?.keys) return true;
+  for (const side of ['home', 'away']) {
+    const keys = g.keys[side] || [];
+    if (!keys.length) return true;
+    const out = inj.get(g[side].name);
+    if (out && keys.some((n) => out.has(n))) return true;
+  }
+  return false;
+}
 const lastName = (n) => String(n || '').trim().split(/\s+/).slice(-1)[0] || '';
 /** Tennis player names agree: same last name and same first initial (Polymarket and ESPN spell names alike). */
 export function sameplayer(a, b) {
@@ -152,7 +173,7 @@ export function analyseOther(ctx) {
     if (ctx.load) f.load7 = (ctx.load[mine] || 0) - (ctx.load[theirs] || 0);
     legs.push({ key, odds, src: off.src, prob: p, market: p0, model: null, injury: 0, move: 0, weather: 0, learn, ev: p * odds - 1, f });
   }
-  const a = { match: m, legs, sport: m.sport, sharpSrc: src, info: { injuries: ctx.injuries || null, b2b: ctx.b2b || null, load: ctx.load || null } };
+  const a = { match: m, legs, sport: m.sport, sharpSrc: src, doubt: !!ctx.doubt, info: { injuries: ctx.injuries || null, b2b: ctx.b2b || null, load: ctx.load || null } };
   for (const l of legs) l.reason = otherReason(l, a);
   return a;
 }
