@@ -223,7 +223,8 @@ test('selection: never 1 or 3 legs - random slates always give 2 legs per tier w
         assert.notEqual(t.legs[0].matchId, t.legs[1].matchId);
         assert.ok(t.legs.every((l) => l.ev >= L.LAST_EV - 1e-9), 'never a leg priced worse than LAST_EV');
         if (t.quality < 6) assert.ok(t.total >= t.lo && t.total <= t.hi, `slate ${k} ${t.name} total ${t.total} in range at step ${t.quality}`);
-        if (t.quality > 0) assert.ok(t.legs.some((l) => /thin day/.test(l.reason)), 'a relaxed tier says so on the leg that needed it');
+        if (t.quality > 0) assert.ok(t.legs.some((l) => /thin day|relaxed/.test(l.reason)), 'a relaxed tier says so on the leg that needed it');
+        if (t.quality >= 3) assert.ok(t.relaxed, 'a v14 relaxed tier carries its plain-words note');
       }
     }
   }
@@ -941,18 +942,29 @@ test('Extreme v12: no short-priced filler next to a long leg; out-of-band pairs 
   assert.deepEqual([x.legs.length, x.short, x.quality, x.total], [0, 2, null, null]);
 });
 
-test('Extreme v12: negative EV, chance under the market, no support or line against = no picks, never relaxed', () => {
-  assert.equal(X(xSlate(8, { bonus: () => -0.01 })).legs.length, 0, 'EV < 0');
+test('Extreme v12/v14: strict checks rank first; small misses relax (marked), clear contrary evidence never picks', () => {
+  const S = { relax: false }; // the v13 strict gate alone
+  assert.equal(X(xSlate(8, { bonus: () => -0.01 }), S).legs.length, 0, 'EV < 0 fails the strict gate');
+  const vig = X(xSlate(8, { bonus: () => -0.01 }));
+  assert.deepEqual([vig.legs.length, vig.quality], [2, 3], 'price 1% under fair = normal margin, level 3');
+  assert.match(vig.relaxed, /3%/);
+  assert.ok(vig.legs.every((l) => /relaxed: price/.test(l.reason)));
+  assert.equal(X(xSlate(8, { bonus: () => -0.06 })).legs.length, 0, 'EV < -5% is clear contrary evidence');
   const under = xSlate(8, { bonus: () => 0.01 });
   for (const a of under) for (const l of a.legs) l.market = l.prob + 0.01;
-  assert.equal(X(under).legs.length, 0, 'our chance under the de-vigged market');
-  assert.equal(X(xSlate(8, { st: null })).legs.length, 0, 'no form data, no model');
+  assert.equal(X(under, S).legs.length, 0, 'our chance under the de-vigged market');
+  const farUnder = xSlate(8, { bonus: () => 0.01 });
+  for (const a of farUnder) for (const l of a.legs) l.market = l.prob + 0.03;
+  assert.equal(X(farUnder).legs.length, 0, 'chance 3 pts under the market: never');
+  assert.equal(X(xSlate(8, { st: null }), S).legs.length, 0, 'no form data, no model');
+  const bare = X(xSlate(8, { st: null }));
+  assert.deepEqual([bare.legs.length, bare.quality], [2, 7], 'market price alone is the last level');
   assert.equal(X(xSlate(8, { st: null, model: 0.5 })).legs.length, 2, 'a stats model counts as support');
   const moving = xSlate(8);
   for (const a of moving) for (const l of a.legs) l.move = -0.03;
-  assert.equal(X(moving).legs.length, 0, 'line moving against');
+  assert.equal(X(moving).legs.length, 0, 'line moving against: never, at any level');
   // a backtest may swap the support check
-  assert.equal(X(xSlate(8, { st: null }), { support: () => true }).legs.length, 2);
+  assert.equal(X(xSlate(8, { st: null }), { support: () => true, relax: false }).legs.length, 2);
 });
 
 test('Extreme v12: reliable leagues first, then any league with the same checks (step 2)', () => {
@@ -1064,4 +1076,112 @@ test('v13 strictLegOk: stats model under the market fails; fair-priced Hard legs
   assert.ok(!L.strictLegOk({ ...base, prob: 0.355, ev: 0.03 }, t, ok), 'our chance under the market');
   assert.ok(L.strictLegOk({ ...base, prob: 0.35, ev: 0.015, fair: true }, t, ok));
   assert.ok(!L.strictLegOk({ ...base, ev: -0.001 }, t, ok));
+});
+
+/* ---------- v14 (2026-12-29 13:59, Pedi): no tier is ever empty; strict first, then step-by-step fallback ---------- */
+
+// a normal day: 10 matches, every leg priced 1-2% under fair (normal margin), a few legs with clear contrary evidence
+function daySlate({ n = 10, under = (i) => 0.01 + (i % 2) / 100, contra = () => false, st = ST } = {}) {
+  const book = { 'DC:1X': 1.42, 'OU:1.5:O': 1.33, 'H1OU:0.5:O': 1.45, 'OU:2.5:O': 1.9, 'BTTS:Y': 1.95, '1X2:H': 2.25, '1X2:A': 2.9, '1X2:D': 3.3 };
+  return Array.from({ length: n }, (_, i) => {
+    const m = match(`d${i}`, `H${i}`, `A${i}`, 1e12 + i * 6e5);
+    m.league = { ...m.league, id: i % 3 ? 700 : 999, order: i % 3 ? 0 : 40 };
+    const legs = Object.entries(book).map(([key, o0], j) => {
+      const o = Math.round((o0 + ((i + j) % 4) * 0.03) * 100) / 100;
+      const prob = (1 / o) * (1 - under(i, key)); // price under fair by `under`
+      const leg = { key, odds: o, src: 'Bet365', prob, market: prob, model: null, injury: 0, move: 0, ev: prob * o - 1 };
+      if (contra(i, key)) leg.move = -0.04; // line moved hard against
+      return leg;
+    });
+    return { match: m, legs, st, inj: { home: null, away: null } };
+  });
+}
+const SCORES = { n: 6, w: 4, d: 1, l: 1, gf: 14, ga: 7, rank: 3, scores: [{ f: 2, a: 1 }, { f: 3, a: 1 }, { f: 2, a: 2 }, { f: 1, a: 0 }, { f: 2, a: 1 }, { f: 4, a: 2 }] };
+const ST2 = { home: SCORES, away: { ...SCORES, rank: 6 }, h2h: { n: 0, draws: 0 } };
+
+test('v14: all 4 tiers are filled on a normal day (2 legs, 2 matches, total in range, Extreme legs 2.40-3.40)', () => {
+  const out = L.selectCombo(daySlate({ st: ST2 }), { seed: '2027-01-05' });
+  assert.deepEqual(out.map((t) => t.legs.length), [2, 2, 2, 2]);
+  for (const t of out) {
+    assert.equal(t.short, 0);
+    assert.notEqual(t.legs[0].matchId, t.legs[1].matchId);
+    assert.ok(t.total >= t.lo && t.total <= t.hi, `${t.name} total ${t.total}`);
+    for (const l of t.legs) assert.ok(l.odds >= L.TIERS.find((x) => x.id === t.id).legLo && l.odds <= L.TIERS.find((x) => x.id === t.id).legHi, `${t.name} leg ${l.odds}`);
+    assert.ok(t.quality >= 3 && t.relaxed, `${t.name}: vig-priced legs = relaxed level, said so`);
+    assert.ok(t.legs.every((l) => l.ev >= L.RELAX_EV - 1e-9 || t.quality >= 6));
+  }
+  // random normal days: never an empty tier
+  for (let k = 0; k < 40; k++) {
+    const r = (x) => (hash(`${k}|${x}`) % 100) / 100;
+    const o = L.selectCombo(daySlate({ n: 4 + (k % 9), under: (i, key) => r(`${i}${key}`) * 0.03, st: k % 2 ? ST2 : null }), { seed: `k${k}` });
+    assert.deepEqual(o.map((t) => t.legs.length), [2, 2, 2, 2], `day ${k}`);
+  }
+});
+const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+
+test('v14: a strict pair always beats a relaxed one, even a safer relaxed one', () => {
+  const s = daySlate({ st: ST2, under: (i) => (i === 4 || i === 7 ? -0.01 : 0.015) }); // only d4, d7 priced at or above fair
+  const out = L.selectCombo(s, { seed: '2027-01-05', tiers: [L.TIERS[0]] })[0];
+  assert.deepEqual(out.legs.map((l) => l.matchId).sort(), ['d4', 'd7']);
+  assert.ok(out.quality === 0 || out.quality === 2);
+  assert.equal(out.relaxed, undefined);
+});
+
+test('v14: fallback order - price 3% (level 3), model 2 pts (4), form (5); contrary evidence never', () => {
+  const t = L.TIERS[0];
+  const base = { key: 'OU:1.5:O', odds: 1.45, prob: 0.68, market: 0.68, model: null, move: 0, a: { st: ST2 } };
+  base.ev = base.prob * base.odds - 1; // -1.4%
+  assert.ok(!L.strictLegOk(base, t) || base.ev >= 0);
+  assert.ok(L.relaxedLegOk(base, t, 3));
+  assert.ok(!L.relaxedLegOk({ ...base, prob: 0.66, market: 0.66, ev: 0.66 * 1.45 - 1 }, t, 3), '4.3% under fair is past the margin');
+  assert.ok(L.relaxedLegOk({ ...base, prob: 0.66, market: 0.66, ev: 0.66 * 1.45 - 1 }, t, 6), '...but nothing clearly against: last levels');
+  const model = { ...base, model: 0.665 };
+  assert.ok(!L.relaxedLegOk(model, t, 3) && L.relaxedLegOk(model, t, 4), 'model 1.5 pts under: level 4');
+  assert.ok(!L.relaxedLegOk({ ...base, model: 0.6 }, t, 5) && L.relaxedLegOk({ ...base, model: 0.63 }, t, 6), 'model 8 pts under never, 5 pts only at the floor');
+  assert.ok(!L.relaxedLegOk({ ...base, model: 0.6 }, t, 7));
+  assert.ok(!L.relaxedLegOk({ ...base, move: -0.03 }, t, 7), 'line against: never');
+  assert.ok(!L.relaxedLegOk({ ...base, odds: 1.7, ev: 0.68 * 1.7 - 1 }, t, 7), 'outside the per-leg band: never');
+  // BTTS yes at 60% for sides that saw both teams score in 2 of 6: fails the strict form gate, passes the relaxed one
+  const two = { ...SCORES, scores: [{ f: 2, a: 1 }, { f: 1, a: 1 }, { f: 2, a: 0 }, { f: 1, a: 0 }, { f: 0, a: 0 }, { f: 3, a: 0 }] };
+  const btts = { key: 'BTTS:Y', odds: 1.62, prob: 0.6, market: 0.6, model: null, move: 0, ev: 0.6 * 1.62 - 1, a: { st: { home: two, away: two } } };
+  const tv = L.TIERS[1];
+  assert.ok(!L.relaxedLegOk(btts, tv, 4) && L.relaxedLegOk(btts, tv, 5), 'form 33% vs chance 60%: level 5');
+  const none = { ...btts, a: { st: { home: { ...two, scores: two.scores.map(() => ({ f: 1, a: 0 })) }, away: two } } };
+  assert.ok(!L.relaxedLegOk(none, tv, 7), 'BTTS 0 of 6: clear contrary evidence');
+});
+
+test('v14: Pedi\'s restored Double (prices 1-2% under fair, everything else agreeing) is picked at level 3', () => {
+  const s = daySlate({ n: 6, st: ST2, under: () => 0.015 });
+  const d = L.selectCombo(s, { seed: '2026-12-29', tiers: [L.TIERS[0]] })[0];
+  assert.equal(d.legs.length, 2);
+  assert.equal(d.quality, 3);
+  assert.equal(d.relaxed, L.RELAX_TEXT[3]);
+  // strict-only (relax: false) keeps the v13 behaviour for backtests
+  assert.equal(L.selectCombo(s, { seed: '2026-12-29', tiers: [L.TIERS[0]], relax: false })[0].legs.length, 0);
+});
+
+test('v14: an empty tier only when fewer than 2 matches have a leg in its band without contrary evidence', () => {
+  const s = daySlate({ n: 6, st: ST2, contra: (i) => i > 0 });
+  const out = L.selectCombo(s, { seed: '2027-01-05' });
+  assert.ok(out.every((t) => t.legs.length === 0 && t.short === 2));
+});
+
+test('v14 gatherCombo: a day with too few matches before 06:00 Iran widens once to the next 09:30 UTC start', async () => {
+  const base = upstream();
+  // match 0 before 02:30 UTC, the rest between 02:30 and 09:30 UTC next morning
+  globalThis.fetch = async (url) => (String(url).includes('/scoreboard')
+    ? json({ events: TEAMS.map(([h, a], i) => espnEvent(500 + i, h, a, KO0 + (i ? 17.5 + i * 0.4 : 2) * 3600e3)) })
+    : base(url));
+  const { serverSources } = await import('../docs/js/combo-sources.js');
+  const now = KO0 + 60e3;
+  const narrow = await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS, widen: false });
+  assert.ok(narrow.tiers.every((t) => t.short === 2), 'one match: nothing can be paired');
+  const w = await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS });
+  assert.deepEqual(w.window, [KO0, KO0 + 24 * 3600e3]);
+  assert.ok(w.stats.widened && w.stats.widened.to === KO0 + 24 * 3600e3);
+  assert.deepEqual(w.tiers.map((t) => t.legs.length), [2, 2, 2, 2]);
+  for (const l of w.tiers.flatMap((t) => t.legs)) assert.ok(l.kickoff < KO0 + 24 * 3600e3);
+  // a full day never widens
+  globalThis.fetch = upstream();
+  assert.equal((await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS })).stats.widened, undefined);
 });

@@ -18,8 +18,8 @@ import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
   findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inLegBand, MIN_EV, sportLegOk, isReliable,
   finalScore, h2EventIds, halfSplit,
-} from './combo-lib.js?v=17';
-import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther, nbaDoubt } from './combo-sports.js?v=6';
+} from './combo-lib.js?v=18';
+import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther, nbaDoubt } from './combo-sports.js?v=7';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score', 'spreads', 'second_half_totals'];
 const PM_PAGES = { moneyline: 3, totals: 5, first_half_totals: 3, both_teams_to_score: 2, spreads: 5, second_half_totals: 3 };
@@ -162,8 +162,10 @@ export function pairFd(matches, rows) {
  * Deterministic for the same data: ties break on a hash seeded by the combo day.
  * opts: { now, maxSummaries (40), concurrency (6), learned (loadLearned() result; missing = no adjustment) }
  */
-export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, concurrency = 6, learned = null, tiers: tierDefs = TIERS } = {}) {
-  const { id: day, start, picksEnd: end } = comboDay(now);
+export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, concurrency = 6, learned = null, tiers: tierDefs = TIERS, widen = true, until = null } = {}) {
+  const cd = comboDay(now);
+  const { id: day, start } = cd;
+  const end = until || cd.picksEnd;
   const raw = await src.scoreboard(espnDates(now, end));
   const seen = new Set();
   const matches = [];
@@ -223,6 +225,15 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
     const rel = all.filter((a) => isReliable(a.match.league, a.sport || 'football')).map((a) => fit(a).length);
     return [t.id, { legs: ok.reduce((s, x) => s + x, 0), matches: ok.filter(Boolean).length, reliable: rel.reduce((s, x) => s + x, 0) }];
   }));
+  // v14 (Pedi 2026-12-29): no tier may be empty. When even the fallback levels leave a tier short, the day has too few
+  // usable matches before 06:00 Iran time: widen once to every kick-off before the next combo day's 09:30 UTC start
+  // (those matches can never be in the next day's combo, which starts after them).
+  if (widen && !until && tiers.some((t) => t.short) && cd.end > end) {
+    const wide = await gatherCombo(src, { now, maxSummaries, concurrency, learned, tiers: tierDefs, widen: false, until: cd.end });
+    if (wide.tiers.filter((t) => t.short).length < tiers.filter((t) => t.short).length) {
+      return { ...wide, stats: { ...wide.stats, widened: { from: end, to: cd.end, why: 'too few usable matches before 02:30 UTC' } } };
+    }
+  }
   return {
     v: 1,
     date: day,

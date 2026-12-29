@@ -377,3 +377,23 @@ Dry run of the 2026-12-30 generator (run 2026-12-29 ~14:00 Tehran, prices a day 
 Double and Medium no picks; Hard Fulham v Arsenal BTTS yes 2.00 + Rangers v Dundee BTTS yes 2.17 = 4.34; Extreme Man
 United v Sunderland 1st half over 1.5 2.67 + Aston Villa v Liverpool under 2.5 2.94 = 7.85. The real run uses the
 09:30 UTC prices, so the picks will differ.
+
+## No empty tier (v14, 2026-12-29 13:59 Tehran, Pedi; from the 2026-12-30 combo)
+Rule (combo-lib v14): every day all 4 tiers get exactly 2 legs from 2 matches, totals and per-leg bands unchanged,
+no fixed market pattern. The v13 strict checks still rank first (quality 0 reliable leagues, 2 any league). When no
+pair passes them for a tier it falls back one level at a time, taking the safest pair in the band at the first level
+that has one (reliable leagues first inside each level): 3 price up to 3% under our chance (normal margin;
+`RELAX_EV`), 4 stats model up to 2 pts under the market (`RELAX_MODEL`), 5 form gate relaxed (share >= chance - 35
+pts), 6 nothing clearly against it with some form / model data (EV >= -5%, model >= market - 6 pts, form >= chance -
+45 pts, chance >= market - 1 pt), 7 the same with only the de-vigged sharp price. The line check (DraftKings move at
+most 1 pt against) holds at every level. The tier carries `quality` (level) and `relaxed` (shown on the site), and each
+relaxed leg says which check it missed. Only when a tier is still short does the day widen once from 02:30 UTC to
+the next 09:30 UTC start (`stats.widened`). Backtests can keep the v13 gate with `selectCombo(..., { relax: false })`.
+Why: Pedi restored the 2026-12-29 Double that v13 rejected only for prices 1-2% under fair (the margin) and judged it
+a good pick; an empty tier is worse for the product than a clearly marked, well-supported relaxed pair. Not
+backtested as a hit-rate gain: the relaxed levels sit between v7 (always filled) and v13 (strict) in the table above.
+Dry run of the 2026-12-30 generator with v14 (run 2026-12-29 ~14:15 Tehran, prices a day early, 32 matches / 14
+analysed, no widening): Double level 4: Man United v Sunderland 1st half over 0.5 1.36 + St Johnstone v Hearts over
+2.5 1.55 = 2.11; Medium level 3: Crystal Palace v Bournemouth BTTS yes 1.65 + Kilmarnock v Falkirk X2 1.70 = 2.81;
+Hard strict: Fulham v Arsenal BTTS yes 2.00 + Rangers v Dundee BTTS yes 2.17 = 4.34; Extreme level 3: Dundee United v
+Celtic BTTS no 2.78 + Aston Villa v Liverpool under 2.5 2.99 = 8.31. The real run uses the 09:30 UTC prices.

@@ -27,7 +27,8 @@ export const TIERS = [
 // negative at the offered price (our chance x odds >= 1), our chance not below the de-vigged market, the stats model
 // (when present) not clearly against it, line not moving against it, and real support behind it (form / table data
 // for both sides or a stats model: legSupport). Only quality steps 0 and 2 (reliable leagues, then any league, same
-// checks); no relaxed price, band or nearest-odds steps: when no pair qualifies the tier ships no picks that day.
+// checks); no relaxed band or nearest-odds steps. Since v14 (below) a tier with no strict pair falls back to the
+// best-supported pair in its band instead of shipping no picks.
 // Held-out numbers: scripts/backtest/README.md "Extreme v12".
 // combo-lib v13 (2026-12-29 13:44 Tehran, Pedi: nothing is forced in any tier): the v12 checks apply to EVERY tier
 // (strict: true), any allowed market, no fixed patterns. A leg also needs the stats model (when present) at or above
@@ -66,11 +67,11 @@ export const STRICT_STEPS = [0, 2];
  *  scores). Needs at least FORM_MIN games per side. 2nd half over 1.5 has its own gate (h2Ok). */
 export const FORM_SLACK = 0.25;
 export const FORM_MIN = 3;
-export function formAgrees(l) {
+export function formAgrees(l, slack = FORM_SLACK) {
   const st = l?.a?.st;
   if (!(st?.home?.n >= FORM_MIN && st?.away?.n >= FORM_MIN && Array.isArray(st.home.scores) && Array.isArray(st.away.scores))) return false;
   const [k, x, y] = String(l.key).split(':');
-  const need = l.prob - FORM_SLACK;
+  const need = l.prob - slack;
   const share = (s, test) => s.scores.filter(test).length / s.scores.length;
   const both = (test) => share(st.home, test) >= need - 1e-9 && share(st.away, test) >= need - 1e-9;
   const pooled = (test) => (st.home.scores.filter(test).length + st.away.scores.filter(test).length) / (st.home.scores.length + st.away.scores.length) >= need - 1e-9;
@@ -79,7 +80,8 @@ export function formAgrees(l) {
   if (k === 'BTTS') return both((g) => (g.f > 0 && g.a > 0) === (x === 'Y'));
   if (k === 'H1OU') {
     const avg = (s) => (s.gf + s.ga) / s.n;
-    const lo = Number(x) >= 1.5 ? 2.2 : 1.8, mean = Number(x) >= 1.5 ? 2.7 : 2.2;
+    const cut = Math.max(0, slack - FORM_SLACK) * 2; // relaxed form gate: 0.2 goals lower per 10 pts of extra slack
+    const lo = (Number(x) >= 1.5 ? 2.2 : 1.8) - cut, mean = (Number(x) >= 1.5 ? 2.7 : 2.2) - cut;
     return avg(st.home) >= lo && avg(st.away) >= lo && (avg(st.home) + avg(st.away)) / 2 >= mean;
   }
   if (k === '1X2' && x === 'D') return pooled((g) => g.f === g.a);
@@ -106,6 +108,58 @@ export function strictLegOk(l, t, support = legSupport) {
   if (!l.fair && Number.isFinite(l.market) && l.prob < l.market - 1e-9) return false;
   if (Number.isFinite(l.model) && Number.isFinite(l.market) && l.model < l.market - MODEL_TOL) return false;
   return !!support(l);
+}
+
+/** True when a side-by-side form check is possible (both sides have FORM_MIN games with scores). */
+export const hasForm = (l) => { const st = l?.a?.st; return st?.home?.n >= FORM_MIN && st?.away?.n >= FORM_MIN && Array.isArray(st.home.scores) && Array.isArray(st.away.scores); };
+
+// combo-lib v14 (2026-12-29 13:59 Tehran, Pedi: NO tier may ever be empty). The v13 strict checks still rank first
+// (quality 0 = reliable league, 2 = any league). When no pair passes them for a tier, the tier falls back one level
+// at a time to the best-supported pair inside its odds range and per-leg band (never a fixed market pattern):
+//   3 price up to RELAX_EV (about 3%, normal bookmaker margin) under our chance; everything else strict
+//   4 as 3, stats model up to RELAX_MODEL (2 pts) under the market
+//   5 as 4, recent form gate relaxed (share >= chance - RELAX_FORM_SLACK; no form data: the level-4 model check)
+//   6 no clear contrary evidence, some data behind it: price >= MIN_EV, model >= market - MAX_MODEL_GAP, form (when
+//     there) >= chance - CONTRA_FORM_SLACK, chance >= market - CONTRA_PROB, line not moved against
+//   7 as 6 with no form or model data at all (the de-vigged sharp price alone, nothing against it)
+// Every level keeps the line check (DraftKings move at most MAX_MOVE_AGAINST against) and the market whitelist.
+// Inside a level reliable leagues come first. The tier carries `quality` (level) and `relaxed` (plain words).
+export const RELAX_EV = -0.03;
+export const RELAX_MODEL = 0.02;
+export const RELAX_FORM_SLACK = 0.35;
+export const CONTRA_FORM_SLACK = 0.45;
+export const CONTRA_PROB = 0.01;
+export const RELAX_LEVELS = [3, 4, 5, 6, 7];
+export const RELAX_TEXT = {
+  3: 'Relaxed: price up to 3% under the fair chance (normal bookmaker margin)',
+  4: 'Relaxed: price up to 3% under fair, stats model within 2 pts of the market',
+  5: 'Relaxed: price, model and recent-form checks loosened (nothing clearly against the picks)',
+  6: 'Relaxed: best-supported pair left (nothing clearly against the picks)',
+  7: 'Relaxed: sharp market price only, no form or model data (nothing against the picks)',
+};
+/** v14: nothing clearly against the leg (the floor every relaxed level keeps). */
+export function noContrary(l) {
+  if (!(Number.isFinite(l?.ev) && l.ev >= MIN_EV)) return false;
+  if ((l.move || 0) < -MAX_MOVE_AGAINST) return false;
+  if (!l.fair && Number.isFinite(l.market) && l.prob < l.market - CONTRA_PROB - 1e-9) return false;
+  if (Number.isFinite(l.model) && Number.isFinite(l.market) && l.model < l.market - MAX_MODEL_GAP - 1e-9) return false;
+  if (hasForm(l) && !formAgrees(l, CONTRA_FORM_SLACK)) return false;
+  return true;
+}
+/** v14: a leg relaxed level `lv` (3..7) may use in tier t (band, line and whitelist checks are the caller's / always on). */
+export function relaxedLegOk(l, t, lv, support = legSupport) {
+  if (!l || !inLegBand(l.odds, t) || !noContrary(l)) return false;
+  const hasModel = Number.isFinite(l.model) && Number.isFinite(l.market);
+  if (lv >= 7) return true;
+  if (lv === 6) return hasForm(l) || hasModel;
+  if (l.ev < RELAX_EV - 1e-9) return false;
+  if (!l.fair && Number.isFinite(l.market) && l.prob < l.market - 1e-9) return false;
+  const gap = lv >= 4 ? RELAX_MODEL : MODEL_TOL;
+  if (hasModel && l.model < l.market - gap - 1e-9) return false;
+  if (support !== legSupport && lv <= 4) return !!support(l); // a backtest's own support check
+  if (lv === 3) return !!support(l);
+  if (lv === 4) return hasForm(l) ? formAgrees(l) : hasModel; // the model gap above already allows 2 pts
+  return hasForm(l) ? formAgrees(l, RELAX_FORM_SLACK) : hasModel; // 5
 }
 
 // combo-lib v10 (2026-12-29, Pedi): legs may use ONLY these football markets. Everything else (Under 3.5 and other
@@ -1025,7 +1079,7 @@ const RELAX_NOTE = ['', 'thin day: price or line check relaxed', 'thin day: smal
  * uses is taken only when no pair of unused matches exists at that quality step (never twice in one tier).
  * Each tier reports the step it used (`quality`, 0 = every check) and `short` (legs missing; 0 when full).
  */
-export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS, support = legSupport } = {}) {
+export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS, support = legSupport, relax = true } = {}) {
   const all = [], others = [];
   for (const a of analyses) {
     if (!a) continue;
@@ -1063,6 +1117,17 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
         || bestSet(pool, t, n, seed, step >= NEAREST_FROM, by);
       if (got) got.step = step;
     }
+    // v14: a strict tier with no strict pair falls back level by level (reliable leagues first inside each level)
+    if (t.strict && relax && !got) {
+      for (const lv of RELAX_LEVELS) {
+        const base = tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && l.ev <= maxEv && relaxedLegOk(l, t, lv, support));
+        for (const pool of [base.filter((l) => l.reliable), base]) {
+          got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, false, by) || bestSet(pool, t, n, seed, false, by);
+          if (got) break;
+        }
+        if (got) { got.step = lv; break; }
+      }
+    }
     // v11: a pair with a gated NBA / tennis leg replaces the football pair only when it scores better
     const sports = pat || t.strict || n !== 2 ? [] : otherSports(day, t.id, { from: otherFrom, tiers: otherTiers });
     let mixed = false;
@@ -1082,16 +1147,32 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     const picks = got ? got.legs : [];
     for (const l of picks) used.add(l.matchId);
     const step = got ? got.step : null;
-    const relax = (l) => (step && l.sport === 'football' && !(legPasses(l, 0, maxEv) && (pat || inLegBand(l.odds, t))) ? RELAX_NOTE[step] || '' : '');
-    const legs = picks.map((l) => outLeg(l, [pat ? PATTERN_NOTE : '', relax(l)].filter(Boolean).join(' · ')));
+    const relaxed = t.strict && step >= 3;
+    const strictOk = (l) => legPasses(l, 0, maxEv) && strictLegOk(l, t, support);
+    const note = (l) => {
+      if (relaxed) return strictOk(l) ? '' : relaxLegNote(l, t);
+      return step && l.sport === 'football' && !(legPasses(l, 0, maxEv) && (pat || inLegBand(l.odds, t))) ? RELAX_NOTE[step] || '' : '';
+    };
+    const legs = picks.map((l) => outLeg(l, [pat ? PATTERN_NOTE : '', note(l)].filter(Boolean).join(' · ')));
     const total = legs.reduce((p, l) => p * l.odds, 1);
     const prob = legs.reduce((p, l) => p * l.prob, 1);
     return {
       id: t.id, name: t.name, lo: t.lo, hi: t.hi, range: 'total', legs,
       total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null,
-      short: legs.length < n ? n - legs.length : 0, quality: step, ...(pat ? { pattern: t.pattern } : {}), ...(mixed ? { mixed: true } : {}),
+      short: legs.length < n ? n - legs.length : 0, quality: step, ...(relaxed ? { relaxed: RELAX_TEXT[step] } : {}), ...(pat ? { pattern: t.pattern } : {}), ...(mixed ? { mixed: true } : {}),
     };
   });
+}
+
+/** v14: which strict check a relaxed leg missed, in plain words (shown after its reason). */
+export function relaxLegNote(l, t) {
+  const bits = [];
+  if (!(l.ev >= 0)) bits.push(`price ${Math.round(-l.ev * 1000) / 10}% under fair`);
+  if (!l.fair && Number.isFinite(l.market) && l.prob < l.market - 1e-9) bits.push('chance just under the market');
+  if (Number.isFinite(l.model) && Number.isFinite(l.market) && l.model < l.market - MODEL_TOL - 1e-9) bits.push(`model ${Math.round((l.market - l.model) * 1000) / 10} pts under the market`);
+  if (hasForm(l) ? !formAgrees(l) : !(Number.isFinite(l.model) && Number.isFinite(l.market))) bits.push(hasForm(l) ? 'recent form mixed' : 'no form data');
+  if (!l.reliable) bits.push('smaller league');
+  return bits.length ? `relaxed: ${bits.join(', ')}` : 'relaxed';
 }
 
 /** v11: the mixed pair beats the football pair on joint chance beyond the tie margin, or inside the tie on value
