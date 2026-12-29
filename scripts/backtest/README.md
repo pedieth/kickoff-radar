@@ -247,7 +247,7 @@ market already prices them, so no context filter ships. Derbies can't be tested 
 1. Suspensions (red cards / accumulation) alongside injuries.
 2. Weather (wind/rain/snow) beyond current signal: effect on totals legs.
 3. Form and fatigue: rest days, congested fixtures, travel.
-4. Head-to-head record.
+4. Head-to-head record: H2H weighted by recency and squad continuity (only current or last season meetings count; discount or drop meetings before a manager change or a big squad turnover). Always secondary to current-season form and table position (a side bottom last season may be top now): an H2H signal may only confirm or nudge what current form says, never override it (Pedi 2026-12-29). Live code already keeps H2H to meetings since 1 July of last season (`h2hSince`); no free manager-change source outside England yet.
 5. Manager change (new-coach bounce window; whole staff changes too). PRIORITY: test this first.
 6. Predicted and confirmed lineups (rotation/rested starters vs expected XI; confirmed XI ~1h before kickoff).
 
@@ -262,3 +262,12 @@ No bounce: new-manager sides win slightly LESS than the market says (about 1.9 s
 touches only ~1.5% of legs and covers England only, so no usable filter. Other leagues have no free dated source yet
 (Wikipedia season pages CC BY-SA could be scraped: next step if revisited). Next in queue: 1 (suspensions).
 Status 2026-12-29: Day 1 restarted today (first publish 13:00 Tehran); no graded days yet, site endpoints all 200.
+
+## Market whitelist (combo-lib v10, Pedi 2026-12-29)
+Legs may use only: 1X2 (home, draw, away), double chance 1X / X2 / 12, total goals over 1.5 / 2.5 / 3.5 and under
+1.5 / 2.5, 1st half over 0.5 / 1.5, BTTS yes / no, handicap plus side +1.5 / +2.5 (home or away, Polymarket spreads:
+the "No" side of the other team's -1.5 / -2.5 market) and 2nd half over 1.5 (Polymarket second_half_totals) only when
+both sides' last games put at least 60% of goals after half-time, or their meetings since last season do while both
+sides' current games put at least 50% there (H2H never overrides current form). `ALLOWED_MARKETS` in combo-lib.js;
+NBA and tennis legs are no longer used. Spreads and 2nd half have no price history in these files, so the backtest
+below covers the other markets only.

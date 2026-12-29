@@ -17,7 +17,8 @@ import { parseEspnEvent, espnDates, splitTitle } from './today-lib.js?v=2';
 import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
   findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inLegBand, MIN_EV, sportLegOk, isReliable,
-} from './combo-lib.js?v=11';
+  finalScore, h2EventIds, halfSplit,
+} from './combo-lib.js?v=12';
 import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther } from './combo-sports.js?v=5';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score', 'spreads', 'second_half_totals'];
@@ -187,9 +188,12 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
   }).filter(Boolean);
   const wx = (src.weather && venues.length ? await settle(src.weather(venues)) : null) || new Map();
 
+  // 2nd half over 1.5 is priced only for a few matches: only those get the half-time check (extra ESPN summaries)
+  const h2 = src.summary ? (await settle(gatherH2(src, cands, sums, pm, concurrency))) || new Map() : new Map();
+
   const analyses = cands.map((m, i) => {
     const p = pm.get(m.id);
-    return analyseMatch({
+    return analyseMatch({ h2: h2.get(m.id) || null,
       match: m, summary: sums[i], sharp: fd.get(m.id) || null,
       pm: p ? pmOffers(p, m.home.name, m.away.name) : null, fpl, elo, weather: wx.get(m.id) || null, learned,
     });
@@ -226,6 +230,26 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
       candidates,
     },
   };
+}
+
+/**
+ * 2nd-half goal pattern for matches with a priced Polymarket 2nd half O/U 1.5: half-time and final scores of each
+ * side's last games and of their meetings since last season, from ESPN summaries (at most 12 matches, 26 events each).
+ * Map(matchId -> {home, away, h2h} of halfSplit()).
+ */
+export async function gatherH2(src, cands, sums, pm, concurrency = 6) {
+  const out = new Map();
+  const want = cands.map((m, i) => ({ m, s: sums[i] }))
+    .filter(({ m, s }) => s && (pm.get(m.id) || []).some((x) => x.type === 'second_half_totals' && Number(x.line) === 1.5 && x.price != null))
+    .slice(0, 12);
+  if (!want.length) return out;
+  const ids = want.map(({ m, s }) => ({ m, ids: h2EventIds(s, m) }));
+  const all = [...new Set(ids.flatMap((x) => [...x.ids.home, ...x.ids.away, ...x.ids.h2h]))];
+  const got = await pool(all, concurrency, (id) => src.summary(id));
+  const score = new Map(all.map((id, i) => [id, got[i] ? finalScore(got[i]) : null]));
+  const split = (list) => halfSplit(list.map((id) => score.get(id)).filter((x) => x && !x.void));
+  for (const { m, ids: x } of ids) out.set(m.id, { home: split(x.home), away: split(x.away), h2h: split(x.h2h) });
+  return out;
 }
 
 /**

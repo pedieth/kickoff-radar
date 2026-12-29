@@ -48,8 +48,18 @@ test('2nd half over 1.5 only in a match with a 2nd-half goal pattern (both teams
   assert.ok(L.h2Ok(h2Yes));
   assert.ok(!L.h2Ok({ ...h2Yes, away: { n: 8, goals: 18, second: 9 } }), 'one side 50% is not enough');
   assert.ok(!L.h2Ok({ ...h2Yes, home: { n: 4, goals: 10, second: 9 } }), 'too few games');
-  assert.ok(L.h2Ok({ home: null, away: null, h2h: { n: 4, goals: 10, second: 7 } }), 'head-to-head pattern alone');
-  assert.ok(!L.h2Ok({ home: null, away: null, h2h: { n: 2, goals: 6, second: 6 } }));
+  const lean = { n: 5, goals: 10, second: 5 }, firstHalf = { n: 5, goals: 10, second: 3 };
+  assert.ok(L.h2Ok({ home: lean, away: lean, h2h: { n: 4, goals: 10, second: 7 } }), 'recent meetings + form not against');
+  assert.ok(!L.h2Ok({ home: null, away: null, h2h: { n: 4, goals: 10, second: 7 } }), 'H2H alone is never enough');
+  assert.ok(!L.h2Ok({ home: lean, away: firstHalf, h2h: { n: 4, goals: 10, second: 8 } }), 'current form beats H2H');
+  assert.ok(!L.h2Ok({ home: lean, away: lean, h2h: { n: 2, goals: 6, second: 6 } }));
+  // only meetings since 1 July of last season count
+  assert.equal(new Date(L.h2hSince(Date.UTC(2026, 11, 29))).toISOString().slice(0, 10), '2025-07-01');
+  assert.equal(new Date(L.h2hSince(Date.UTC(2027, 7, 10))).toISOString().slice(0, 10), '2026-07-01');
+  const sum = { lastFiveGames: [{ team: { id: '1' }, events: [{ id: 'a' }, { id: 'b' }] }, { team: { id: '2' }, events: [{ id: 'c' }] }],
+    seasonseries: [{ type: 'head-to-head', events: [{ id: 'old', date: '2025-01-04T15:00Z' }, { id: 'new', date: '2025-09-20T15:00Z' }] }] };
+  assert.deepEqual(L.h2EventIds(sum, { home: { id: '1' }, away: { id: '2' }, kickoff: Date.UTC(2026, 11, 29) }), { home: ['a', 'b'], away: ['c'], h2h: ['new'] });
+  assert.deepEqual(L.halfSplit([{ ft: { h: 2, a: 1 }, ht: { h: 0, a: 1 } }, { ft: { h: 1, a: 0 }, ht: null }]), { n: 1, goals: 3, second: 2 });
   const tiers = L.selectCombo(day('noh2'), { seed: 'noh2' });
   assert.ok(tiers.every((t) => t.legs.every((l) => !l.key.startsWith('H2OU'))));
 });

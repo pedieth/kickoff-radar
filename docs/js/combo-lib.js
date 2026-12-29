@@ -69,7 +69,45 @@ export const H2_MIN_H2H = 3;
 const h2Share = (x, min) => !!x && x.n >= min && x.goals > 0 && x.second / x.goals >= H2_SHARE - 1e-9;
 export const h2Form = (h2) => !!h2 && h2Share(h2.home, H2_MIN_GAMES) && h2Share(h2.away, H2_MIN_GAMES);
 export const h2Meet = (h2) => !!h2 && h2Share(h2.h2h, H2_MIN_H2H);
-export const h2Ok = (h2) => h2Form(h2) || h2Meet(h2);
+/** H2H is secondary to current form (Pedi 2026-12-29): recent meetings alone can trigger the leg only when both
+ *  sides' current games (at least H2_MIN_GAMES each) also lean to the 2nd half (H2_FORM_FLOOR of their goals). */
+export const H2_FORM_FLOOR = 0.5;
+const formLeans = (h2) => !!h2 && ['home', 'away'].every((s) => h2[s] && h2[s].n >= H2_MIN_GAMES && h2[s].goals > 0 && h2[s].second / h2[s].goals >= H2_FORM_FLOOR - 1e-9);
+export const h2Ok = (h2) => h2Form(h2) || (h2Meet(h2) && formLeans(h2));
+/** Head-to-head only counts from the start of last season (1 July a year before the current season began; Pedi
+ *  2026-12-29: older meetings mislead once squads and coaches change). No free manager-change source yet. */
+export function h2hSince(t) {
+  const d = new Date(t);
+  const y = d.getUTCMonth() >= 6 ? d.getUTCFullYear() : d.getUTCFullYear() - 1;
+  return Date.UTC(y - 1, 6, 1);
+}
+/** 2nd-half goal split of finished games: [{ft:{h,a}, ht:{h,a}}] -> {n, goals, second} (games without a half-time
+ *  score are skipped). */
+export function halfSplit(games) {
+  let n = 0, goals = 0, second = 0;
+  for (const g of games || []) {
+    if (!g?.ft || !g?.ht || ![g.ft.h, g.ft.a, g.ht.h, g.ht.a].every(Number.isFinite)) continue;
+    const tot = g.ft.h + g.ft.a, first = g.ht.h + g.ht.a;
+    if (first > tot) continue;
+    n++; goals += tot; second += tot - first;
+  }
+  return { n, goals, second };
+}
+/** Event ids the 2nd-half check needs from a match summary: each side's last games and its meetings since h2hSince. */
+export function h2EventIds(summary, m) {
+  const team = {};
+  for (const blk of summary?.lastFiveGames || []) {
+    const tid = String(blk.team?.id || '');
+    team[tid] = (blk.events || []).map((e) => String(e.id || '')).filter(Boolean).slice(0, 10);
+  }
+  const since = h2hSince(m.kickoff);
+  const h2h = [];
+  for (const ss of summary?.seasonseries || []) {
+    if (!/head/i.test(ss.type || '')) continue;
+    for (const e of ss.events || []) if (e.id && Date.parse(e.date) >= since && e.statusType?.completed !== false) h2h.push(String(e.id));
+  }
+  return { home: team[String(m.home.id)] || [], away: team[String(m.away.id)] || [], h2h: [...new Set(h2h)].slice(0, 6) };
+}
 /** Calibration cells of the weekly learning step: per-leg odds bands (the pre-v7 tier bands, kept so
  *  docs/data/learned.json keeps its meaning). Not the tiers any more. */
 export const LEARN_BANDS = [
@@ -651,8 +689,10 @@ export function teamStats(summary, m) {
       ppg: gp ? Number(row.pts) / gp : null,
     };
   };
-  const h2h = { n: S.h2h.length, homeWins: 0, awayWins: 0, draws: 0 };
-  for (const g of S.h2h) {
+  const since = h2hSince(m.kickoff);
+  const recent = S.h2h.filter((g) => !(g.date < since)); // only current / last season meetings (Pedi 2026-12-29)
+  const h2h = { n: recent.length, homeWins: 0, awayWins: 0, draws: 0 };
+  for (const g of recent) {
     if (!g.winnerId) h2h.draws++;
     else if (g.winnerId === m.home.id) h2h.homeWins++;
     else if (g.winnerId === m.away.id) h2h.awayWins++;
@@ -814,12 +854,12 @@ export function reasonFor(leg, a) {
     const c = (s) => s.scores.filter(test).length;
     return `${label} in ${c(st.home)}/${st.home.n} ${m.home.short} and ${c(st.away)}/${st.away.n} ${m.away.short} games`;
   };
-  if (k === '1X2' && x === 'D') bits.push(st?.h2h.n ? `${st.h2h.draws} draws in last ${st.h2h.n} meetings` : table());
+  if (k === '1X2' && x === 'D') { bits.push(table()); if (st?.h2h.n) bits.push(`${st.h2h.draws} draw${st.h2h.draws === 1 ? '' : 's'} in last ${st.h2h.n} recent meetings`); } // table first, H2H secondary
   else if (k === '1X2' || k === 'DNB' || k === 'AH' || (k === 'DC' && x !== '12')) {
     const home = k === 'DC' ? x === '1X' : k === 'AH' ? y === 'H' : x === 'H';
     bits.push(form(home ? st?.home : st?.away, home ? m.home.short : m.away.short));
     bits.push(table());
-  } else if (k === 'DC') bits.push(st?.h2h.n ? `${st.h2h.n - st.h2h.draws} of last ${st.h2h.n} meetings had a winner` : table());
+  } else if (k === 'DC') { bits.push(table()); if (st?.h2h.n) bits.push(`${st.h2h.n - st.h2h.draws} of last ${st.h2h.n} recent meetings had a winner`); }
   else if (k === 'OU') {
     const line = Number(x);
     bits.push(hits(`${y === 'O' ? 'Over' : 'Under'} ${x}`, (g) => (g.f + g.a > line) === (y === 'O')));
