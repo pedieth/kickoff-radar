@@ -128,7 +128,7 @@ test('v10 whitelist (Pedi 2026-12-29): NBA and tennis legs are never picked, foo
     otherA('ten:1', 'tennis', 'TML:H', 1.36, 0.76),
     otherA('nba:1', 'basketball', 'BML:A', 2.5, 0.41),
   ];
-  const tiers = L.selectCombo(an, { seed: 'x' });
+  const tiers = L.selectCombo(an, { seed: 'x', tiers: L.LEGACY_TIERS });
   assert.deepEqual(tiers[0].legs.map((l) => l.matchId).sort(), ['f1', 'f2']);
   assert.ok(tiers.every((t) => t.legs.every((l) => !/^(ten|nba):/.test(l.matchId))));
   assert.ok(!L.marketAllowed('TML:H') && !L.marketAllowed('BML:A'));
@@ -150,11 +150,11 @@ test('v11 date guard: no tennis leg on the 2026-12-29 combo (or any earlier day)
   assert.equal(L.OTHER_FROM, '2026-12-30');
   const an = [...footEasy(), gated('ten:1', 'tennis', 'TML:H', 1.40, 0.714)];
   for (const day of ['2026-12-28', '2026-12-29']) {
-    const t = L.selectCombo(an, { seed: day })[0];
+    const t = L.selectCombo(an, { seed: day, tiers: L.LEGACY_TIERS })[0];
     assert.deepEqual(t.legs.map((l) => l.matchId).sort(), ['f1', 'f2'], day);
     assert.ok(!t.mixed);
   }
-  const t = L.selectCombo(an, { seed: '2026-12-30' })[0];
+  const t = L.selectCombo(an, { seed: '2026-12-30', tiers: L.LEGACY_TIERS })[0];
   assert.ok(t.mixed);
   assert.deepEqual(t.legs.map((l) => l.matchId).sort(), ['f1', 'ten:1']);
   assert.equal(t.legs.find((l) => l.matchId === 'ten:1').sport, 'tennis');
@@ -168,11 +168,11 @@ test('v11 date guard: no tennis leg on the 2026-12-29 combo (or any earlier day)
 test('v11: football stays the default when the tennis pair is only as good (tie-breaks never let it in)', () => {
   const foot = [footA('f1', [['OU:1.5:O', 1.45, 0.70]], 700), footA('f2', [['OU:2.5:U', 1.46, 0.69]], 740), footA('f3', [['OU:1.5:O', 1.40, 0.714]], 710)];
   const an = [...foot, gated('ten:1', 'tennis', 'TML:H', 1.45, 0.70)]; // a twin of f1
-  const t = L.selectCombo(an, { seed: '2026-12-30' })[0];
+  const t = L.selectCombo(an, { seed: '2026-12-30', tiers: L.LEGACY_TIERS })[0];
   assert.ok(!t.mixed);
   assert.ok(t.legs.every((l) => !l.sport));
   // a clearly safer tennis leg at the same odds does get in
-  const t2 = L.selectCombo([...foot, gated('ten:1', 'tennis', 'TML:H', 1.45, 0.74)], { seed: '2026-12-30' })[0];
+  const t2 = L.selectCombo([...foot, gated('ten:1', 'tennis', 'TML:H', 1.45, 0.74)], { seed: '2026-12-30', tiers: L.LEGACY_TIERS })[0];
   assert.ok(t2.mixed && t2.legs.some((l) => l.sport === 'tennis'));
 });
 
@@ -192,12 +192,12 @@ test('v11: NBA is off in every tier by default; when switched on, a key-player d
   assert.ok(Object.values(L.OTHER_TIERS).every((s) => !s.includes('basketball')));
   assert.deepEqual(L.OTHER_TIERS.wild, []);
   const nba = (o) => gated('nba:1', 'basketball', 'BML:H', 1.40, 0.714, o);
-  assert.ok(!L.selectCombo([...footEasy(), nba()], { seed: '2026-12-30' })[0].mixed);
+  assert.ok(!L.selectCombo([...footEasy(), nba()], { seed: '2026-12-30', tiers: L.LEGACY_TIERS })[0].mixed);
   const on = { otherTiers: { banker: ['basketball'] } };
-  assert.ok(L.selectCombo([...footEasy(), nba()], { seed: '2026-12-30', ...on })[0].mixed);
-  assert.ok(!L.selectCombo([...footEasy(), nba({ doubt: true })], { seed: '2026-12-30', ...on })[0].mixed);
+  assert.ok(L.selectCombo([...footEasy(), nba()], { seed: '2026-12-30', tiers: L.LEGACY_TIERS, ...on })[0].mixed);
+  assert.ok(!L.selectCombo([...footEasy(), nba({ doubt: true })], { seed: '2026-12-30', tiers: L.LEGACY_TIERS, ...on })[0].mixed);
   const dk = gated('nba:1', 'basketball', 'BML:H', 1.38, 0.714, { src: 'DraftKings' }); // EV -1.5%
-  assert.ok(!L.selectCombo([...footEasy(), dk], { seed: '2026-12-30', ...on })[0].mixed);
+  assert.ok(!L.selectCombo([...footEasy(), dk], { seed: '2026-12-30', tiers: L.LEGACY_TIERS, ...on })[0].mixed);
 });
 
 test('v11 nbaDoubt: a key player on the injury list, unknown leaders or a missing list mean doubt', () => {

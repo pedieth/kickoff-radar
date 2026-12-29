@@ -16,9 +16,9 @@ import { teamSim, parseSummary } from './today-lib.js?v=2';
 // steps (reliable leagues, EV, line, model agreement) relax inside the tier instead of shipping fewer legs.
 // Ranges tuned on football-data.co.uk 2023-24 to 2026-27 (scripts/backtest/two-legs.mjs).
 export const TIERS = [
-  { id: 'banker', name: 'Double', lo: 1.90, hi: 2.20, legLo: 1.30, legHi: 1.62 },
-  { id: 'value', name: 'Medium', lo: 2.60, hi: 3.50, legLo: 1.40, legHi: 2.10 },
-  { id: 'bold', name: 'Hard', lo: 4.00, hi: 6.00, legLo: 1.85, legHi: 2.75, fairPm: 1 },
+  { id: 'banker', name: 'Double', lo: 1.90, hi: 2.20, legLo: 1.30, legHi: 1.62, strict: true },
+  { id: 'value', name: 'Medium', lo: 2.60, hi: 3.50, legLo: 1.40, legHi: 2.10, strict: true },
+  { id: 'bold', name: 'Hard', lo: 4.00, hi: 6.00, legLo: 1.85, legHi: 2.75, fairPm: 1, strict: true },
   { id: 'wild', name: 'Extreme', lo: 7.00, hi: 10.00, legLo: 2.40, legHi: 3.40, strict: true },
 ];
 // combo-lib v12 (2026-12-29, Pedi; replaces the v8 draw + over 2.5 specialty from the 2026-12-30 combo): Extreme is
@@ -29,6 +29,10 @@ export const TIERS = [
 // for both sides or a stats model: legSupport). Only quality steps 0 and 2 (reliable leagues, then any league, same
 // checks); no relaxed price, band or nearest-odds steps: when no pair qualifies the tier ships no picks that day.
 // Held-out numbers: scripts/backtest/README.md "Extreme v12".
+// combo-lib v13 (2026-12-29 13:44 Tehran, Pedi: nothing is forced in any tier): the v12 checks apply to EVERY tier
+// (strict: true), any allowed market, no fixed patterns. A leg also needs the stats model (when present) at or above
+// the market (MODEL_TOL rounding) and recent form that points the same way as the pick (formAgrees). No qualifying
+// pair = that tier has no picks. README "Every tier strict (v13)".
 // combo-lib v8 (2026-12-28, Pedi): Extreme is a football specialty pair: a draw in one match + over 2.5 goals in
 // another (TIERS[3].pattern), any leg odds, total still 7.00-10.00; the generic Extreme pick is only the fallback
 // when no such pair exists. Held out 2025-26 + 2026-27: hit 14.3% @7.55, return +6.8% vs 11.9% @8.38, -4.5%
@@ -51,15 +55,56 @@ export function fitsPattern(legs, pattern) {
   return a.length === b.length && a.every((k, i) => k === b[i]);
 }
 export const LEGS_PER_TIER = 2;
+/** The tiers without the v12/v13 strict checks (relaxing quality steps, no EV / form gate). Not used in production;
+ *  tests of data plumbing and selection mechanics use them with fixtures that carry no form data. */
+export const LEGACY_TIERS = TIERS.map((t) => ({ ...t, strict: false }));
 /** v12: quality steps a strict tier (Extreme) may use; the others relax and are never taken. */
 export const STRICT_STEPS = [0, 2];
-/** v12: a leg has a real reason behind it besides its price: recent form / table for both sides, or a stats model. */
-export const legSupport = (l) => !!((l?.a?.st?.home?.n > 0 && l?.a?.st?.away?.n > 0) || Number.isFinite(l?.model));
-/** v12: a leg a strict tier may use (see TIERS comment); `support` = legSupport unless a backtest replaces it. */
+/** v13: recent form must point the same way as the pick (Pedi 2026-12-29: no BTTS for a side that saw both teams
+ *  score in 1 of its last 5). Share of each side's last games that would have landed the leg >= prob - FORM_SLACK
+ *  (draw and "12": both sides together; 1st half totals: average match goals, since the form has no half-time
+ *  scores). Needs at least FORM_MIN games per side. 2nd half over 1.5 has its own gate (h2Ok). */
+export const FORM_SLACK = 0.25;
+export const FORM_MIN = 3;
+export function formAgrees(l) {
+  const st = l?.a?.st;
+  if (!(st?.home?.n >= FORM_MIN && st?.away?.n >= FORM_MIN && Array.isArray(st.home.scores) && Array.isArray(st.away.scores))) return false;
+  const [k, x, y] = String(l.key).split(':');
+  const need = l.prob - FORM_SLACK;
+  const share = (s, test) => s.scores.filter(test).length / s.scores.length;
+  const both = (test) => share(st.home, test) >= need - 1e-9 && share(st.away, test) >= need - 1e-9;
+  const pooled = (test) => (st.home.scores.filter(test).length + st.away.scores.filter(test).length) / (st.home.scores.length + st.away.scores.length) >= need - 1e-9;
+  const side = (home, test) => share(home ? st.home : st.away, test) >= need - 1e-9;
+  if (k === 'OU') { const line = Number(x); return both((g) => (g.f + g.a > line) === (y === 'O')); }
+  if (k === 'BTTS') return both((g) => (g.f > 0 && g.a > 0) === (x === 'Y'));
+  if (k === 'H1OU') {
+    const avg = (s) => (s.gf + s.ga) / s.n;
+    const lo = Number(x) >= 1.5 ? 2.2 : 1.8, mean = Number(x) >= 1.5 ? 2.7 : 2.2;
+    return avg(st.home) >= lo && avg(st.away) >= lo && (avg(st.home) + avg(st.away)) / 2 >= mean;
+  }
+  if (k === '1X2' && x === 'D') return pooled((g) => g.f === g.a);
+  if (k === '1X2') return side(x === 'H', (g) => g.f > g.a);
+  if (k === 'DC' && x === '12') return pooled((g) => g.f !== g.a);
+  if (k === 'DC') return side(x === '1X', (g) => g.f >= g.a);
+  if (k === 'AH') { const line = Number(x); return side(y === 'H', (g) => g.f - g.a > -line); }
+  if (k === 'H2OU') return true;
+  return false;
+}
+/** v12/v13: a real reason behind a leg besides its price: recent form that agrees with it (formAgrees), or, when a
+ *  side has too little form data, a stats model at or above the market. */
+export function legSupport(l) {
+  const st = l?.a?.st;
+  if (st?.home?.n >= FORM_MIN && st?.away?.n >= FORM_MIN) return formAgrees(l);
+  return Number.isFinite(l?.model) && Number.isFinite(l?.market) && l.model >= l.market - MODEL_TOL;
+}
+/** Rounding allowance when comparing two chances (half a point). */
+export const MODEL_TOL = 0.005;
+/** v12/v13: a leg a strict tier may use (see TIERS comment); `support` = legSupport unless a backtest replaces it. */
 export function strictLegOk(l, t, support = legSupport) {
   if (!l || !inLegBand(l.odds, t)) return false;
   if (!(Number.isFinite(l.ev) && l.ev >= 0)) return false;
-  if (Number.isFinite(l.market) && l.prob < l.market - 1e-9) return false;
+  if (!l.fair && Number.isFinite(l.market) && l.prob < l.market - 1e-9) return false;
+  if (Number.isFinite(l.model) && Number.isFinite(l.market) && l.model < l.market - MODEL_TOL) return false;
   return !!support(l);
 }
 

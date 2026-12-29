@@ -18,7 +18,7 @@ import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
   findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inLegBand, MIN_EV, sportLegOk, isReliable,
   finalScore, h2EventIds, halfSplit,
-} from './combo-lib.js?v=15';
+} from './combo-lib.js?v=16';
 import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther, nbaDoubt } from './combo-sports.js?v=6';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score', 'spreads', 'second_half_totals'];
@@ -162,7 +162,7 @@ export function pairFd(matches, rows) {
  * Deterministic for the same data: ties break on a hash seeded by the combo day.
  * opts: { now, maxSummaries (40), concurrency (6), learned (loadLearned() result; missing = no adjustment) }
  */
-export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, concurrency = 6, learned = null } = {}) {
+export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, concurrency = 6, learned = null, tiers: tierDefs = TIERS } = {}) {
   const { id: day, start, picksEnd: end } = comboDay(now);
   const raw = await src.scoreboard(espnDates(now, end));
   const seen = new Set();
@@ -213,11 +213,11 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
 
   const other = await settle(gatherOther(src, { now, end, learned })) || [];
   const all = [...analyses, ...other];
-  const tiers = selectCombo(all, { seed: day });
+  const tiers = selectCombo(all, { seed: day, tiers: tierDefs });
   // how many priced legs (and matches) each tier could choose from: thin days show up here
   // (legs in the tier's per-leg band, or of its pattern keys for Extreme, with EV >= MIN_EV; `reliable` = of those,
   // from a reliable competition)
-  const candidates = Object.fromEntries(TIERS.map((t) => {
+  const candidates = Object.fromEntries(tierDefs.map((t) => {
     const fit = (a) => a.legs.filter((l) => l.ev >= MIN_EV && (t.pattern ? (a.sport || 'football') === 'football' && t.pattern.includes(l.key) : inLegBand(l.odds, t) && sportLegOk(a.sport || 'football', l.odds)));
     const ok = all.map((a) => fit(a).length);
     const rel = all.filter((a) => isReliable(a.match.league, a.sport || 'football')).map((a) => fit(a).length);

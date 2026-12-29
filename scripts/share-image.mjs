@@ -39,7 +39,7 @@ export function shareSvg(day, prev = null, record = null) {
   out.push(`<g fill="none" stroke="${C.accent}" stroke-width="2.4" stroke-linecap="round"><circle cx="62" cy="60" r="19"/><circle cx="62" cy="60" r="12"/><circle cx="62" cy="60" r="5"/><path d="M62 60 L75 47"/></g><circle cx="70" cy="50" r="3" fill="${C.accent}"/>`);
   out.push(txt(96, 71, 'Kickoff Radar', { size: 30, weight: 700 }));
   out.push(txt(W - 40, 62, `${graded ? 'Results' : 'Daily combo'} · ${label}`, { size: 24, weight: 700, fill: C.title, anchor: 'end' }));
-  out.push(txt(W - 40, 88, 'Football, tennis and NBA accumulators', { size: 16, fill: C.muted, anchor: 'end' }));
+  out.push(txt(W - 40, 88, 'Football accumulators, no forced picks', { size: 16, fill: C.muted, anchor: 'end' }));
   // four tier cards
   const cw = 266, gap = 18, top = 112, ch = 330;
   day.tiers.slice(0, 4).forEach((t, i) => {

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0f14">
-  <meta name="description" content="Big football trades on Polymarket as they happen, plus a daily football combo with the odd tennis pick, built from sharp market prices.">
+  <meta name="description" content="Big football trades on Polymarket as they happen, plus a daily football combo, built from sharp market prices.">
   <title>Kickoff Radar</title>
   <meta name="fc:miniapp" content='{"version":"1","imageUrl":"https://kickoff-radar.pages.dev/img/embed.png","button":{"title":"Open Radar","action":{"type":"launch_miniapp","name":"Kickoff Radar","url":"https://kickoff-radar.pages.dev/","splashImageUrl":"https://kickoff-radar.pages.dev/img/splash.png","splashBackgroundColor":"#0b0f14"}}}'>
   <meta name="fc:frame" content='{"version":"1","imageUrl":"https://kickoff-radar.pages.dev/img/embed.png","button":{"title":"Open Radar","action":{"type":"launch_frame","name":"Kickoff Radar","url":"https://kickoff-radar.pages.dev/","splashImageUrl":"https://kickoff-radar.pages.dev/img/splash.png","splashBackgroundColor":"#0b0f14"}}}'>
@@ -65,10 +65,10 @@
         <span id="combo-status" class="muted"></span>
         <details class="info">
           <summary>How it's picked</summary>
-          <p>A new combo every day at 13:00 Iran time, fixed for 24 hours: four tiers, each exactly two picks from two different matches or games, with total odds of about 1.90 to 2.20 (Double), 2.60 to 3.50 (Medium), 4 to 6 (Hard) and 7 to 10 (Extreme). Extreme takes two picks priced 2.40 to 3.40 each, only at or above their fair chance and with recent form behind them; if no pair passes, it has no picks that day. Bigger leagues with deep markets come first; a match is shared between tiers only when there aren't enough games, and a tier that had to relax its checks says so. Each pick's chance is the sharp market with the margin removed (Betfair Exchange or the average of many bookmakers via football-data.co.uk, else Polymarket, Bet365 or DraftKings), with small nudges for Premier League injuries, line moves and weather. Football comes first. A tennis match winner joins Double, Medium or Hard only when it is priced by Polymarket at no worse than its fair chance, neither player retired or gave a walkover in the last two weeks, and the pair is clearly safer than the best football pair; that mix was tested on past seasons first. NBA moneylines are checked the same way (no key player on the injury list) but stay off for now, since they did not raise past hit rates. Odds shown are the lowest quote we found. Past combos are graded from ESPN final scores; a tennis retirement or walkover is void.</p>
+          <p>A new combo every day at 13:00 Iran time, fixed for 24 hours: four tiers, each exactly two picks from two different matches or games, with total odds of about 1.90 to 2.20 (Double), 2.60 to 3.50 (Medium), 4 to 6 (Hard) and 7 to 10 (Extreme). No market is forced: every pick must be priced at or above its fair chance, with the stats model and recent form agreeing (Extreme picks 2.40 to 3.40 each); if no pair passes, that tier has no picks that day. Bigger leagues with deep markets come first; a match is shared between tiers only when there aren't enough games, and a tier that had to relax its checks says so. Each pick's chance is the sharp market with the margin removed (Betfair Exchange or the average of many bookmakers via football-data.co.uk, else Polymarket, Bet365 or DraftKings), with small nudges for Premier League injuries, line moves and weather. Football only for now: tennis and NBA legs have no form data for these checks, so they are not used. Odds shown are the lowest quote we found. Past combos are graded from ESPN final scores; a tennis retirement or walkover is void.</p>
         </details>
       </div>
-      <p class="cb-sports"><span aria-hidden="true">⚽ 🎾</span> Football first, with a tennis pick when one is clearly safer</p>
+      <p class="cb-sports"><span aria-hidden="true">⚽</span> Football picks with value, model and form behind each one</p>
       <div id="combo-list"></div>
       <p class="cb-foot muted small">For info only. 18+. Bet responsibly. Model based on <a href="https://github.com/Hicruben/theopenmodel" target="_blank" rel="noopener">The Open Model</a> (MIT).</p>
     </section>
@@ -81,7 +81,7 @@
     <p class="fine">Market activity, not betting advice. Data from Polymarket, ESPN, football-data.co.uk and BigBallsData. Not affiliated.</p>
   </footer>
 
-  <script type="module" src="js/app.js?v=35"></script>
+  <script type="module" src="js/app.js?v=36"></script>
   <script type="module" src="js/miniapp.js?v=3"></script>
   <script data-goatcounter="https://kickoffradar.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

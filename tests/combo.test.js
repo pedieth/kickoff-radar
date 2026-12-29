@@ -239,12 +239,12 @@ test('selection: reliable leagues first - a National League leg is used only whe
   // the National League legs are more likely, but two reliable-league legs fit: they win
   const list = [mk('nl1', 3936, 'English National League', 1.42, 0.74), mk('nl2', 3936, 'English National League', 1.42, 0.74),
     mk('e1', 700, 'Premier League', 1.42, 0.7), mk('e2', 740, 'LaLiga', 1.42, 0.7)];
-  const [easy] = L.selectCombo(list, { seed: 's' });
+  const [easy] = L.selectCombo(list, { seed: 's', tiers: L.LEGACY_TIERS });
   assert.deepEqual(easy.legs.map((l) => l.matchId).sort(), ['e1', 'e2']);
   assert.equal(easy.quality, 0);
   assert.doesNotMatch(easy.legs[0].reason, /thin day/);
   // only one reliable leg: the tier still gets 2 legs, relaxed, and says so
-  const [thin] = L.selectCombo(list.slice(0, 3), { seed: 's' });
+  const [thin] = L.selectCombo(list.slice(0, 3), { seed: 's', tiers: L.LEGACY_TIERS });
   assert.equal(thin.legs.length, 2);
   assert.equal(thin.quality, 2);
   assert.ok(thin.legs.every((l) => /thin day: smaller league/.test(l.reason)));
@@ -485,8 +485,8 @@ test('gatherCombo: the same data gives the same legs, one per match, inside the 
   globalThis.fetch = upstream();
   const { serverSources } = await import('../docs/js/combo-sources.js');
   const now = KO0 + 60e3;
-  const a = await gatherCombo(serverSources(), { now });
-  const b = await gatherCombo(serverSources(), { now });
+  const a = await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS });
+  const b = await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS });
   assert.deepEqual(a, b);
   assert.equal(a.date, '2026-12-29');
   assert.deepEqual(a.window, [KO0, KO0 + 17 * 3600e3]);
@@ -495,11 +495,10 @@ test('gatherCombo: the same data gives the same legs, one per match, inside the 
   for (const t of a.tiers) assert.equal(new Set(t.legs.map((l) => l.matchId)).size, t.legs.length);
   for (const t of a.tiers) for (const l of t.legs) assert.ok(l.reason && l.kickoff > now);
   for (const t of a.tiers) {
-    if (t.id === 'wild' && !t.legs.length) { assert.equal(t.short, 2); continue; } // v12: no qualifying pair = no picks
     assert.equal(t.legs.length, 2, `${t.name}: 2 legs`);
     if (t.quality < 6) assert.ok(t.total >= t.lo && t.total <= t.hi, `${t.name} total ${t.total}`);
   }
-  assert.ok(legs.length === 8 || legs.length === 6, `${legs.length} legs`);
+  assert.equal(legs.length, 8, `${legs.length} legs`);
   assert.deepEqual(Object.keys(a.stats.quality), ['banker', 'value', 'bold', 'wild']);
   assert.deepEqual(a.tiers.map((t) => t.name), ['Double', 'Medium', 'Hard', 'Extreme']);
 });
@@ -510,13 +509,13 @@ test('daily job: publishes once (never overwrites), grades after full time, buil
   const { serverSources } = await import('../docs/js/combo-sources.js');
   const src = serverSources();
   const t0 = KO0 + 5 * 60e3;
-  const i1 = await runDaily({ now: t0, dir, src, log: () => {} });
+  const i1 = await runDaily({ now: t0, dir, src, log: () => {}, tiers: L.LEGACY_TIERS });
   assert.equal(i1.days.length, 1);
   assert.equal(i1.days[0].label, 'Tue 29 Dec 2026');
   const first = await readFile(join(dir, '2026-12-29.json'), 'utf8');
   // later the same day, with different prices upstream: the file stays as published
   PRICES.reverse();
-  await runDaily({ now: t0 + 3600e3, dir, src, log: () => {} });
+  await runDaily({ now: t0 + 3600e3, dir, src, log: () => {}, tiers: L.LEGACY_TIERS });
   PRICES.reverse();
   assert.equal(await readFile(join(dir, '2026-12-29.json'), 'utf8'), first);
   // next day at 09:30: every match finished 2-1 (HT 1-0); yesterday is graded and a new combo is published
@@ -526,7 +525,7 @@ test('daily job: publishes once (never overwrites), grades after full time, buil
     if (u.includes('/scoreboard')) return json({ events: [] });
     return json([], 200);
   };
-  const i2 = await runDaily({ now: KO0 + 86400e3, dir, src, log: () => {} });
+  const i2 = await runDaily({ now: KO0 + 86400e3, dir, src, log: () => {}, tiers: L.LEGACY_TIERS });
   assert.deepEqual((await readdir(dir)).sort(), ['2026-12-29.json', '2026-12-30.json', 'index.json']);
   const day = JSON.parse(await readFile(join(dir, '2026-12-29.json'), 'utf8'));
   for (const t of day.tiers) for (const l of t.legs) {
@@ -770,12 +769,12 @@ test('weather: gatherCombo asks src.weather for venue cities and survives it fai
   globalThis.fetch = upstream();
   const { serverSources } = await import('../docs/js/combo-sources.js');
   const now = KO0 + 60e3;
-  const base = await gatherCombo(serverSources(), { now });
-  const broken = await gatherCombo(serverSources({ weather: async () => { throw new Error('down'); } }), { now });
+  const base = await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS });
+  const broken = await gatherCombo(serverSources({ weather: async () => { throw new Error('down'); } }), { now, tiers: L.LEGACY_TIERS });
   assert.deepEqual(broken.tiers, base.tiers);
   assert.equal(broken.stats.weather, 0);
   let asked = null;
-  const windy = await gatherCombo(serverSources({ weather: async (v) => { asked = v; return new Map(v.map((x) => [x.id, { wind: 70, rain: 0, snow: 0 }])); } }), { now });
+  const windy = await gatherCombo(serverSources({ weather: async (v) => { asked = v; return new Map(v.map((x) => [x.id, { wind: 70, rain: 0, snow: 0 }])); } }), { now, tiers: L.LEGACY_TIERS });
   assert.ok(asked.length > 0 && asked.every((v) => v.city === 'London' && v.country === 'England' && v.kickoff > now));
   assert.equal(windy.stats.weather, asked.length);
 });
@@ -793,13 +792,13 @@ test('learned.json: the daily build adds the learned nudge to a leg\'s probabili
   const off = L.analyseMatch({ match: pl(), summary: plSummary(), learned: L.loadLearned({ v: 1, adj: 'broken' }) });
   assert.deepEqual(off.legs.map((l) => l.prob), base.legs.map((l) => l.prob));
   // published legs carry the parts of prob, so the weekly step can judge each signal
-  const [t] = L.selectCombo([a], { seed: 'x', perTier: 1 }).filter((x) => x.legs.length);
+  const [t] = L.selectCombo([a], { seed: 'x', perTier: 1, tiers: L.LEGACY_TIERS }).filter((x) => x.legs.length);
   assert.ok(t.legs[0].sig && 'weather' in t.legs[0].sig && 'learn' in t.legs[0].sig);
 });
 
-test('Combo tab says football comes first, with a tennis pick when one is clearly safer', async () => {
+test('Combo tab says every pick is football with value, model and form behind it', async () => {
   const html = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
-  assert.match(html, /class="cb-sports"[^<]*<span[^>]*>⚽ 🎾<\/span> Football first, with a tennis pick when one is clearly safer/);
+  assert.match(html, /class="cb-sports"[^<]*<span[^>]*>⚽<\/span> Football picks with value, model and form behind each one/);
 });
 
 /* ---------- BigBallsData absences (log-only) ---------- */
@@ -828,9 +827,9 @@ test('absences: log-only (no probability, odds or pick changes), recorded in sig
   const { serverSources, bbsAbsences } = await import('../docs/js/combo-sources.js');
   const now = KO0 + 60e3;
   const strip = (c) => c.tiers.map((t) => t.legs.map(({ sig, ...l }) => ({ ...l, sig: { ...sig, f: undefined } })));
-  const base = await gatherCombo(serverSources(), { now });
+  const base = await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS });
   const asked = [];
-  const withAbs = await gatherCombo(serverSources({ absences: async (t) => { asked.push(t); return { n: 3, names: ['A', 'B', 'C'], asOf: now - 864e5, ageDays: 1 }; } }), { now });
+  const withAbs = await gatherCombo(serverSources({ absences: async (t) => { asked.push(t); return { n: 3, names: ['A', 'B', 'C'], asOf: now - 864e5, ageDays: 1 }; } }), { now, tiers: L.LEGACY_TIERS });
   assert.ok(asked.length > 0 && asked.length <= 60);
   assert.deepEqual(strip(withAbs), strip(base), 'the cap is zero: absences never move a leg');
   const legs = withAbs.tiers.flatMap((t) => t.legs);
@@ -838,7 +837,7 @@ test('absences: log-only (no probability, odds or pick changes), recorded in sig
   assert.equal(withAbs.stats.absences, new Set(asked).size);
   // source down, throwing, or answering junk: same combo as without it
   for (const absences of [async () => { throw new Error('down'); }, async () => null, async () => ({})]) {
-    const c = await gatherCombo(serverSources({ absences }), { now });
+    const c = await gatherCombo(serverSources({ absences }), { now, tiers: L.LEGACY_TIERS });
     assert.deepEqual(c.tiers, base.tiers);
   }
   // the real adapter: bearer key, team in the query, a 401 or a network error throws (and is then skipped)
@@ -848,7 +847,7 @@ test('absences: log-only (no probability, odds or pick changes), recorded in sig
   assert.match(seen.url, /\/v1\/injuries\?sport=football&team=Paris%20Saint-Germain$/);
   assert.equal(seen.opt.headers.authorization, 'Bearer k1');
   await assert.rejects(bbsAbsences('k', async () => { throw new Error('upstream 401'); })('X'));
-  const c = await gatherCombo(serverSources({ absences: bbsAbsences('k', async () => { throw new Error('upstream 401'); }) }), { now });
+  const c = await gatherCombo(serverSources({ absences: bbsAbsences('k', async () => { throw new Error('upstream 401'); }) }), { now, tiers: L.LEGACY_TIERS });
   assert.deepEqual(c.tiers, base.tiers);
 });
 
@@ -1007,7 +1006,7 @@ test('Hard tier reads Polymarket football legs at their own price; the other tie
 });
 
 test('Hard: the grid-over-rated 1st-half leg no longer wins the pair; published chance is the market price', () => {
-  const hard = L.TIERS.find((t) => t.id === 'bold');
+  const hard = L.LEGACY_TIERS.find((t) => t.id === 'bold');
   const t = L.selectCombo(hardSlate(6), { seed: 's', tiers: [hard] })[0];
   assert.equal(t.legs.length, 2);
   assert.ok(t.total >= 4 && t.total <= 6, `total ${t.total}`);
@@ -1029,4 +1028,39 @@ test('Hard fair-price rule never leaks into Easy, Medium or Extreme picks', () =
   for (const i of [0, 1]) assert.deepEqual(withRule[i].legs.map((l) => [l.matchId, l.key, l.prob]), without[i].legs.map((l) => [l.matchId, l.key, l.prob]));
   // legs the Hard tier did not take keep our probability everywhere
   for (const i of [0, 1, 3]) for (const l of withRule[i].legs) assert.notEqual(l.prob, Math.round(1000 / l.odds) / 1000);
+});
+
+/* ---------- v13 (2026-12-29 13:44, Pedi): every tier strict, form must agree, model >= market ---------- */
+
+test('v13: every tier is strict and no tier carries a fixed market pattern', () => {
+  assert.ok(L.TIERS.every((t) => t.strict === true && !t.pattern));
+  assert.ok(L.LEGACY_TIERS.every((t) => t.strict === false));
+});
+
+test('v13 formAgrees: recent form must point the same way as the pick', () => {
+  const sc = (arr) => ({ n: arr.length, gf: arr.reduce((s, g) => s + g.f, 0), ga: arr.reduce((s, g) => s + g.a, 0), w: 0, d: 0, l: 0, scores: arr });
+  const g = (f, a) => ({ f, a });
+  const lowBtts = sc([g(1, 0), g(0, 0), g(2, 0), g(0, 1), g(1, 1)]); // both scored in 1 of 5
+  const highBtts = sc([g(1, 1), g(2, 1), g(1, 2), g(0, 1), g(3, 2)]);
+  const leg = (key, prob, home, away) => ({ key, prob, a: { st: { home, away } } });
+  assert.ok(!L.formAgrees(leg('BTTS:Y', 0.48, lowBtts, highBtts)), 'West Brom style: BTTS 1/5');
+  assert.ok(L.formAgrees(leg('BTTS:Y', 0.48, highBtts, highBtts)));
+  assert.ok(L.formAgrees(leg('BTTS:N', 0.5, lowBtts, lowBtts)));
+  assert.ok(!L.formAgrees(leg('OU:2.5:O', 0.55, lowBtts, highBtts)));
+  assert.ok(L.formAgrees(leg('1X2:H', 0.5, sc([g(2, 0), g(1, 0), g(0, 1), g(3, 1), g(1, 1)]), lowBtts)));
+  assert.ok(!L.formAgrees(leg('1X2:H', 0.6, sc([g(0, 2), g(1, 1), g(0, 1), g(3, 1), g(1, 1)]), lowBtts)));
+  assert.ok(!L.formAgrees(leg('OU:2.5:O', 0.5, sc([g(2, 1), g(3, 1)]), highBtts)), 'too few games');
+  assert.ok(!L.formAgrees({ key: 'BTTS:Y', prob: 0.5, a: { st: null } }));
+});
+
+test('v13 strictLegOk: stats model under the market fails; fair-priced Hard legs skip the prob >= market check', () => {
+  const t = L.TIERS[3];
+  const base = { key: 'BTTS:Y', odds: 2.9, prob: 0.36, market: 0.36, ev: 0.36 * 2.9 - 1, model: null };
+  const ok = () => true;
+  assert.ok(L.strictLegOk(base, t, ok));
+  assert.ok(!L.strictLegOk({ ...base, model: 0.33 }, t, ok), 'model 3 pts under the market');
+  assert.ok(L.strictLegOk({ ...base, model: 0.357 }, t, ok), 'within rounding');
+  assert.ok(!L.strictLegOk({ ...base, prob: 0.355, ev: 0.03 }, t, ok), 'our chance under the market');
+  assert.ok(L.strictLegOk({ ...base, prob: 0.35, ev: 0.015, fair: true }, t, ok));
+  assert.ok(!L.strictLegOk({ ...base, ev: -0.001 }, t, ok));
 });

@@ -85,7 +85,7 @@ export async function readLearned(file) {
   try { return loadLearned(JSON.parse(await readFile(file, 'utf8'))); } catch { return null; }
 }
 
-export async function runDaily({ now = Date.now(), publishNow = now, dir, src, learned = null, log = console.log } = {}) {
+export async function runDaily({ now = Date.now(), publishNow = now, dir, src, learned = null, log = console.log, tiers } = {}) {
   await mkdir(dir, { recursive: true });
   // days before FIRST_DAY (the retired trial) are never graded, listed or republished, even if a file turns up
   const names = (await readdir(dir)).filter((f) => ID_RE.test(f) && isLive(f.slice(0, 10))).sort();
@@ -101,7 +101,7 @@ export async function runDaily({ now = Date.now(), publishNow = now, dir, src, l
   const cd = comboDay(publishNow);
   if (!isLive(cd.id)) log(`${cd.id} is before Day 1, not published`);
   else if (!days.some((d) => d.date === cd.id)) {
-    const day = asPublished(await gatherCombo(src, { now: publishNow, learned }));
+    const day = asPublished(await gatherCombo(src, { now: publishNow, learned, ...(tiers ? { tiers } : {}) }));
     await writeJson(join(dir, `${cd.id}.json`), day);
     days.push(day);
     log(`published ${cd.id}: ${day.tiers.map((t) => `${t.name} ${t.legs.length}${t.quality ? ` (quality step ${t.quality})` : ''}${t.short ? ' SHORT' : ''}`).join(', ')}`);

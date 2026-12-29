@@ -204,16 +204,16 @@ function an(id, legs, lg = 'L1') {
 
 test('selection: a match is never used twice in one tier, even when its other markets fit the band', () => {
   const list = [an('m1', [['1X2:H', 1.42, 0.74], ['DC:1X', 1.45, 0.72], ['OU:1.5:O', 1.4, 0.74]]), an('m2', [['1X2:H', 1.42, 0.71]])];
-  const [easy] = L.selectCombo(list, { seed: 's' });
+  const [easy] = L.selectCombo(list, { seed: 's', tiers: L.LEGACY_TIERS });
   assert.deepEqual(easy.legs.map((l) => l.matchId).sort(), ['m1', 'm2'], 'two matches, one leg each');
   assert.equal(easy.short, 0);
-  const [alone] = L.selectCombo([list[0]], { seed: 's' });
+  const [alone] = L.selectCombo([list[0]], { seed: 's', tiers: L.LEGACY_TIERS });
   assert.equal(alone.legs.length, 0, 'one match can never fill a 2-leg tier');
   assert.equal(alone.short, 2);
 });
 
 test('selection: a tier uses two unused matches when it can and reuses a match only when no unused pair fits', () => {
-  const T = [L.TIERS[0], L.TIERS[1]];
+  const T = [L.LEGACY_TIERS[0], L.LEGACY_TIERS[1]];
   // Easy takes m1 + m2; Medium's best leg is on m1, but m3 + m4 fit unused
   const mk = (withM4) => [an('m1', [['1X2:H', 1.42, 0.75], ['DC:1X', 1.7, 0.62]]), an('m2', [['1X2:H', 1.42, 0.74]]),
     an('m3', [['1X2:A', 1.7, 0.6]]), ...(withM4 ? [an('m4', [['OU:2.5:O', 1.72, 0.59]])] : [])];

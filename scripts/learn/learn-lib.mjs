@@ -113,7 +113,7 @@ export function evaluate(matches, learned) {
       }),
     }));
     const won = new Map(ms.flatMap((m) => m.legs.map((l) => [`${m.id}|${l.key}`, l.won])));
-    const out = selectCombo(analyses, { seed: id });
+    const out = selectCombo(analyses, { seed: id, support: () => true }); // history has no form data (v13 support gate untestable)
     TIERS.forEach((t, i) => {
       const legs = out[i].legs;
       if (!legs.length) return;

@@ -30,16 +30,16 @@
     {
      "id": "banker",
      "name": "Double",
-     "total": 1.97,
-     "legs": 2,
+     "total": null,
+     "legs": 0,
      "won": 0,
      "lost": 0,
-     "result": "pending"
+     "result": null
     },
     {
      "id": "value",
      "name": "Medium",
-     "total": 2.67,
+     "total": 3.03,
      "legs": 2,
      "won": 0,
      "lost": 0,
@@ -48,7 +48,7 @@
     {
      "id": "bold",
      "name": "Hard",
-     "total": 4.04,
+     "total": 4.17,
      "legs": 2,
      "won": 0,
      "lost": 0,
@@ -57,7 +57,7 @@
     {
      "id": "wild",
      "name": "Extreme",
-     "total": 7.21,
+     "total": 7.44,
      "legs": 2,
      "won": 0,
      "lost": 0,

@@ -30,7 +30,7 @@ function day(seed, h2 = null) {
 test('every selected leg is on the market whitelist, over many synthetic days', () => {
   let n = 0;
   for (let d = 0; d < 40; d++) {
-    for (const t of L.selectCombo(day(`d${d}`, d % 2 ? h2Yes : null), { seed: `d${d}` })) {
+    for (const t of L.selectCombo(day(`d${d}`, d % 2 ? h2Yes : null), { seed: `d${d}`, tiers: L.LEGACY_TIERS })) {
       for (const l of t.legs) { n++; assert.ok(L.ALLOWED_MARKETS.has(l.key), `${l.key} not allowed`); }
     }
   }

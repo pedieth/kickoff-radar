@@ -1,3 +1,13 @@
+# Selection principle (Pedi, 2026-12-29 13:44 Tehran; every tier from the 2026-12-30 combo)
+
+Nothing is forced in any tier and there are no fixed market patterns. Any allowed market may be picked (under 1.5,
+over 3.5, 1st half over 1.5, home or away win, double chance, BTTS, draw ...) when it is the best-supported,
+value-worthy pick for that tier's odds band: the price is at or above our fair chance (EV not negative), our chance is
+not under the de-vigged market, the stats model agrees (model >= market fair chance), and there are real reasons
+behind it (recent form pointing the same way, table, lineups / injuries, model). Never picked by price alone, low or
+high. If no pair qualifies, the tier has no picks that day rather than relaxing. Changes ship only when they move
+accuracy toward winning; every number below says honestly whether they did.
+
 # Combo backtest (2026-12-27)
 
 Data: football-data.co.uk season CSVs, 19 leagues (E0 E1 E2 E3 SC0 SC1 D1 D2 I1 I2 SP1 SP2 F1 F2 N1 B1 P1 T1 G1),
@@ -326,6 +336,39 @@ band, EV and no-relaxing parts only. Combo hit @ avg odds, return (tickets):
 
 Honest read: on held-out data the hit rate is lower (14.0 -> 12.8 and 13.4 -> 11.7) and the tier is empty on many
 more days (Bet365 pool: 78 of 336 days filled; wide pool: 273). The only gain is the small real-price sample (72
-tickets). Shipped because it is the owner's rule; other tiers unchanged. Today's (2026-12-29) Extreme was replaced
-by owner request at 13:40 Tehran under this rule (Swansea v QPR 1st half over 1.5 @2.63 + Benfica v Sporting over
-3.5 @2.74 = 7.21); Double, Medium and Hard of that day are untouched.
+tickets). Shipped because it is the owner's rule. Today's (2026-12-29) Extreme was replaced by owner request at
+13:40 Tehran under this rule, then re-checked with v13 at 13:50 (see below).
+
+## Every tier strict (v13, 2026-12-29 13:44, Pedi; from the 2026-12-30 combo)
+Rule (combo-lib v13): the v12 checks apply to every tier (`strict: true`, quality steps 0 and 2 only), plus the stats
+model (when present) at or above the market (`MODEL_TOL` 0.5 pt rounding) and recent form that points the same way as
+the pick (`formAgrees`: each side's share of its last games that would have landed the leg >= prob - 0.25; draw and
+"12" pooled over both sides; 1st half totals by average match goals; at least 3 games per side). No qualifying pair =
+no picks in that tier. Tennis / NBA legs carry no form data, so the mixed-sports path is off for strict tiers.
+The backtests have no form data or stats model, so they test the EV, chance-vs-market and no-relaxing parts only
+(`support: () => true`); the form gate is untested. Combo hit @ avg odds, return (tickets), before = v12:
+
+| Tier | Bet365 pool held 25-27: before -> after | wide pool held 25-27 | wide pool train 23-25 | wide, real PM prices Aug-Dec 26 |
+|---|---|---|---|---|
+| Double | 47.6% (336) -> 40.0% (10) | 55.7% (336) -> 53.4% (247) | 49.9% -> 47.1% (367) | 53.9% -> 50.8% (61) |
+| Medium | 34.2% (336) -> 26.4% (72) | 36.9% -> 39.3% (270) | 37.6% -> 33.3% (409) | 37.3% -> 28.6% (70) |
+| Hard | 21.4% (336) -> 14.3% (77) | 27.4% -> 22.7% (295) | 24.6% -> 25.2% (444) | 26.5% -> 27.6% (76) |
+| Extreme | 12.8% (78) -> 10.3% (78) | 11.7% -> 11.0% (273) | 13.0% -> 12.5% (408) | 19.4% -> 13.9% (72) |
+
+Honest read: on what the backtest can test, requiring EV >= 0 lowers held-out hit rates in most tiers (legs that only
+look like value against a soft price lose more often than the sharp price says) and empties many days. Shipped
+because it is the owner's rule; the untested form gate is the part meant to lift accuracy, and our own graded legs
+(learn loop) are the first real test of it.
+
+Market whitelist check (same run, wide pool): of the markets named, only over 4.5 was outside the whitelist. Adding
+`OU:4.5:O`: Double, Medium and Hard unchanged on every split; Extreme train 12.5% -> 12.4% (2 more tickets), held and
+real-price splits unchanged. It lowers a tier on train, so it is not added. Under 1.5, over 3.5, 1st half over 1.5,
+1X2 home / draw / away, double chance and BTTS were already allowed.
+
+2026-12-29 re-check (owner request 13:46, games after 13:50 Tehran, live prices): Double failed (both 1st half over 0.5
+legs at EV -2.0% / -1.1%; Hull v Leeds also under the market and the model) and no Double pair passed, so Double has no
+picks; Medium failed (Bristol City v Stoke 1st half over 0.5, EV -1.4%) -> Everton v Man City BTTS yes 1.71 + Watford v
+Wolves BTTS yes 1.77 = 3.03; Hard failed (Millwall v Portsmouth BTTS: Portsmouth 1/5; West Brom v Preston BTTS: West
+Brom 1/5 and model 47.7% < market 48.7%) -> Bristol City v Stoke BTTS yes 1.94 + Derby v Sheffield United BTTS no
+2.15 = 4.17; Extreme (13:40 version) failed (Swansea v QPR 1st half over 1.5: model 38.7% < market 41.2%) ->
+Benfica v Sporting 1st half over 1.5 2.53 + Blackpool v Bradford 1st half over 1.5 2.94 = 7.44.
