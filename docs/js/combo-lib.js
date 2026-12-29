@@ -16,7 +16,7 @@ import { teamSim, parseSummary } from './today-lib.js?v=2';
 // steps (reliable leagues, EV, line, model agreement) relax inside the tier instead of shipping fewer legs.
 // Ranges tuned on football-data.co.uk 2023-24 to 2026-27 (scripts/backtest/two-legs.mjs).
 export const TIERS = [
-  { id: 'banker', name: 'Easy', lo: 1.90, hi: 2.20, legLo: 1.30, legHi: 1.62 },
+  { id: 'banker', name: 'Double', lo: 1.90, hi: 2.20, legLo: 1.30, legHi: 1.62 },
   { id: 'value', name: 'Medium', lo: 2.60, hi: 3.50, legLo: 1.40, legHi: 2.10 },
   { id: 'bold', name: 'Hard', lo: 4.00, hi: 6.00, legLo: 1.85, legHi: 2.75, fairPm: 1 },
   { id: 'wild', name: 'Extreme', lo: 7.00, hi: 10.00, legLo: 2.40, legHi: 3.80, pattern: ['1X2:D', 'OU:2.5:O'] },
@@ -957,7 +957,7 @@ const RELAX_NOTE = ['', 'thin day: price or line check relaxed', 'thin day: smal
  * Pick exactly LEGS_PER_TIER (2) legs per tier, from two different matches, with the pair's total odds inside the
  * tier's range and each leg inside the tier's per-leg band. Inside a quality step the pair with the highest joint
  * probability wins (the safest way to reach the tier's odds); within P_TIE of it the higher edge, then two
- * competitions, then two kick-off times, then the daily seed. Tiers go Easy to Extreme; a match another tier already
+ * competitions, then two kick-off times, then the daily seed. Tiers go Double to Extreme; a match another tier already
  * uses is taken only when no pair of unused matches exists at that quality step (never twice in one tier).
  * Each tier reports the step it used (`quality`, 0 = every check) and `short` (legs missing; 0 when full).
  */

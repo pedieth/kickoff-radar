@@ -46,7 +46,7 @@ test('notPublished: before Day 1 it points at Day 1, after it at the current day
 test('daily job: never publishes, grades or lists a day before Day 1 (03:00 UTC run on 29 Dec)', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'kr-day1-'));
   // a stray copy of the trial with a pending leg that would be due for grading
-  const trial = { date: '2026-12-28', tiers: [{ id: 'banker', name: 'Easy', legs: [{ matchId: '9', key: '1X2:H', kickoff: Date.parse('2026-12-28T15:00:00Z'), result: 'pending' }] }] };
+  const trial = { date: '2026-12-28', tiers: [{ id: 'banker', name: 'Double', legs: [{ matchId: '9', key: '1X2:H', kickoff: Date.parse('2026-12-28T15:00:00Z'), result: 'pending' }] }] };
   await writeFile(join(dir, '2026-12-28.json'), JSON.stringify(trial));
   const calls = [];
   const src = { scoreboard: async () => { calls.push('scoreboard'); return []; }, summary: async () => { calls.push('summary'); return null; } };
@@ -61,7 +61,7 @@ test('daily job: never publishes, grades or lists a day before Day 1 (03:00 UTC 
 });
 
 test('buildIndex drops days before Day 1 even when handed one', () => {
-  const day = (date) => ({ date, tiers: [{ id: 'banker', name: 'Easy', total: 1.3, legs: [{ result: 'won' }, { result: 'won' }, { result: 'won' }] }] });
+  const day = (date) => ({ date, tiers: [{ id: 'banker', name: 'Double', total: 1.3, legs: [{ result: 'won' }, { result: 'won' }, { result: 'won' }] }] });
   const idx = buildIndex([day('2026-12-28'), day('2026-12-29')], DAY1 + 86400e3);
   assert.deepEqual(idx.days.map((d) => d.date), ['2026-12-29']);
   assert.equal(idx.record.all.legs, 3);
@@ -77,7 +77,7 @@ test('the committed index has no history and no trial day', async () => {
 });
 
 const EMPTY = { v: 1, updatedAt: BEFORE, record: { last30: buildIndex([], BEFORE).record.last30, all: buildIndex([], BEFORE).record.all }, days: [] };
-const STALE = { ...EMPTY, days: [{ date: '2026-12-28', label: 'Mon 28 Dec 2026', tiers: [{ id: 'banker', name: 'Easy', total: 1.43, legs: 3, won: 0, lost: 0, result: 'pending' }] }] };
+const STALE = { ...EMPTY, days: [{ date: '2026-12-28', label: 'Mon 28 Dec 2026', tiers: [{ id: 'banker', name: 'Double', total: 1.43, legs: 3, won: 0, lost: 0, result: 'pending' }] }] };
 
 test('zero history: record, not-yet page and sitemap render cleanly (no NaN, no trial, Day 1 named)', () => {
   for (const idx of [EMPTY, STALE, null]) {
@@ -93,7 +93,7 @@ test('zero history: record, not-yet page and sitemap render cleanly (no NaN, no 
     assert.match(s, /\/tips\/record/);
   }
   // Day 1 itself: no previous-day link, labelled Day 1
-  const day1 = { date: '2026-12-29', publishedAt: DAY1, tiers: [{ id: 'banker', name: 'Easy', total: 1.51, prob: 0.669, legs: [{ matchId: '1', home: 'FC Porto', away: 'Nacional', league: 'Primeira Liga', kickoff: DAY1 + 3600e3, key: 'OU:1.5:O', pick: 'Over 1.5 goals', odds: 1.13, src: 'Polymarket', basis: 'Betfair Exchange', prob: 0.895, reason: 'Over 1.5 in 5/5 FC Porto and 3/5 Nacional games · market 88%' }] }] };
+  const day1 = { date: '2026-12-29', publishedAt: DAY1, tiers: [{ id: 'banker', name: 'Double', total: 1.51, prob: 0.669, legs: [{ matchId: '1', home: 'FC Porto', away: 'Nacional', league: 'Primeira Liga', kickoff: DAY1 + 3600e3, key: 'OU:1.5:O', pick: 'Over 1.5 goals', odds: 1.13, src: 'Polymarket', basis: 'Betfair Exchange', prob: 0.895, reason: 'Over 1.5 in 5/5 FC Porto and 3/5 Nacional games · market 88%' }] }] };
   const h = renderDay(day1, { ...STALE, days: [...STALE.days, { date: '2026-12-29', tiers: [] }] }, { now: DAY1 + 60e3 });
   assert.match(h, /Day 1 · Tue 29 Dec 2026/);
   assert.doesNotMatch(h, /rel="prev"|tips\/2026-12-28|28 Dec|NaN/);
@@ -102,8 +102,8 @@ test('zero history: record, not-yet page and sitemap render cleanly (no NaN, no 
 });
 
 test('zero history: share image says Day 1 and never shows the trial as the previous day', async () => {
-  const day1 = { date: '2026-12-29', tiers: [{ id: 'banker', name: 'Easy', total: 1.5, legs: [] }] };
-  const trial = { date: '2026-12-28', label: 'Mon 28 Dec 2026', tiers: [{ id: 'banker', name: 'Easy', result: 'lost' }] };
+  const day1 = { date: '2026-12-29', tiers: [{ id: 'banker', name: 'Double', total: 1.5, legs: [] }] };
+  const trial = { date: '2026-12-28', label: 'Mon 28 Dec 2026', tiers: [{ id: 'banker', name: 'Double', result: 'lost' }] };
   const svg = shareSvg(day1, trial, EMPTY.record.last30);
   assert.match(svg, /Day 1 · Tue 29 Dec 2026/);
   assert.match(svg, /Day 1 of the public record/);
@@ -162,7 +162,7 @@ test('Combo tab before Day 1: "Day 1 is on the way", no History, no record line,
   Date.now = () => BEFORE;
   const { el, installGlobals, settle } = await import('./helpers/fake-dom.js');
   installGlobals();
-  const urls = upstream({ 'index.json': STALE, '2026-12-28.json': { date: '2026-12-28', tiers: [{ id: 'banker', name: 'Easy', legs: [] }] } });
+  const urls = upstream({ 'index.json': STALE, '2026-12-28.json': { date: '2026-12-28', tiers: [{ id: 'banker', name: 'Double', legs: [] }] } });
   const mod = await import('../docs/js/combo.js?day1=1');
   const root = el();
   mod.initCombo({ root });
@@ -181,8 +181,8 @@ test('Combo tab on Day 2: day numbers on each row, Day 1 in history', async () =
   const { el, installGlobals, settle } = await import('./helpers/fake-dom.js');
   installGlobals();
   const leg = { matchId: '1', home: 'A', away: 'B', league: 'Primeira Liga', kickoff: now + 3600e3, key: '1X2:H', pick: 'A to win', odds: 1.2, result: 'pending' };
-  const today = { date: '2026-12-30', tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg], total: 1.2 }] };
-  const idx = { ...EMPTY, days: [{ date: '2026-12-30', tiers: [] }, { date: '2026-12-29', tiers: [{ id: 'banker', name: 'Easy', result: 'won', total: 1.5, legs: 3 }] }, ...STALE.days] };
+  const today = { date: '2026-12-30', tiers: [{ id: 'banker', name: 'Double', lo: 1.1, hi: 1.3, legs: [leg], total: 1.2 }] };
+  const idx = { ...EMPTY, days: [{ date: '2026-12-30', tiers: [] }, { date: '2026-12-29', tiers: [{ id: 'banker', name: 'Double', result: 'won', total: 1.5, legs: 3 }] }, ...STALE.days] };
   upstream({ 'index.json': idx, '2026-12-30.json': today });
   const mod = await import('../docs/js/combo.js?day2=1');
   const root = el();

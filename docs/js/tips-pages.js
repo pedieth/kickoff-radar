@@ -1,7 +1,7 @@
 // Crawlable /tips pages, rendered by the Pages worker (docs/_worker.js) from the published combo files.
 // Pure string templates: no fetching here, no combo building. The worker fetches at most two small JSON
 // files per request (the day and index.json) and caches the HTML at the edge.
-import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=13';
+import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=14';
 // v2 (2026-12-28): the record starts at Day 1 (FIRST_DAY); days before it are never listed; leg reason and odds source
 
 export const HOST = 'https://kickoff-radar.pages.dev';
@@ -35,7 +35,7 @@ export const GUIDES = [
     title: 'How we pick daily accumulator tips (and why market odds beat models)',
     desc: 'How Kickoff Radar builds four daily accumulators from sharp market prices, why we trust the market over our own model, and how every pick is graded in public.',
     match: () => true,
-    body: `<p>Every day at 09:30 UTC (13:00 Iran time) a script publishes four accumulators: Easy, Medium, Hard and Extreme. Each tier is exactly two legs from two different matches, with total odds of about 1.90 to 2.20 for Easy, 2.60 to 3.50 for Medium, 4 to 6 for Hard and 7 to 10 for Extreme. Bigger leagues with deep markets are used first.</p>
+    body: `<p>Every day at 09:30 UTC (13:00 Iran time) a script publishes four accumulators: Double, Medium, Hard and Extreme. Each tier is exactly two legs from two different matches, with total odds of about 1.90 to 2.20 for Double, 2.60 to 3.50 for Medium, 4 to 6 for Hard and 7 to 10 for Extreme. Bigger leagues with deep markets are used first.</p>
 <h2>Where the chance of each pick comes from</h2>
 <p>The chance we show is the price of a sharp market with the bookmaker margin taken out: Betfair Exchange or the average of many bookmakers where we have it, else Polymarket, Bet365 or DraftKings. Small nudges are added for Premier League injuries, line moves and weather. We then pick the most likely pair that lands in each tier's range, one pick per match.</p>
 <h2>Why market odds beat our model</h2>
@@ -72,9 +72,9 @@ export const GUIDES = [
     title: 'Tennis favourite tips today',
     desc: 'Today\'s tennis match winner picks from the Kickoff Radar daily combo, how favourites are chosen from market prices, and how retirements are graded.',
     match: (l) => l.sport === 'tennis' || /^TML:/.test(l.key || ''),
-    body: `<p>Tennis match winner picks join the daily combo in the Easy, Medium and Hard tiers, but only when the price is no worse than the fair chance, neither player retired or gave a walkover in the last two weeks, and the pair is clearly safer than the best football pair. That mix was tested on past seasons of tennis odds before it went live.</p>
+    body: `<p>Tennis match winner picks join the daily combo in the Double, Medium and Hard tiers, but only when the price is no worse than the fair chance, neither player retired or gave a walkover in the last two weeks, and the pair is clearly safer than the best football pair. That mix was tested on past seasons of tennis odds before it went live.</p>
 <h2>How favourites are chosen</h2>
-<p>The chance comes from the market price with the margin removed. Heavy favourites in early rounds often fit the Easy band; closer matches can fit Hard or Extreme. There is no tennis pick on days when no match fits a band.</p>
+<p>The chance comes from the market price with the margin removed. Heavy favourites in early rounds often fit the Double band; closer matches can fit Hard or Extreme. There is no tennis pick on days when no match fits a band.</p>
 <h2>Retirements and walkovers</h2>
 <p>If a player retires or the match is a walkover, the leg is graded void and the rest of the combo stands. Results come from ESPN final scores, graded automatically.</p>`,
   },
@@ -239,7 +239,7 @@ export function renderDay(day, index, { now = Date.now(), today = false } = {}) 
   const sports = new Set(day.tiers.flatMap((t) => t.legs.map(sportOfLeg)));
   const mix = sports.size > 1 ? ` mixing ${[...sports].map((s) => SPORT[s].toLowerCase()).join(', ')}` : '';
   const intro = isCurrent
-    ? `<p class="tp-lead">${nonEmpty(day).length} accumulators for ${esc(label)}${esc(mix)}, from Easy to Extreme. Each pick's chance is the sharp market price with the margin removed. Published at 09:30 UTC, fixed for 24 hours, graded automatically after full time. Kickoff times are UTC.</p>`
+    ? `<p class="tp-lead">${nonEmpty(day).length} accumulators for ${esc(label)}${esc(mix)}, from Double to Extreme. Each pick's chance is the sharp market price with the margin removed. Published at 09:30 UTC, fixed for 24 hours, graded automatically after full time. Kickoff times are UTC.</p>`
     : `<p class="tp-lead">The accumulators published on ${esc(label)} and how they finished, graded from ESPN final scores. Nothing was changed after publishing.</p>`;
   const body = `<nav class="tp-crumb" aria-label="Breadcrumb"><a href="/tips/today">Tips</a> / <span>${esc(label)}</span></nav>
 <h1 class="tp-h1">${esc(title)}</h1>

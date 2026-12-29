@@ -188,7 +188,7 @@ test('/tips/record shows hit rates by tier and every day', async () => {
   assert.match(title(h), /track record/i);
   assert.equal(canonical(h), 'https://kickoff-radar.pages.dev/tips/record');
   assert.match(h, /Last 30 days:<\/b> 82%/);
-  for (const n of ['Easy', 'Medium', 'Hard', 'Extreme']) assert.match(h, new RegExp(`${n}<small>`));
+  for (const n of ['Double', 'Medium', 'Hard', 'Extreme']) assert.match(h, new RegExp(`${n}<small>`));
   for (const d of [TODAY, YDAY, OLD]) assert.match(h, new RegExp(`href="/tips/${d}"`));
   assert.match(h, /github\.com\/pedieth\/kickoff-radar/);
   assert.equal(urls.length, 1);
@@ -281,7 +281,7 @@ test('renderDay never throws on an empty tier', () => {
 test('share image SVG has the four tiers, total odds and previous results', () => {
   const svg = shareSvg({ ...DAY, date: TODAY, label: undefined }, graded(YDAY), INDEX.record.last30);
   assert.match(svg, /^<svg[^>]+width="1200" height="630"/);
-  for (const s of ['Easy', 'Medium', 'Hard', 'Extreme', '1.43', '6.40', 'BTTS: yes', 'Tue 19 Jan 2027:', 'Day 23 · Wed 20 Jan 2027', '82% of legs hit (18/22)', '✓', '✗']) assert.ok(svg.includes(s), s);
+  for (const s of ['Double', 'Medium', 'Hard', 'Extreme', '1.43', '6.40', 'BTTS: yes', 'Tue 19 Jan 2027:', 'Day 23 · Wed 20 Jan 2027', '82% of legs hit (18/22)', '✓', '✗']) assert.ok(svg.includes(s), s);
   assert.doesNotMatch(svg, /—/);
   assert.doesNotThrow(() => shareSvg({ ...DAY, tiers: DAY.tiers.map((t) => ({ ...t, legs: [] })) }));
 });

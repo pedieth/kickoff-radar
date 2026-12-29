@@ -29,7 +29,7 @@
    "tiers": [
     {
      "id": "banker",
-     "name": "Easy",
+     "name": "Double",
      "total": 1.97,
      "legs": 2,
      "won": 0,

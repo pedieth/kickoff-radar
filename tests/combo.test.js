@@ -143,7 +143,7 @@ test('football-data: CSV, UK time to UTC (GMT and BST), Betfair Exchange first t
 /* ---------- tiers and selection ---------- */
 
 test('four tiers in order: 2-leg total-odds ranges, each clearly above the one before, Easy about 2.0', () => {
-  assert.deepEqual(L.TIERS.map((t) => [t.name, t.lo, t.hi]), [['Easy', 1.9, 2.2], ['Medium', 2.6, 3.5], ['Hard', 4, 6], ['Extreme', 7, 10]]);
+  assert.deepEqual(L.TIERS.map((t) => [t.name, t.lo, t.hi]), [['Double', 1.9, 2.2], ['Medium', 2.6, 3.5], ['Hard', 4, 6], ['Extreme', 7, 10]]);
   assert.equal(L.LEGS_PER_TIER, 2);
   for (let i = 1; i < L.TIERS.length; i++) assert.ok(L.TIERS[i].lo > L.TIERS[i - 1].hi, `${L.TIERS[i].name} starts above ${L.TIERS[i - 1].name}`);
   for (const t of L.TIERS) {
@@ -500,7 +500,7 @@ test('gatherCombo: the same data gives the same legs, one per match, inside the 
   }
   assert.equal(legs.length, 8, `${legs.length} legs`);
   assert.deepEqual(Object.keys(a.stats.quality), ['banker', 'value', 'bold', 'wild']);
-  assert.deepEqual(a.tiers.map((t) => t.name), ['Easy', 'Medium', 'Hard', 'Extreme']);
+  assert.deepEqual(a.tiers.map((t) => t.name), ['Double', 'Medium', 'Hard', 'Extreme']);
 });
 
 test('daily job: publishes once (never overwrites), grades after full time, builds the index', async () => {
@@ -554,7 +554,7 @@ const wctx = { waitUntil() {} };
 
 test('worker /api/combo serves the published file when the Action has run', async () => {
   const id = L.comboDay(Date.now()).id;
-  const pub = { date: id, label: L.dayLabel(id), tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [], total: null }] };
+  const pub = { date: id, label: L.dayLabel(id), tiers: [{ id: 'banker', name: 'Double', lo: 1.1, hi: 1.3, legs: [], total: null }] };
   const log = [];
   globalThis.fetch = upstream({ raw: { [`${id}.json`]: pub }, log });
   const w = await worker();
@@ -593,9 +593,9 @@ test('Combo tab shows today\'s tiers, the 30-day record and a graded history day
   installGlobals();
   const id = L.comboDay(Date.now()).id;
   const leg = (result, extra = {}) => ({ matchId: '1', home: 'Arsenal', away: 'Chelsea', homeShort: 'Arsenal', awayShort: 'Chelsea', league: 'Premier League', kickoff: Date.now() + 3600e3, key: 'DC:1X', pick: 'Double chance 1X (Arsenal or draw)', odds: 1.2, reason: 'Arsenal 4W 1D 0L in last 5 · market 84%, model 80%', result, ...extra });
-  const today = { date: id, label: L.dayLabel(id), tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg('pending'), leg('pending'), leg('pending')], total: 1.73, result: 'pending' }, { id: 'wild', name: 'Extreme', lo: 2, hi: 2.4, legs: [leg('pending', { odds: 2.1 })], total: 2.1, result: 'pending' }] };
-  const past = { date: '2027-01-10', label: 'Sun 10 Jan 2027', tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg('won', { score: '2-0' }), leg('lost')], total: 1.44, result: 'lost' }] };
-  const index = { record: { last30: { legs: 10, legsWon: 7, combos: 4, combosWon: 1, legRate: 0.7, comboRate: 0.25, days: 3 }, all: { legs: 10, legsWon: 7, combos: 4, combosWon: 1, legRate: 0.7, comboRate: 0.25, days: 3 } }, days: [{ date: id, tiers: [] }, { date: '2027-01-10', label: 'Sun 10 Jan 2027', tiers: [{ id: 'banker', name: 'Easy', result: 'lost' }] }] };
+  const today = { date: id, label: L.dayLabel(id), tiers: [{ id: 'banker', name: 'Double', lo: 1.1, hi: 1.3, legs: [leg('pending'), leg('pending'), leg('pending')], total: 1.73, result: 'pending' }, { id: 'wild', name: 'Extreme', lo: 2, hi: 2.4, legs: [leg('pending', { odds: 2.1 })], total: 2.1, result: 'pending' }] };
+  const past = { date: '2027-01-10', label: 'Sun 10 Jan 2027', tiers: [{ id: 'banker', name: 'Double', lo: 1.1, hi: 1.3, legs: [leg('won', { score: '2-0' }), leg('lost')], total: 1.44, result: 'lost' }] };
+  const index = { record: { last30: { legs: 10, legsWon: 7, combos: 4, combosWon: 1, legRate: 0.7, comboRate: 0.25, days: 3 }, all: { legs: 10, legsWon: 7, combos: 4, combosWon: 1, legRate: 0.7, comboRate: 0.25, days: 3 } }, days: [{ date: id, tiers: [] }, { date: '2027-01-10', label: 'Sun 10 Jan 2027', tiers: [{ id: 'banker', name: 'Double', result: 'lost' }] }] };
   globalThis.fetch = upstream({ raw: { 'index.json': index, [`${id}.json`]: today, '2027-01-10.json': past } });
   const mod = await import('../docs/js/combo.js?ui=1');
   const root = el();
@@ -606,7 +606,7 @@ test('Combo tab shows today\'s tiers, the 30-day record and a graded history day
   assert.match(list.innerHTML, /Last 30 days:<\/b> 70% legs hit \(7\/10\) · 25% combos hit \(1\/4\)/);
   // collapsed: one row per day with tier chips (today shows total odds)
   assert.match(list.innerHTML, /Today/);
-  assert.match(list.innerHTML, /Easy<\/span> <b>1\.73<\/b>/);
+  assert.match(list.innerHTML, /Double<\/span> <b>1\.73<\/b>/);
   assert.match(list.innerHTML, /Extreme<\/span> <b>2\.10<\/b>/);
   assert.doesNotMatch(list.innerHTML, /Double chance 1X/, 'picks hidden until the day is tapped');
   assert.match(list.innerHTML, /Sun 10 Jan 2027/);
@@ -639,7 +639,7 @@ test('Combo tab polish: chance, aria tabs, league badge, live badge, copy button
   installGlobals();
   const id = L.comboDay(Date.now()).id;
   const leg = (extra = {}) => ({ matchId: '1', home: 'Sampdoria', away: 'Hellas Verona', homeShort: 'Sampdoria', awayShort: 'Verona', league: 'Italian Serie B', kickoff: Date.now() + 3600e3, pick: 'Over 0.5 goals', odds: 1.1, result: 'pending', ...extra });
-  const today = { date: id, label: 'Sun 27 Dec', tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg(), leg({ kickoff: Date.now() - 20 * 60e3, home: 'Arsenal', homeShort: 'Arsenal', pick: 'Home win', odds: 1.25 })], total: 1.38, prob: 0.679, result: 'pending' }, { id: 'value', name: 'Medium', lo: 1.4, hi: 1.6, legs: [], total: 1, prob: 1 }] };
+  const today = { date: id, label: 'Sun 27 Dec', tiers: [{ id: 'banker', name: 'Double', lo: 1.1, hi: 1.3, legs: [leg(), leg({ kickoff: Date.now() - 20 * 60e3, home: 'Arsenal', homeShort: 'Arsenal', pick: 'Home win', odds: 1.25 })], total: 1.38, prob: 0.679, result: 'pending' }, { id: 'value', name: 'Medium', lo: 1.4, hi: 1.6, legs: [], total: 1, prob: 1 }] };
   globalThis.fetch = upstream({ raw: { 'index.json': { days: [{ date: id, tiers: [] }] }, [`${id}.json`]: today } });
   let copied = null;
   Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText: async (t) => { copied = t; } } }, configurable: true, writable: true });
@@ -661,13 +661,13 @@ test('Combo tab polish: chance, aria tabs, league badge, live badge, copy button
   assert.match(h, /<small>Chance<\/small><b>68%<\/b>/);
   assert.match(h, /class="cb-lg">Serie B</, 'league badge drops the country');
   assert.match(h, /cb-st r-live"><i><\/i>Live/);
-  assert.match(h, /class="cb-copy" data-tier="banker" aria-label="Copy Easy picks"/);
+  assert.match(h, /class="cb-copy" data-tier="banker" aria-label="Copy Double picks"/);
   assert.doesNotMatch(h, /—/, 'no em dashes');
   await tap('.cb-copy', el({ dataset: { tier: 'banker' }, closest: (s) => (s === '.cb-hday' ? tday : null) }));
-  assert.equal(copied, 'Kickoff Radar Easy combo, Sun 27 Dec\nArsenal v Verona: Home win @ 1.25\nSampdoria v Verona: Over 0.5 goals @ 1.10\nTotal odds 1.38');
+  assert.equal(copied, 'Kickoff Radar Double combo, Sun 27 Dec\nArsenal v Verona: Home win @ 1.25\nSampdoria v Verona: Over 0.5 goals @ 1.10\nTotal odds 1.38');
   assert.doesNotMatch(copied, /https?:|bet365|draftkings/i, 'copied text has no links');
   assert.match(list.innerHTML, /cb-copy done[^>]*aria-label="Copied"/);
-  assert.match(root.querySelector('#combo-status').textContent, /Easy picks copied/);
+  assert.match(root.querySelector('#combo-status').textContent, /Double picks copied/);
   // empty tier: friendly line, no chance or copy
   await tap('.cb-tab', el({ dataset: { tier: 'value' }, closest: (s) => (s === '.cb-hday' ? tday : null) }));
   assert.match(list.innerHTML, /No picks in this range today\./);
@@ -885,7 +885,7 @@ test('team short names fall back to the full name when the feed short name is a 
 
 test('published legs are in kick-off order', async () => {
   const { asPublished } = await import('../scripts/combo-daily.mjs');
-  const d = asPublished({ date: '2027-01-05', tiers: [{ id: 'easy', name: 'Easy', legs: [{ kickoff: 3, odds: 1.2 }, { kickoff: 1, odds: 1.2 }, { kickoff: 2, odds: 1.2 }] }] });
+  const d = asPublished({ date: '2027-01-05', tiers: [{ id: 'easy', name: 'Double', legs: [{ kickoff: 3, odds: 1.2 }, { kickoff: 1, odds: 1.2 }, { kickoff: 2, odds: 1.2 }] }] });
   assert.deepEqual(d.tiers[0].legs.map((l) => l.kickoff), [1, 2, 3]);
 });
 
