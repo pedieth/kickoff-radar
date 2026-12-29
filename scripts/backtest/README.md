@@ -242,3 +242,10 @@ season stage, table position and "nothing to play for" late in the season, home/
 odds gaps, top-3 vs bottom-3. None is consistent: e.g. no-stake matches +3.5 pts more goals on train (z 5.4) and 0.0
 held; away side fresher by 3+ days: draws −8.2 train, −1.6 held; top-3 vs bottom-3 goals +1.0 train, −4.0 held. The
 market already prices them, so no context filter ships. Derbies can't be tested (no venue/city in the data).
+
+## Candidate queue (Pedi 2026-12-29) - daily task tests one per run, ships only on held-out gain
+1. Suspensions (red cards / accumulation) alongside injuries.
+2. Weather (wind/rain/snow) beyond current signal: effect on totals legs.
+3. Form and fatigue: rest days, congested fixtures, travel.
+4. Head-to-head record.
+5. Manager change (new-coach bounce window).
