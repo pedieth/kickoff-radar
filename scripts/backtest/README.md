@@ -250,3 +250,15 @@ market already prices them, so no context filter ships. Derbies can't be tested 
 4. Head-to-head record.
 5. Manager change (new-coach bounce window; whole staff changes too). PRIORITY: test this first.
 6. Predicted and confirmed lineups (rotation/rested starters vs expected XI; confirmed XI ~1h before kickoff).
+
+### 2026-12-29 run: candidate 5, manager change (REJECTED, not shipped)
+Data: seanelvidge/England-football-results Club_Managers.csv (CC-BY-4.0, England only, E0-E3, 2324-2627; script `mgr.py`,
+fuzzy club-name match, ~25 clubs unmapped, so a subset). Team result minus de-vigged Avg odds chance, per team-match,
+days since the latest appointment (incl. interim):
+| window | n | win | draw | over 2.5 |
+| 0-30 d, train / held | 498 / 312 | -3.1 / -3.3 | +0.6 / -2.5 | -1.1 / -2.8 |
+| 0-60 d, train / held | 913 / 536 | -1.6 / -1.3 | -1.6 / -2.0 | -3.5 / -1.6 |
+No bounce: new-manager sides win slightly LESS than the market says (about 1.9 sigma, same sign in both halves), but it
+touches only ~1.5% of legs and covers England only, so no usable filter. Other leagues have no free dated source yet
+(Wikipedia season pages CC BY-SA could be scraped: next step if revisited). Next in queue: 1 (suspensions).
+Status 2026-12-29: Day 1 restarted today (first publish 13:00 Tehran); no graded days yet, site endpoints all 200.
