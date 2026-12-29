@@ -249,3 +249,4 @@ market already prices them, so no context filter ships. Derbies can't be tested 
 3. Form and fatigue: rest days, congested fixtures, travel.
 4. Head-to-head record.
 5. Manager change (new-coach bounce window).
+6. Predicted and confirmed lineups (rotation/rested starters vs expected XI; confirmed XI ~1h before kickoff).
