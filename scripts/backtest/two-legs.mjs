@@ -22,6 +22,9 @@ for (const m of matches) {
   days.get(cd.id).push(m);
 }
 const HELD = '2025-07-01';
+// v12 Extreme needs form / table data or a stats model behind each leg (legSupport); this history has neither, so the
+// backtest treats every leg as supported and tests the band, EV and no-relaxing parts of the rule only.
+export const BT_SUPPORT = () => true;
 const analysesOf = (ms) => ms.map((m) => ({
   match: { id: m.id, league: { id: m.lg, name: m.lg, order: LG_ORDER[m.lg] ?? 99 }, home: { name: m.home, short: m.home }, away: { name: m.away, short: m.away }, kickoff: m.t },
   st: null, inj: { home: null, away: null }, wx: null,
@@ -55,12 +58,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const names = L.TIERS.map((t) => t.name);
   let old = null;
   // before/after: save an earlier lib as docs/js/zz-old-lib.tmp.js (git show 627fcab:docs/js/combo-lib.js = v7, before
-  // the Extreme specialty pattern) to compare
+  // the Extreme specialty pattern; git show 9abd544:docs/js/combo-lib.js = v11, before the v12 Extreme rule) to compare
   try { old = await import('../../docs/js/zz-old-lib.tmp.js'); } catch { /* not present: after only */ }
   for (const part of ['train', 'held']) {
     console.log(`\n${part}`);
     if (old) console.log(`before (old lib):            ${fmt(run((a, s) => old.selectCombo(a, { seed: s }), part, old.TIERS.map((t) => t.name)))}`);
-    const now = run((a, s) => L.selectCombo(a, { seed: s }), part, names);
+    const now = run((a, s) => L.selectCombo(a, { seed: s, support: BT_SUPPORT }), part, names);
     console.log(`after  (current lib):        ${fmt(now)}`);
     console.log(`quality steps used: ${stepsOf(now)}`);
   }

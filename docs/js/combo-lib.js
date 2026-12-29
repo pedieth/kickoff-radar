@@ -19,8 +19,16 @@ export const TIERS = [
   { id: 'banker', name: 'Double', lo: 1.90, hi: 2.20, legLo: 1.30, legHi: 1.62 },
   { id: 'value', name: 'Medium', lo: 2.60, hi: 3.50, legLo: 1.40, legHi: 2.10 },
   { id: 'bold', name: 'Hard', lo: 4.00, hi: 6.00, legLo: 1.85, legHi: 2.75, fairPm: 1 },
-  { id: 'wild', name: 'Extreme', lo: 7.00, hi: 10.00, legLo: 2.40, legHi: 3.80, pattern: ['1X2:D', 'OU:2.5:O'] },
+  { id: 'wild', name: 'Extreme', lo: 7.00, hi: 10.00, legLo: 2.40, legHi: 3.40, strict: true },
 ];
+// combo-lib v12 (2026-12-29, Pedi; replaces the v8 draw + over 2.5 specialty from the 2026-12-30 combo): Extreme is
+// exactly 2 legs from 2 matches, total 7.00-10.00, BOTH legs inside 2.40-3.40 (no short-priced filler next to a long
+// leg), any allowed market (a draw only when it qualifies like any other leg). Every leg must pass strictLegOk: EV not
+// negative at the offered price (our chance x odds >= 1), our chance not below the de-vigged market, the stats model
+// (when present) not clearly against it, line not moving against it, and real support behind it (form / table data
+// for both sides or a stats model: legSupport). Only quality steps 0 and 2 (reliable leagues, then any league, same
+// checks); no relaxed price, band or nearest-odds steps: when no pair qualifies the tier ships no picks that day.
+// Held-out numbers: scripts/backtest/README.md "Extreme v12".
 // combo-lib v8 (2026-12-28, Pedi): Extreme is a football specialty pair: a draw in one match + over 2.5 goals in
 // another (TIERS[3].pattern), any leg odds, total still 7.00-10.00; the generic Extreme pick is only the fallback
 // when no such pair exists. Held out 2025-26 + 2026-27: hit 14.3% @7.55, return +6.8% vs 11.9% @8.38, -4.5%
@@ -43,6 +51,17 @@ export function fitsPattern(legs, pattern) {
   return a.length === b.length && a.every((k, i) => k === b[i]);
 }
 export const LEGS_PER_TIER = 2;
+/** v12: quality steps a strict tier (Extreme) may use; the others relax and are never taken. */
+export const STRICT_STEPS = [0, 2];
+/** v12: a leg has a real reason behind it besides its price: recent form / table for both sides, or a stats model. */
+export const legSupport = (l) => !!((l?.a?.st?.home?.n > 0 && l?.a?.st?.away?.n > 0) || Number.isFinite(l?.model));
+/** v12: a leg a strict tier may use (see TIERS comment); `support` = legSupport unless a backtest replaces it. */
+export function strictLegOk(l, t, support = legSupport) {
+  if (!l || !inLegBand(l.odds, t)) return false;
+  if (!(Number.isFinite(l.ev) && l.ev >= 0)) return false;
+  if (Number.isFinite(l.market) && l.prob < l.market - 1e-9) return false;
+  return !!support(l);
+}
 
 // combo-lib v10 (2026-12-29, Pedi): legs may use ONLY these football markets. Everything else (Under 3.5 and other
 // lines, 1st half unders, over 0.5, draw no bet, NBA / tennis legs ...) is never picked.
@@ -961,7 +980,7 @@ const RELAX_NOTE = ['', 'thin day: price or line check relaxed', 'thin day: smal
  * uses is taken only when no pair of unused matches exists at that quality step (never twice in one tier).
  * Each tier reports the step it used (`quality`, 0 = every check) and `short` (legs missing; 0 when full).
  */
-export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS } = {}) {
+export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS, support = legSupport } = {}) {
   const all = [], others = [];
   for (const a of analyses) {
     if (!a) continue;
@@ -991,15 +1010,16 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
       }
     }
     const tierLegs = t.fairPm ? fairPmLegs(all, t.fairPm, seed) : all;
-    const footPool = (step) => tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && legPasses(l, step, maxEv) && (step >= 4 || inLegBand(l.odds, t)));
+    const footPool = (step) => tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && legPasses(l, step, maxEv) && (step >= 4 || inLegBand(l.odds, t)) && (!t.strict || strictLegOk(l, t, support)));
     for (let step = 0; step < QUALITY_STEPS && !got; step++) {
+      if (t.strict && !STRICT_STEPS.includes(step)) continue;
       const pool = footPool(step);
       got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, step >= NEAREST_FROM, by)
         || bestSet(pool, t, n, seed, step >= NEAREST_FROM, by);
       if (got) got.step = step;
     }
     // v11: a pair with a gated NBA / tennis leg replaces the football pair only when it scores better
-    const sports = pat || n !== 2 ? [] : otherSports(day, t.id, { from: otherFrom, tiers: otherTiers });
+    const sports = pat || t.strict || n !== 2 ? [] : otherSports(day, t.id, { from: otherFrom, tiers: otherTiers });
     let mixed = false;
     if (sports.length) {
       const ok = others.filter((l) => sports.includes(l.sport) && otherLegOk(l, t));

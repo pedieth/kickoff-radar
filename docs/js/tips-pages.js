@@ -1,7 +1,7 @@
 // Crawlable /tips pages, rendered by the Pages worker (docs/_worker.js) from the published combo files.
 // Pure string templates: no fetching here, no combo building. The worker fetches at most two small JSON
 // files per request (the day and index.json) and caches the HTML at the edge.
-import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=14';
+import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=15';
 // v2 (2026-12-28): the record starts at Day 1 (FIRST_DAY); days before it are never listed; leg reason and odds source
 
 export const HOST = 'https://kickoff-radar.pages.dev';
@@ -36,6 +36,7 @@ export const GUIDES = [
     desc: 'How Kickoff Radar builds four daily accumulators from sharp market prices, why we trust the market over our own model, and how every pick is graded in public.',
     match: () => true,
     body: `<p>Every day at 09:30 UTC (13:00 Iran time) a script publishes four accumulators: Double, Medium, Hard and Extreme. Each tier is exactly two legs from two different matches, with total odds of about 1.90 to 2.20 for Double, 2.60 to 3.50 for Medium, 4 to 6 for Hard and 7 to 10 for Extreme. Bigger leagues with deep markets are used first.</p>
+<p>Extreme is stricter: both picks are priced 2.40 to 3.40, each needs a price at or above its fair chance and recent form behind it, and any market can qualify. If no pair passes, Extreme has no picks that day.</p>
 <h2>Where the chance of each pick comes from</h2>
 <p>The chance we show is the price of a sharp market with the bookmaker margin taken out: Betfair Exchange or the average of many bookmakers where we have it, else Polymarket, Bet365 or DraftKings. Small nudges are added for Premier League injuries, line moves and weather. We then pick the most likely pair that lands in each tier's range, one pick per match.</p>
 <h2>Why market odds beat our model</h2>
@@ -157,11 +158,11 @@ function tierSection(t, graded) {
   const res = graded ? (t.result || tierResult(t.legs)) : 'pending';
   const chance = t.prob > 0 && t.prob <= 1 ? `<span class="cb-chance"><small>Chance</small><b>${pct(t.prob)}</b></span>` : '';
   const head = `<h2 class="tp-th">${esc(t.name)} accumulator${t.legs.length ? `: odds ${fx(t.total)}` : ''}</h2>`;
-  if (!t.legs.length) return `<section class="cb-panel tp-tier t-${esc(t.id)}">${head}<p class="cb-none">No picks fitted this odds range that day.</p></section>`;
+  if (!t.legs.length) return `<section class="cb-panel tp-tier t-${esc(t.id)}">${head}<p class="cb-none">${t.id === 'wild' ? 'No pair passed the Extreme checks that day.' : 'No picks fitted this odds range that day.'}</p></section>`;
   return `<section class="cb-panel tp-tier t-${esc(t.id)}">${head}
 <div class="cb-sum"><span class="cb-total"><small>Total odds</small><b>${fx(t.total)}</b></span>${chance}${res !== 'pending' ? `<span class="cb-tres r-${res}">${MARK[res]} ${WORD[res]}</span>` : ''}</div>
 <p class="cb-range"><span>${esc(t.range === 'total' ? rangeText(t, fx, ' to ') : `${rangeText(t, fx, ' to ')}, ${t.legs.length} pick${t.legs.length === 1 ? '' : 's'}`)}</span></p>
-<ol class="cb-legs">${[...t.legs].sort((a, b) => (a.kickoff || 0) - (b.kickoff || 0)).map((l) => legLi(l, graded)).join('')}</ol>
+${t.revised ? `<p class="cb-rev muted small">${esc(t.revised)}</p>\n` : ''}<ol class="cb-legs">${[...t.legs].sort((a, b) => (a.kickoff || 0) - (b.kickoff || 0)).map((l) => legLi(l, graded)).join('')}</ol>
 </section>`;
 }
 

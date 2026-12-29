@@ -307,3 +307,25 @@ below covers the other markets only.
 - Each lost leg gets a one-line post-mortem (which signal failed). Group misses by shared cause, fix the cause, try a different angle next.
 - Keep it lean: keep only factors that measurably raise hit rate; remove noise. Focus on the main drivers.
 - Low odds are not a guarantee (Pedi 2026-12-29): a leg needs independent support (form, lineups, injuries, stats model) besides a short price; never pick a leg just because its odds are low.
+
+## Extreme v12 (2026-12-29, Pedi; from the 2026-12-30 combo)
+Rule (combo-lib v12, `strictLegOk`, `legSupport`, `STRICT_STEPS`): exactly 2 legs from 2 matches, total 7.00-10.00,
+both legs priced 2.40-3.40, any allowed market (no forced draw + over 2.5), each leg EV >= 0 at the offered price,
+our chance not under the de-vigged market, model not clearly against, line not against, and form/table data or a
+model behind it. Only quality steps 0 and 2; no qualifying pair = no Extreme picks that day.
+The history has no form data, so the backtests treat every leg as supported (`support: () => true`); they test the
+band, EV and no-relaxing parts only. Combo hit @ avg odds, return (tickets):
+
+| Extreme | before (v11: draw + over 2.5) | after (v12) |
+|---|---|---|
+| Bet365 pool (`two-legs.mjs`), train 23-25 | 13.6% @7.53, +2.3% (471) | 11.9% @9.08, +7.0% (135) |
+| Bet365 pool, held out 25-27 | **14.0% @7.57, +4.2% (336)** | **12.8% @8.75, +10.7% (78)** |
+| wide pool (`wide/sim.mjs`), train | 12.5% @7.53, -6% (471) | 13.0% @7.69, -1% (408) |
+| wide pool, held out 25-27 | **13.4% @7.56, 0% (336)** | **11.7% @7.75, -10% (273)** |
+| wide pool, real Polymarket prices Aug-Dec 2026 | 6.9% @7.61, -48% (102) | 19.4% @7.62, +47% (72) |
+
+Honest read: on held-out data the hit rate is lower (14.0 -> 12.8 and 13.4 -> 11.7) and the tier is empty on many
+more days (Bet365 pool: 78 of 336 days filled; wide pool: 273). The only gain is the small real-price sample (72
+tickets). Shipped because it is the owner's rule; other tiers unchanged. Today's (2026-12-29) Extreme was replaced
+by owner request at 13:40 Tehran under this rule (Swansea v QPR 1st half over 1.5 @2.63 + Benfica v Sporting over
+3.5 @2.74 = 7.21); Double, Medium and Hard of that day are untouched.

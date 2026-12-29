@@ -49,7 +49,7 @@ export function run(opts, { tiers = L.TIERS, parts = ['train', 'held', 'pm'], se
     const keys = season ? [part, `s${ms[0].s}`] : [part];
     if (part === 'pm') keys.push('heldall'); if (part === 'held') keys.push('heldall');
     const won = new Map(ms.flatMap((m) => Object.entries(m.legs).map(([k, l]) => [`${m.id}|${k}`, l.w])));
-    const out = L.selectCombo(analyses(ms, opts), { seed: id, tiers });
+    const out = L.selectCombo(analyses(ms, opts), { seed: id, tiers, support: () => true }); // no form data here: v12 support check not testable
     for (const pk of keys) {
       res[pk] ||= tiers.map((t) => ({ name: t.name, n: 0, w: 0, odds: 0, ret: 0, pr: 0, mk: {}, pmLegs: 0 }));
       out.forEach((t, i) => {

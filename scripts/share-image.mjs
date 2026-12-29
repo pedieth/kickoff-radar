@@ -111,9 +111,22 @@ async function renderPng(svg) {
   return r.render().asPng();
 }
 
+/** Days to draw when no --date is given: the current combo day and the newest published day in `dir`. An early run
+ *  (AHEAD_MIN, before 09:30 UTC) publishes the coming day while comboDay(now) is still the day before, so the
+ *  newest file is drawn too (2026-12-29: that day's image was missing). */
+export async function defaultDates(dir, now = Date.now()) {
+  const { readdir } = await import('node:fs/promises');
+  let newest = null;
+  try { newest = (await readdir(dir)).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).map((f) => f.slice(0, 10)).filter(isLive).sort().pop() || null; } catch { /* none */ }
+  return [...new Set([comboDay(now).id, newest].filter(Boolean))];
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
   const dir = arg('--dir') || fileURLToPath(new URL('../docs/data/combos', import.meta.url));
-  try { await writeShareImage({ dir, date: arg('--date') || undefined }); } catch (e) { console.log(`share image skipped: ${e?.message || e}`); }
+  const dates = arg('--date') ? [arg('--date')] : await defaultDates(dir);
+  for (const date of dates) {
+    try { await writeShareImage({ dir, date }); } catch (e) { console.log(`share image ${date} skipped: ${e?.message || e}`); }
+  }
   process.exitCode = 0;
 }

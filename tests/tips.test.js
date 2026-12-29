@@ -47,7 +47,7 @@ function setup({ files = FILES, fail = false } = {}) {
   globalThis.fetch = async (u) => {
     urls.push(String(u));
     if (fail) throw new Error('down');
-    const name = String(u).split('/').pop();
+    const name = String(u).split('/').pop().replace(/\?.*$/, '');
     if (name.endsWith('.png')) return name === `${TODAY}.png` ? new Response(new Uint8Array([137, 80, 78, 71])) : new Response('no', { status: 404 });
     return files[name] ? new Response(JSON.stringify(files[name])) : new Response('404: Not Found', { status: 404 });
   };
@@ -255,6 +255,8 @@ test('share image is proxied with caching, and falls back to the default card', 
   assert.equal(puts.length, 1);
   await get(`/tips/img/${TODAY}.png`);
   assert.equal(urls.length, 1, 'second hit from cache');
+  assert.match(urls[0], /\.png\?c=4$/, 'raw fetch busts the edge copy of an earlier 404');
+  assert.match(puts[0], /\/__c\/tipsimg\/v4\//);
   const b = await get(`/tips/img/${OLD}.png`);
   assert.equal(b.status, 200);
   assert.equal(await b.text(), 'asset /img/embed.png');
@@ -272,7 +274,9 @@ test('existing routes are unchanged: static assets and /api/combo still work', a
 test('renderDay never throws on an empty tier', () => {
   const day = { ...DAY, tiers: DAY.tiers.map((t, i) => (i === 3 ? { ...t, legs: [], total: 1 } : t)) };
   const h = renderDay(day, null);
-  assert.match(h, /No picks fitted/);
+  assert.match(h, /No pair passed the Extreme checks that day/);
+  const h2 = renderDay({ ...DAY, tiers: DAY.tiers.map((t, i) => (i === 0 ? { ...t, legs: [], total: 1 } : t)) }, null);
+  assert.match(h2, /No picks fitted/);
   assert.match(h, /3 combos, odds 1\.43 to 6\.40/);
 });
 
@@ -343,4 +347,10 @@ test('Combo tab links each day to its /tips page', async () => {
   const { tipsUrl } = await import('../docs/js/combo.js');
   assert.equal(tipsUrl('2026-12-27'), 'https://kickoff-radar.pages.dev/tips/2026-12-27');
   assert.equal(tipsUrl('2026-12-27"><x'), 'https://kickoff-radar.pages.dev/tips/2026-12-27');
+});
+
+test('a revised tier shows its revision note on the tips page', () => {
+  const day = { ...DAY, tiers: DAY.tiers.map((t, i) => (i === 3 ? { ...t, revised: 'Extreme replaced 13:40 Tehran by owner request' } : t)) };
+  assert.match(renderDay(day, null), /<p class="cb-rev muted small">Extreme replaced 13:40 Tehran by owner request<\/p>/);
+  assert.doesNotMatch(renderDay(DAY, null), /cb-rev/);
 });

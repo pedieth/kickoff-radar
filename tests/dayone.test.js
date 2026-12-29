@@ -241,3 +241,16 @@ test('selection: random slates never repeat a match inside a tier and share one 
     for (const t of out) assert.ok(t.legs.length === 2 || (t.legs.length === 0 && m < 2) || t.short === 2, `slate ${k} ${t.name}: ${t.legs.length} legs`);
   }
 });
+
+test('share image: with no --date it draws the current combo day and the newest published day (early runs)', async () => {
+  const { defaultDates } = await import('../scripts/share-image.mjs');
+  const { mkdtempSync, writeFileSync: wf } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join: j } = await import('node:path');
+  const d = mkdtempSync(j(tmpdir(), 'kr-img-'));
+  for (const f of ['2026-12-28.json', '2026-12-29.json', '2026-12-30.json', 'index.json']) wf(j(d, f), '{}');
+  // 2026-12-30 07:10 UTC: comboDay is still 12-29, the early run already wrote 12-30
+  assert.deepEqual(await defaultDates(d, Date.UTC(2026, 11, 30, 7, 10)), ['2026-12-29', '2026-12-30']);
+  assert.deepEqual(await defaultDates(d, Date.UTC(2026, 11, 30, 12, 17)), ['2026-12-30']);
+  assert.deepEqual(await defaultDates(j(d, 'nope'), Date.UTC(2026, 11, 30, 12, 17)), ['2026-12-30']);
+});

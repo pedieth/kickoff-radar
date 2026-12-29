@@ -213,67 +213,64 @@
    "range": "total",
    "legs": [
     {
-     "matchId": "401879673",
+     "matchId": "401879669",
      "league": "Championship",
-     "home": "Middlesbrough",
-     "away": "Bolton Wanderers",
-     "homeShort": "Middlesbrough",
-     "awayShort": "Bolton",
+     "home": "Swansea City",
+     "away": "Queens Park Rangers",
+     "homeShort": "Swansea",
+     "awayShort": "QPR",
      "kickoff": 1798573500000,
-     "key": "1X2:D",
-     "market": "Match result",
-     "pick": "Draw",
-     "odds": 5,
-     "src": "Bet365",
-     "prob": 0.201,
-     "ev": 0.005,
-     "reason": "1st v 13th in the table · 0 draws in last 1 recent meetings · market 20%, model 28% · Extreme specialty: a draw in one match, over 2.5 goals in another",
+     "key": "H1OU:1.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 1.5 goals",
+     "odds": 2.63,
+     "src": "Polymarket",
+     "prob": 0.416,
+     "ev": 0.094,
+     "reason": "Swansea games avg 3.4 goals, QPR 2.4 · market 41%, model 39%",
      "basis": "Polymarket",
      "sig": {
-      "market": 0.198,
+      "market": 0.412,
       "injury": 0,
       "weather": 0,
-      "line": 0.003,
+      "line": 0.004,
       "learn": 0
      },
      "result": "pending"
     },
     {
-     "matchId": "401879677",
-     "league": "Championship",
-     "home": "Birmingham City",
-     "away": "Cardiff City",
-     "homeShort": "Birmingham",
-     "awayShort": "Cardiff",
-     "kickoff": 1798574400000,
-     "key": "OU:2.5:O",
+     "matchId": "401885350",
+     "league": "Primeira Liga",
+     "home": "Benfica",
+     "away": "Sporting CP",
+     "homeShort": "Benfica",
+     "awayShort": "Sporting",
+     "kickoff": 1798577100000,
+     "key": "OU:3.5:O",
      "market": "Total goals",
-     "pick": "Over 2.5 goals",
-     "odds": 1.4,
+     "pick": "Over 3.5 goals",
+     "odds": 2.74,
      "src": "Polymarket",
-     "prob": 0.734,
-     "ev": 0.026,
-     "reason": "Over 2.5 in 2/5 Birmingham and 3/5 Cardiff games · line moving our way · market 72%, model 59% · Extreme specialty: a draw in one match, over 2.5 goals in another · thin day: price or line check relaxed",
-     "basis": "Polymarket",
+     "prob": 0.373,
+     "ev": 0.021,
+     "reason": "Over 3.5 in 5/5 Benfica and 4/5 Sporting games · market 37%, model 43%",
+     "basis": "Bet365",
      "sig": {
-      "market": 0.716,
+      "market": 0.373,
       "injury": 0,
       "weather": 0,
-      "line": 0.018,
+      "line": 0,
       "learn": 0
      },
      "result": "pending"
     }
    ],
-   "total": 7,
-   "prob": 0.148,
+   "total": 7.21,
+   "prob": 0.155,
    "short": 0,
-   "quality": 1,
-   "pattern": [
-    "1X2:D",
-    "OU:2.5:O"
-   ],
-   "result": "pending"
+   "quality": 0,
+   "result": "pending",
+   "revised": "Extreme replaced 13:40 Tehran by owner request (new rule: both legs 2.40-3.40, EV not negative, form support)"
   }
  ],
  "stats": {
@@ -298,7 +295,7 @@
    "banker": 0,
    "value": 0,
    "bold": 0,
-   "wild": 1
+   "wild": 0
   },
   "candidates": {
    "banker": {
