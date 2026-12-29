@@ -256,7 +256,7 @@ test('share image is proxied with caching, and falls back to the default card', 
   await get(`/tips/img/${TODAY}.png`);
   assert.equal(urls.length, 1, 'second hit from cache');
   assert.match(urls[0], /\.png\?c=5$/, 'raw fetch busts the edge copy of an earlier 404');
-  assert.match(puts[0], /\/__c\/tipsimg\/v5\//);
+  assert.match(puts[0], /\/__c\/tipsimg\/v6\//);
   const b = await get(`/tips/img/${OLD}.png`);
   assert.equal(b.status, 200);
   assert.equal(await b.text(), 'asset /img/embed.png');
