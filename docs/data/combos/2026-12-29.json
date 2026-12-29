@@ -13,13 +13,65 @@
    "lo": 1.9,
    "hi": 2.2,
    "range": "total",
-   "legs": [],
-   "total": null,
-   "prob": null,
-   "short": 2,
-   "quality": null,
-   "result": null,
-   "revised": "Double picks withdrawn 13:50 Tehran by owner request: no pair passed the new rule (price at or above fair chance, model and recent form agree)"
+   "legs": [
+    {
+     "matchId": "401879190",
+     "league": "Premier League",
+     "home": "Hull City",
+     "away": "Leeds United",
+     "homeShort": "Hull",
+     "awayShort": "Leeds",
+     "kickoff": 1798572600000,
+     "key": "H1OU:0.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 0.5 goals",
+     "odds": 1.48,
+     "src": "Polymarket",
+     "prob": 0.667,
+     "ev": -0.012,
+     "reason": "Hull games avg 2.2 goals, Leeds 2.0 · Hull: McBurnie out, Giles doubtful · market 67%, model 66%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.669,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.002,
+      "learn": 0
+     },
+     "result": "pending"
+    },
+    {
+     "matchId": "401879192",
+     "league": "Premier League",
+     "home": "Everton",
+     "away": "Manchester City",
+     "homeShort": "Everton",
+     "awayShort": "Man City",
+     "kickoff": 1798575300000,
+     "key": "H1OU:0.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 0.5 goals",
+     "odds": 1.33,
+     "src": "Polymarket",
+     "prob": 0.747,
+     "ev": -0.004,
+     "reason": "Everton games avg 3.2 goals, Man City 4.0 · market 75%, model 75%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.747,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "result": "pending"
+    }
+   ],
+   "total": 1.97,
+   "prob": 0.498,
+   "short": 0,
+   "quality": 0,
+   "result": "pending"
   },
   {
    "id": "value",

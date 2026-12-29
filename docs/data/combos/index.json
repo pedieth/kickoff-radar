@@ -30,11 +30,11 @@
     {
      "id": "banker",
      "name": "Double",
-     "total": null,
-     "legs": 0,
+     "total": 1.97,
+     "legs": 2,
      "won": 0,
      "lost": 0,
-     "result": null
+     "result": "pending"
     },
     {
      "id": "value",
