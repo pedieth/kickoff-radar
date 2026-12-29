@@ -17,8 +17,8 @@ import { parseEspnEvent, espnDates, splitTitle } from './today-lib.js?v=2';
 import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
   findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inLegBand, MIN_EV, sportLegOk, isReliable,
-} from './combo-lib.js?v=9';
-import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther } from './combo-sports.js?v=3';
+} from './combo-lib.js?v=10';
+import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther } from './combo-sports.js?v=4';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score'];
 const PM_PAGES = { moneyline: 3, totals: 5, first_half_totals: 3, both_teams_to_score: 2 };

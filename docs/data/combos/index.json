@@ -1,69 +1,25 @@
 {
  "v": 1,
- "updatedAt": 1798496782914,
+ "updatedAt": 1798524106766,
  "record": {
   "last30": {
-   "days": 1,
-   "legs": 10,
-   "legsWon": 6,
-   "combos": 3,
+   "days": 0,
+   "legs": 0,
+   "legsWon": 0,
+   "combos": 0,
    "combosWon": 0,
-   "legRate": 0.6,
-   "comboRate": 0
+   "legRate": null,
+   "comboRate": null
   },
   "all": {
-   "days": 1,
-   "legs": 10,
-   "legsWon": 6,
-   "combos": 3,
+   "days": 0,
+   "legs": 0,
+   "legsWon": 0,
+   "combos": 0,
    "combosWon": 0,
-   "legRate": 0.6,
-   "comboRate": 0
+   "legRate": null,
+   "comboRate": null
   }
  },
- "days": [
-  {
-   "date": "2026-12-28",
-   "label": "Mon 28 Dec 2026",
-   "publishedAt": 1798450200000,
-   "tiers": [
-    {
-     "id": "banker",
-     "name": "Easy",
-     "total": 1.55,
-     "legs": 3,
-     "won": 2,
-     "lost": 0,
-     "result": "pending"
-    },
-    {
-     "id": "value",
-     "name": "Medium",
-     "total": 3.17,
-     "legs": 3,
-     "won": 2,
-     "lost": 1,
-     "result": "lost"
-    },
-    {
-     "id": "bold",
-     "name": "Hard",
-     "total": 5.27,
-     "legs": 3,
-     "won": 1,
-     "lost": 2,
-     "result": "lost"
-    },
-    {
-     "id": "wild",
-     "name": "Extreme",
-     "total": 4.54,
-     "legs": 2,
-     "won": 1,
-     "lost": 1,
-     "result": "lost"
-    }
-   ]
-  }
- ]
+ "days": []
 }

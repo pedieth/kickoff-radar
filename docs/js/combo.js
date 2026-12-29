@@ -1,10 +1,11 @@
 // Combo tab: today's Daily Combo (published once a day at 09:30 UTC = 13:00 Iran time) and every past combo, graded.
 // The daily GitHub Action commits each day to docs/data/combos/; this tab reads those files from GitHub
 // (no deploy needed) and only asks the worker when today's file isn't there yet.
-import { comboDay, dayLabel, tierResult, isLive, dayNumber, notPublished, rangeText, expectedLegs } from './combo-lib.js?v=9';
+import { comboDay, dayLabel, tierResult, isLive, dayNumber, notPublished, rangeText, expectedLegs } from './combo-lib.js?v=10';
 // v7 (2026-12-27): sport mark per pick (football, basketball, tennis)
 // v8 (2026-12-27): "Open page" link to the day's crawlable /tips/YYYY-MM-DD page (rich link previews when shared)
 // v9 (2026-12-28): the record starts at Day 1 (FIRST_DAY); each day row shows its day number; no days before it
+// v10 (2026-12-29): Day 1 moved to 2026-12-29 (strategy changed to 2-leg tiers; 2026-12-28 retired)
 
 export const COMBOS_RAW = 'https://raw.githubusercontent.com/pedieth/kickoff-radar/main/docs/data/combos';
 const SITE = 'https://kickoff-radar.pages.dev';

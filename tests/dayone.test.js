@@ -1,4 +1,4 @@
-// Day 1 (2026-12-28): the 2026-12-27 trial combo is retired, the public record starts at FIRST_DAY, and every page
+// Day 1 (2026-12-29, Pedi: strategy changed to 2-leg tiers): the 2026-12-27 trial and the 2026-12-28 combo are retired, the public record starts at FIRST_DAY, and every page
 // handles zero history cleanly. Also the selection rule: never one match twice in a tier, and a match two tiers share
 // only when no equally likely unused match exists. Run: npm test
 import { test, afterEach } from 'node:test';
@@ -19,35 +19,35 @@ const realFetch = globalThis.fetch;
 const realCaches = globalThis.caches;
 afterEach(() => { Date.now = realNow; globalThis.fetch = realFetch; globalThis.caches = realCaches; });
 
-const BEFORE = Date.parse('2026-12-27T21:15:00Z');   // 00:45 Tehran on 28 Dec: still the trial's combo day
-const NIGHT = Date.parse('2026-12-28T03:00:00Z');    // the 03:00 UTC grading run before Day 1 is published
-const DAY1 = Date.parse('2026-12-28T09:30:00Z');
+const BEFORE = Date.parse('2026-12-28T21:15:00Z');   // 00:45 Tehran on 29 Dec: still the retired 28 Dec combo day
+const NIGHT = Date.parse('2026-12-29T03:00:00Z');    // the 03:00 UTC grading run before Day 1 is published
+const DAY1 = Date.parse('2026-12-29T09:30:00Z');
 
 test('FIRST_DAY, isLive, dayNumber and the day label', () => {
-  assert.equal(L.FIRST_DAY, '2026-12-28');
-  assert.equal(L.isLive('2026-12-27'), false);
-  assert.equal(L.isLive('2026-12-28'), true);
+  assert.equal(L.FIRST_DAY, '2026-12-29');
+  assert.equal(L.isLive('2026-12-28'), false);
+  assert.equal(L.isLive('2026-12-29'), true);
   assert.equal(L.isLive(undefined), false);
   assert.equal(L.isLive('nope'), false);
-  assert.equal(L.dayNumber('2026-12-27'), null);
-  assert.equal(L.dayNumber('2026-12-28'), 1);
-  assert.equal(L.dayNumber('2027-01-01'), 5);
-  assert.equal(L.dayTitleLabel('2026-12-28'), 'Day 1 · Mon 28 Dec 2026');
-  assert.equal(L.dayTitleLabel('2026-12-27'), 'Sun 27 Dec 2026');
+  assert.equal(L.dayNumber('2026-12-28'), null);
+  assert.equal(L.dayNumber('2026-12-29'), 1);
+  assert.equal(L.dayNumber('2027-01-01'), 4);
+  assert.equal(L.dayTitleLabel('2026-12-29'), 'Day 1 · Tue 29 Dec 2026');
+  assert.equal(L.dayTitleLabel('2026-12-28'), 'Mon 28 Dec 2026');
 });
 
 test('notPublished: before Day 1 it points at Day 1, after it at the current day', () => {
   const a = L.notPublished(BEFORE);
-  assert.deepEqual([a.published, a.date, a.day, a.publishAt], [false, '2026-12-28', 1, DAY1]);
-  const b = L.notPublished(Date.parse('2026-12-29T10:00:00Z'));
-  assert.deepEqual([b.date, b.day, b.publishAt], ['2026-12-29', 2, Date.parse('2026-12-29T09:30:00Z')]);
+  assert.deepEqual([a.published, a.date, a.day, a.publishAt], [false, '2026-12-29', 1, DAY1]);
+  const b = L.notPublished(Date.parse('2026-12-30T10:00:00Z'));
+  assert.deepEqual([b.date, b.day, b.publishAt], ['2026-12-30', 2, Date.parse('2026-12-30T09:30:00Z')]);
 });
 
-test('daily job: never publishes, grades or lists a day before Day 1 (03:00 UTC run on 28 Dec)', async () => {
+test('daily job: never publishes, grades or lists a day before Day 1 (03:00 UTC run on 29 Dec)', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'kr-day1-'));
   // a stray copy of the trial with a pending leg that would be due for grading
-  const trial = { date: '2026-12-27', tiers: [{ id: 'banker', name: 'Easy', legs: [{ matchId: '9', key: '1X2:H', kickoff: Date.parse('2026-12-27T15:00:00Z'), result: 'pending' }] }] };
-  await writeFile(join(dir, '2026-12-27.json'), JSON.stringify(trial));
+  const trial = { date: '2026-12-28', tiers: [{ id: 'banker', name: 'Easy', legs: [{ matchId: '9', key: '1X2:H', kickoff: Date.parse('2026-12-28T15:00:00Z'), result: 'pending' }] }] };
+  await writeFile(join(dir, '2026-12-28.json'), JSON.stringify(trial));
   const calls = [];
   const src = { scoreboard: async () => { calls.push('scoreboard'); return []; }, summary: async () => { calls.push('summary'); return null; } };
   const logs = [];
@@ -55,61 +55,63 @@ test('daily job: never publishes, grades or lists a day before Day 1 (03:00 UTC 
   assert.deepEqual(calls, [], 'nothing fetched: no grading of the trial, no build');
   assert.deepEqual(idx.days, []);
   assert.deepEqual([idx.record.all.legs, idx.record.all.legRate, idx.record.last30.comboRate], [0, null, null]);
-  assert.deepEqual((await readdir(dir)).sort(), ['2026-12-27.json', 'index.json']);
-  assert.equal(JSON.parse(await readFile(join(dir, '2026-12-27.json'), 'utf8')).tiers[0].legs[0].result, 'pending', 'trial left untouched');
+  assert.deepEqual((await readdir(dir)).sort(), ['2026-12-28.json', 'index.json']);
+  assert.equal(JSON.parse(await readFile(join(dir, '2026-12-28.json'), 'utf8')).tiers[0].legs[0].result, 'pending', 'trial left untouched');
   assert.ok(logs.some((s) => /before Day 1/.test(s)));
 });
 
 test('buildIndex drops days before Day 1 even when handed one', () => {
   const day = (date) => ({ date, tiers: [{ id: 'banker', name: 'Easy', total: 1.3, legs: [{ result: 'won' }, { result: 'won' }, { result: 'won' }] }] });
-  const idx = buildIndex([day('2026-12-27'), day('2026-12-28')], DAY1 + 86400e3);
-  assert.deepEqual(idx.days.map((d) => d.date), ['2026-12-28']);
+  const idx = buildIndex([day('2026-12-28'), day('2026-12-29')], DAY1 + 86400e3);
+  assert.deepEqual(idx.days.map((d) => d.date), ['2026-12-29']);
   assert.equal(idx.record.all.legs, 3);
 });
 
 test('the committed index has no history and no trial day', async () => {
   const idx = JSON.parse(await readFile(new URL('../docs/data/combos/index.json', import.meta.url), 'utf8'));
   assert.ok(idx.days.every((d) => L.isLive(d.date)), 'only Day 1 onwards');
-  assert.ok(!existsSync(new URL('../docs/data/combos/2026-12-27.json', import.meta.url)), 'trial moved out of docs/');
-  assert.ok(!existsSync(new URL('../docs/data/combos/2026-12-27.png', import.meta.url)));
+  assert.ok(!existsSync(new URL('../docs/data/combos/2026-12-28.json', import.meta.url)), 'trial moved out of docs/');
+  assert.ok(!existsSync(new URL('../docs/data/combos/2026-12-28.png', import.meta.url)));
+  for (const f of ['2026-12-27.json', '2026-12-27.png']) assert.ok(!existsSync(new URL(`../docs/data/combos/${f}`, import.meta.url)), f);
+  assert.equal(L.isLive('2026-12-27'), false);
 });
 
 const EMPTY = { v: 1, updatedAt: BEFORE, record: { last30: buildIndex([], BEFORE).record.last30, all: buildIndex([], BEFORE).record.all }, days: [] };
-const STALE = { ...EMPTY, days: [{ date: '2026-12-27', label: 'Sun 27 Dec 2026', tiers: [{ id: 'banker', name: 'Easy', total: 1.43, legs: 3, won: 0, lost: 0, result: 'pending' }] }] };
+const STALE = { ...EMPTY, days: [{ date: '2026-12-28', label: 'Mon 28 Dec 2026', tiers: [{ id: 'banker', name: 'Easy', total: 1.43, legs: 3, won: 0, lost: 0, result: 'pending' }] }] };
 
 test('zero history: record, not-yet page and sitemap render cleanly (no NaN, no trial, Day 1 named)', () => {
   for (const idx of [EMPTY, STALE, null]) {
     const r = renderRecord(idx, BEFORE);
-    assert.doesNotMatch(r, /NaN|undefined|tips\/2026-12-27|27 Dec|—/);
+    assert.doesNotMatch(r, /NaN|undefined|tips\/2026-12-28|28 Dec|—/);
     assert.match(r, /no graded picks yet/);
-    assert.match(r, /Day 1, Mon 28 Dec 2026/);
+    assert.match(r, /Day 1, Tue 29 Dec 2026/);
     const n = renderNotYet(idx, BEFORE);
-    assert.doesNotMatch(n, /NaN|undefined|tips\/2026-12-27|27 Dec|yesterday/i);
-    assert.match(n, /Day 1 of the public record is published on Mon 28 Dec 2026/);
+    assert.doesNotMatch(n, /NaN|undefined|tips\/2026-12-28|28 Dec|yesterday/i);
+    assert.match(n, /Day 1 of the public record is published on Tue 29 Dec 2026/);
     const s = renderSitemap(idx, BEFORE);
-    assert.doesNotMatch(s, /tips\/2026-12-27/);
+    assert.doesNotMatch(s, /tips\/2026-12-28/);
     assert.match(s, /\/tips\/record/);
   }
   // Day 1 itself: no previous-day link, labelled Day 1
-  const day1 = { date: '2026-12-28', publishedAt: DAY1, tiers: [{ id: 'banker', name: 'Easy', total: 1.51, prob: 0.669, legs: [{ matchId: '1', home: 'FC Porto', away: 'Nacional', league: 'Primeira Liga', kickoff: DAY1 + 3600e3, key: 'OU:1.5:O', pick: 'Over 1.5 goals', odds: 1.13, src: 'Polymarket', basis: 'Betfair Exchange', prob: 0.895, reason: 'Over 1.5 in 5/5 FC Porto and 3/5 Nacional games · market 88%' }] }] };
-  const h = renderDay(day1, { ...STALE, days: [...STALE.days, { date: '2026-12-28', tiers: [] }] }, { now: DAY1 + 60e3 });
-  assert.match(h, /Day 1 · Mon 28 Dec 2026/);
-  assert.doesNotMatch(h, /rel="prev"|tips\/2026-12-27|27 Dec|NaN/);
+  const day1 = { date: '2026-12-29', publishedAt: DAY1, tiers: [{ id: 'banker', name: 'Easy', total: 1.51, prob: 0.669, legs: [{ matchId: '1', home: 'FC Porto', away: 'Nacional', league: 'Primeira Liga', kickoff: DAY1 + 3600e3, key: 'OU:1.5:O', pick: 'Over 1.5 goals', odds: 1.13, src: 'Polymarket', basis: 'Betfair Exchange', prob: 0.895, reason: 'Over 1.5 in 5/5 FC Porto and 3/5 Nacional games · market 88%' }] }] };
+  const h = renderDay(day1, { ...STALE, days: [...STALE.days, { date: '2026-12-29', tiers: [] }] }, { now: DAY1 + 60e3 });
+  assert.match(h, /Day 1 · Tue 29 Dec 2026/);
+  assert.doesNotMatch(h, /rel="prev"|tips\/2026-12-28|28 Dec|NaN/);
   assert.match(h, /chance 90% \(Betfair Exchange\) · odds Polymarket/);
   assert.doesNotMatch(h, /market 88%/, 'the market share is already in the chance');
 });
 
 test('zero history: share image says Day 1 and never shows the trial as the previous day', async () => {
-  const day1 = { date: '2026-12-28', tiers: [{ id: 'banker', name: 'Easy', total: 1.5, legs: [] }] };
-  const trial = { date: '2026-12-27', label: 'Sun 27 Dec 2026', tiers: [{ id: 'banker', name: 'Easy', result: 'lost' }] };
+  const day1 = { date: '2026-12-29', tiers: [{ id: 'banker', name: 'Easy', total: 1.5, legs: [] }] };
+  const trial = { date: '2026-12-28', label: 'Mon 28 Dec 2026', tiers: [{ id: 'banker', name: 'Easy', result: 'lost' }] };
   const svg = shareSvg(day1, trial, EMPTY.record.last30);
-  assert.match(svg, /Day 1 · Mon 28 Dec 2026/);
+  assert.match(svg, /Day 1 · Tue 29 Dec 2026/);
   assert.match(svg, /Day 1 of the public record/);
-  assert.doesNotMatch(svg, /Sun 27 Dec|NaN/);
+  assert.doesNotMatch(svg, /Mon 28 Dec|NaN/);
   const dir = await mkdtemp(join(tmpdir(), 'kr-img1-'));
-  await writeFile(join(dir, '2026-12-27.json'), JSON.stringify(trial));
-  assert.equal(await writeShareImage({ dir, date: '2026-12-27', render: async (s) => Buffer.from(s) }), null, 'no image for the trial');
-  assert.deepEqual(payload('2026-12-28', '2026-12-27').urlList.filter((u) => u.includes('2026-12-27')), []);
+  await writeFile(join(dir, '2026-12-28.json'), JSON.stringify(trial));
+  assert.equal(await writeShareImage({ dir, date: '2026-12-28', render: async (s) => Buffer.from(s) }), null, 'no image for the trial');
+  assert.deepEqual(payload('2026-12-29', '2026-12-28').urlList.filter((u) => u.includes('2026-12-28')), []);
 });
 
 /* ---------- worker before Day 1 ---------- */
@@ -133,25 +135,25 @@ const get = async (p) => (await worker()).fetch(new Request(`https://kickoff-rad
 test('worker before Day 1: the trial is gone everywhere and every route answers cleanly', async () => {
   Date.now = () => BEFORE;
   // even if raw GitHub still served the old files for a few minutes
-  const urls = upstream({ 'index.json': STALE, '2026-12-27.json': { date: '2026-12-27', tiers: [] } });
+  const urls = upstream({ 'index.json': STALE, '2026-12-28.json': { date: '2026-12-28', tiers: [] } });
   const c = await get('/api/combo');
   assert.equal(c.status, 200);
   const d = await c.json();
-  assert.deepEqual([d.published, d.date, d.tiers], [false, '2026-12-28', undefined]);
-  const t = await get('/tips/2026-12-27');
+  assert.deepEqual([d.published, d.date, d.tiers], [false, '2026-12-29', undefined]);
+  const t = await get('/tips/2026-12-28');
   assert.equal(t.status, 404);
   const today = await get('/tips/today');
   assert.equal(today.status, 200);
   const th = await today.text();
   assert.match(th, /Day 1/);
-  assert.doesNotMatch(th, /tips\/2026-12-27|27 Dec/);
+  assert.doesNotMatch(th, /tips\/2026-12-28|28 Dec/);
   for (const p of ['/tips/record', '/sitemap.xml']) {
     const r = await get(p);
     assert.equal(r.status, 200, p);
-    assert.doesNotMatch(await r.text(), /tips\/2026-12-27|27 Dec|NaN/, p);
+    assert.doesNotMatch(await r.text(), /tips\/2026-12-28|28 Dec|NaN/, p);
   }
-  assert.equal((await get('/tips/img/2026-12-27.png')).status, 404);
-  assert.ok(!urls.some((u) => u.endsWith('2026-12-27.json')), 'the trial file is never fetched');
+  assert.equal((await get('/tips/img/2026-12-28.png')).status, 404);
+  assert.ok(!urls.some((u) => u.endsWith('2026-12-28.json')), 'the trial file is never fetched');
 });
 
 /* ---------- Combo tab with zero history ---------- */
@@ -160,7 +162,7 @@ test('Combo tab before Day 1: "Day 1 is on the way", no History, no record line,
   Date.now = () => BEFORE;
   const { el, installGlobals, settle } = await import('./helpers/fake-dom.js');
   installGlobals();
-  const urls = upstream({ 'index.json': STALE, '2026-12-27.json': { date: '2026-12-27', tiers: [{ id: 'banker', name: 'Easy', legs: [] }] } });
+  const urls = upstream({ 'index.json': STALE, '2026-12-28.json': { date: '2026-12-28', tiers: [{ id: 'banker', name: 'Easy', legs: [] }] } });
   const mod = await import('../docs/js/combo.js?day1=1');
   const root = el();
   mod.initCombo({ root });
@@ -169,19 +171,19 @@ test('Combo tab before Day 1: "Day 1 is on the way", no History, no record line,
   const h = root.querySelector('#combo-list').innerHTML;
   assert.match(h, /Day 1 is on the way/);
   assert.match(h, /13:00 Iran time/);
-  assert.doesNotMatch(h, /History|Last 30 days|NaN|undefined|27 Dec|yesterday/i);
-  assert.ok(!urls.some((u) => /2026-12-27\.json/.test(u)), 'never asks for the trial file');
+  assert.doesNotMatch(h, /History|Last 30 days|NaN|undefined|28 Dec|yesterday/i);
+  assert.ok(!urls.some((u) => /2026-12-28\.json/.test(u)), 'never asks for the trial file');
 });
 
 test('Combo tab on Day 2: day numbers on each row, Day 1 in history', async () => {
-  const now = Date.parse('2026-12-29T12:00:00Z');
+  const now = Date.parse('2026-12-30T12:00:00Z');
   Date.now = () => now;
   const { el, installGlobals, settle } = await import('./helpers/fake-dom.js');
   installGlobals();
   const leg = { matchId: '1', home: 'A', away: 'B', league: 'Primeira Liga', kickoff: now + 3600e3, key: '1X2:H', pick: 'A to win', odds: 1.2, result: 'pending' };
-  const today = { date: '2026-12-29', tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg], total: 1.2 }] };
-  const idx = { ...EMPTY, days: [{ date: '2026-12-29', tiers: [] }, { date: '2026-12-28', tiers: [{ id: 'banker', name: 'Easy', result: 'won', total: 1.5, legs: 3 }] }, ...STALE.days] };
-  upstream({ 'index.json': idx, '2026-12-29.json': today });
+  const today = { date: '2026-12-30', tiers: [{ id: 'banker', name: 'Easy', lo: 1.1, hi: 1.3, legs: [leg], total: 1.2 }] };
+  const idx = { ...EMPTY, days: [{ date: '2026-12-30', tiers: [] }, { date: '2026-12-29', tiers: [{ id: 'banker', name: 'Easy', result: 'won', total: 1.5, legs: 3 }] }, ...STALE.days] };
+  upstream({ 'index.json': idx, '2026-12-30.json': today });
   const mod = await import('../docs/js/combo.js?day2=1');
   const root = el();
   mod.initCombo({ root });
@@ -190,7 +192,7 @@ test('Combo tab on Day 2: day numbers on each row, Day 1 in history', async () =
   const h = root.querySelector('#combo-list').innerHTML;
   assert.match(h, /Day 2<\/b>/);
   assert.match(h, /Day 1<\/b>/);
-  assert.doesNotMatch(h, /27 Dec/);
+  assert.doesNotMatch(h, /28 Dec/);
 });
 
 /* ---------- selection: no duplicate match ---------- */

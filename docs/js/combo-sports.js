@@ -5,7 +5,7 @@
 // totals lowered Hard), so NBA is allowed in Extreme only, moneyline only. No factor nudge beat market-only on
 // held-out combos (tennis form, rest, load, surface, H2H; NBA back-to-back), so they are recorded and shown, not added.
 import { teamSim, splitTitle } from './today-lib.js?v=2';
-import { amerToDec, priceToDec, devig, learnedAdj, SPORT_TIERS, sportOf, sportAllowed } from './combo-lib.js?v=9';
+import { amerToDec, priceToDec, devig, learnedAdj, SPORT_TIERS, sportOf, sportAllowed } from './combo-lib.js?v=10';
 
 export const SPORT_ICON = { football: '⚽', basketball: '🏀', tennis: '🎾' };
 /** ESPN leagues read for each sport (path under /apis/site/v2/sports/). */

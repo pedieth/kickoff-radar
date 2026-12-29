@@ -953,9 +953,10 @@ function outLeg(l, note = '') {
 export const PUBLISH_UTC = { h: 9, m: 30 };
 /** Picks only use games kicking off before 02:30 UTC next day = 06:00 Iran time (Pedi, 2026-12-27). */
 export const PICKS_END_UTC = { h: 2, m: 30 };
-/** Day 1 of the public record (Pedi, 2026-12-28: the 2026-12-27 trial combo is retired). Earlier days are never
+/** Day 1 of the public record (Pedi, 2026-12-29: the strategy changed to 2-leg tiers, so the 2026-12-27 trial and
+ * the 2026-12-28 combo are both retired). Earlier days are never
  *  published, graded, listed or learned from. */
-export const FIRST_DAY = '2026-12-28';
+export const FIRST_DAY = '2026-12-29';
 export const isLive = (id) => typeof id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(id) && id >= FIRST_DAY;
 /** Day number counted from FIRST_DAY = Day 1, or null before it. */
 export function dayNumber(id) {

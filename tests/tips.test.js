@@ -281,7 +281,7 @@ test('renderDay never throws on an empty tier', () => {
 test('share image SVG has the four tiers, total odds and previous results', () => {
   const svg = shareSvg({ ...DAY, date: TODAY, label: undefined }, graded(YDAY), INDEX.record.last30);
   assert.match(svg, /^<svg[^>]+width="1200" height="630"/);
-  for (const s of ['Easy', 'Medium', 'Hard', 'Extreme', '1.43', '6.40', 'BTTS: yes', 'Tue 19 Jan 2027:', 'Day 24 · Wed 20 Jan 2027', '82% of legs hit (18/22)', '✓', '✗']) assert.ok(svg.includes(s), s);
+  for (const s of ['Easy', 'Medium', 'Hard', 'Extreme', '1.43', '6.40', 'BTTS: yes', 'Tue 19 Jan 2027:', 'Day 23 · Wed 20 Jan 2027', '82% of legs hit (18/22)', '✓', '✗']) assert.ok(svg.includes(s), s);
   assert.doesNotMatch(svg, /—/);
   assert.doesNotThrow(() => shareSvg({ ...DAY, tiers: DAY.tiers.map((t) => ({ ...t, legs: [] })) }));
 });
@@ -310,10 +310,10 @@ test('IndexNow payload and ping are fail-safe', async () => {
   assert.equal(p.keyLocation, `https://kickoff-radar.pages.dev/${INDEXNOW_KEY}.txt`);
   assert.deepEqual(p.urlList.slice(0, 2), ['https://kickoff-radar.pages.dev/tips/2027-01-20', 'https://kickoff-radar.pages.dev/tips/2027-01-19']);
   let sent;
-  const status = await ping({ dir: new URL('../docs/data/combos', import.meta.url).pathname, date: '2026-12-28', fetchFn: async (u, o) => { sent = { u, body: JSON.parse(o.body) }; return { status: 202 }; } });
+  const status = await ping({ dir: new URL('../docs/data/combos', import.meta.url).pathname, date: '2026-12-29', fetchFn: async (u, o) => { sent = { u, body: JSON.parse(o.body) }; return { status: 202 }; } });
   assert.equal(status, 202);
   assert.equal(sent.u, 'https://api.indexnow.org/indexnow');
-  assert.ok(!sent.body.urlList.some((u) => u.includes('2026-12-27')), 'the retired trial day is never pinged');
+  assert.ok(!sent.body.urlList.some((u) => /2026-12-2[78]/.test(u)), 'retired days (12-27 trial, 12-28) are never pinged');
   // network down and a bad date: the CLI still exits 0 (no network in this run: a bogus date fails before fetching)
   const run = spawnSync(process.execPath, ['scripts/indexnow.mjs', '--date', 'nope'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
   assert.equal(run.status, 0);
