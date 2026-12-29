@@ -248,5 +248,5 @@ market already prices them, so no context filter ships. Derbies can't be tested 
 2. Weather (wind/rain/snow) beyond current signal: effect on totals legs.
 3. Form and fatigue: rest days, congested fixtures, travel.
 4. Head-to-head record.
-5. Manager change (new-coach bounce window).
+5. Manager change (new-coach bounce window; whole staff changes too). PRIORITY: test this first.
 6. Predicted and confirmed lineups (rotation/rested starters vs expected XI; confirmed XI ~1h before kickoff).
