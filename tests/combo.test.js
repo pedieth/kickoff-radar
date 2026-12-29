@@ -670,7 +670,7 @@ test('Combo tab polish: chance, aria tabs, league badge, live badge, copy button
   assert.match(root.querySelector('#combo-status').textContent, /Double picks copied/);
   // empty tier: friendly line, no chance or copy
   await tap('.cb-tab', el({ dataset: { tier: 'value' }, closest: (s) => (s === '.cb-hday' ? tday : null) }));
-  assert.match(list.innerHTML, /No picks in this range today\./);
+  assert.match(list.innerHTML, /No pair passed the checks today\./);
   assert.doesNotMatch(list.innerHTML, /cb-copy/);
   assert.equal(mod.comboText({ name: 'Hard', total: 3.2, legs: [] }, ''), 'Kickoff Radar Hard combo\nTotal odds 3.20');
 });
@@ -1059,7 +1059,8 @@ test('v13 strictLegOk: stats model under the market fails; fair-priced Hard legs
   const ok = () => true;
   assert.ok(L.strictLegOk(base, t, ok));
   assert.ok(!L.strictLegOk({ ...base, model: 0.33 }, t, ok), 'model 3 pts under the market');
-  assert.ok(L.strictLegOk({ ...base, model: 0.357 }, t, ok), 'within rounding');
+  assert.ok(L.strictLegOk({ ...base, model: 0.36 }, t, ok), 'model equal to the market');
+  assert.ok(!L.strictLegOk({ ...base, model: 0.359 }, t, ok), 'any amount under the market fails');
   assert.ok(!L.strictLegOk({ ...base, prob: 0.355, ev: 0.03 }, t, ok), 'our chance under the market');
   assert.ok(L.strictLegOk({ ...base, prob: 0.35, ev: 0.015, fair: true }, t, ok));
   assert.ok(!L.strictLegOk({ ...base, ev: -0.001 }, t, ok));

@@ -341,7 +341,7 @@ tickets). Shipped because it is the owner's rule. Today's (2026-12-29) Extreme w
 
 ## Every tier strict (v13, 2026-12-29 13:44, Pedi; from the 2026-12-30 combo)
 Rule (combo-lib v13): the v12 checks apply to every tier (`strict: true`, quality steps 0 and 2 only), plus the stats
-model (when present) at or above the market (`MODEL_TOL` 0.5 pt rounding) and recent form that points the same way as
+model (when present) at or above the market (`MODEL_TOL` 0) and recent form that points the same way as
 the pick (`formAgrees`: each side's share of its last games that would have landed the leg >= prob - 0.25; draw and
 "12" pooled over both sides; 1st half totals by average match goals; at least 3 games per side). No qualifying pair =
 no picks in that tier. Tennis / NBA legs carry no form data, so the mixed-sports path is off for strict tiers.
@@ -371,4 +371,9 @@ picks; Medium failed (Bristol City v Stoke 1st half over 0.5, EV -1.4%) -> Evert
 Wolves BTTS yes 1.77 = 3.03; Hard failed (Millwall v Portsmouth BTTS: Portsmouth 1/5; West Brom v Preston BTTS: West
 Brom 1/5 and model 47.7% < market 48.7%) -> Bristol City v Stoke BTTS yes 1.94 + Derby v Sheffield United BTTS no
 2.15 = 4.17; Extreme (13:40 version) failed (Swansea v QPR 1st half over 1.5: model 38.7% < market 41.2%) ->
-Benfica v Sporting 1st half over 1.5 2.53 + Blackpool v Bradford 1st half over 1.5 2.94 = 7.44.
+Benfica v Sporting 1st half over 1.5 2.53 + Blackpool v Bradford 1st half over 1.5 2.94 = 7.44. All six new legs
+re-checked at 13:5x with MODEL_TOL 0 and live prices: all pass.
+Dry run of the 2026-12-30 generator (run 2026-12-29 ~14:00 Tehran, prices a day early, 32 matches / 14 analysed):
+Double and Medium no picks; Hard Fulham v Arsenal BTTS yes 2.00 + Rangers v Dundee BTTS yes 2.17 = 4.34; Extreme Man
+United v Sunderland 1st half over 1.5 2.67 + Aston Villa v Liverpool under 2.5 2.94 = 7.85. The real run uses the
+09:30 UTC prices, so the picks will differ.

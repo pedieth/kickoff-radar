@@ -1,7 +1,7 @@
 // Crawlable /tips pages, rendered by the Pages worker (docs/_worker.js) from the published combo files.
 // Pure string templates: no fetching here, no combo building. The worker fetches at most two small JSON
 // files per request (the day and index.json) and caches the HTML at the edge.
-import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=16';
+import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=17';
 // v2 (2026-12-28): the record starts at Day 1 (FIRST_DAY); days before it are never listed; leg reason and odds source
 
 export const HOST = 'https://kickoff-radar.pages.dev';
@@ -158,7 +158,7 @@ function tierSection(t, graded) {
   const res = graded ? (t.result || tierResult(t.legs)) : 'pending';
   const chance = t.prob > 0 && t.prob <= 1 ? `<span class="cb-chance"><small>Chance</small><b>${pct(t.prob)}</b></span>` : '';
   const head = `<h2 class="tp-th">${esc(t.name)} accumulator${t.legs.length ? `: odds ${fx(t.total)}` : ''}</h2>`;
-  if (!t.legs.length) return `<section class="cb-panel tp-tier t-${esc(t.id)}">${head}${t.revised ? `<p class="cb-rev muted small">${esc(t.revised)}</p>` : ''}<p class="cb-none">${t.id === 'wild' ? 'No pair passed the Extreme checks that day.' : 'No picks fitted this odds range that day.'}</p></section>`;
+  if (!t.legs.length) return `<section class="cb-panel tp-tier t-${esc(t.id)}">${head}${t.revised ? `<p class="cb-rev muted small">${esc(t.revised)}</p>` : ''}<p class="cb-none">No pair passed the checks that day.</p></section>`;
   return `<section class="cb-panel tp-tier t-${esc(t.id)}">${head}
 <div class="cb-sum"><span class="cb-total"><small>Total odds</small><b>${fx(t.total)}</b></span>${chance}${res !== 'pending' ? `<span class="cb-tres r-${res}">${MARK[res]} ${WORD[res]}</span>` : ''}</div>
 <p class="cb-range"><span>${esc(t.range === 'total' ? rangeText(t, fx, ' to ') : `${rangeText(t, fx, ' to ')}, ${t.legs.length} pick${t.legs.length === 1 ? '' : 's'}`)}</span></p>

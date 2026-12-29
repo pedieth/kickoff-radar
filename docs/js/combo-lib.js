@@ -97,8 +97,8 @@ export function legSupport(l) {
   if (st?.home?.n >= FORM_MIN && st?.away?.n >= FORM_MIN) return formAgrees(l);
   return Number.isFinite(l?.model) && Number.isFinite(l?.market) && l.model >= l.market - MODEL_TOL;
 }
-/** Rounding allowance when comparing two chances (half a point). */
-export const MODEL_TOL = 0.005;
+/** Allowance when comparing the stats model with the market (0: the model must be at or above it). */
+export const MODEL_TOL = 0;
 /** v12/v13: a leg a strict tier may use (see TIERS comment); `support` = legSupport unless a backtest replaces it. */
 export function strictLegOk(l, t, support = legSupport) {
   if (!l || !inLegBand(l.odds, t)) return false;
