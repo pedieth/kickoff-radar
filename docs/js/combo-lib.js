@@ -4,7 +4,7 @@
 // The stats model is still computed (shown in reasons, used for the injury nudge) but no longer blended in:
 // on 2025-26 + 2026-27 football-data.co.uk (held out), 0.7/0.3 market/model hit 61.6% of legs and 27.9% of
 // combos; market only hit 63.7% and 31.9% (scripts/backtest/README.md).
-import { marketsFromXg, scoreGridXg, xgFromRatings } from './model.js?v=1';
+import { marketsFromXg, scoreGridXg, xgFromRatings } from './model.js?v=2';
 import { teamSim, parseSummary } from './today-lib.js?v=2';
 // combo-lib v5 (2026-12-27): NBA moneyline and tennis match winner legs (see combo-sports.js)
 // combo-lib v6 (2026-12-28): FIRST_DAY (the public record starts at Day 1), basis per leg, shared-match repair
@@ -43,6 +43,33 @@ export function fitsPattern(legs, pattern) {
   return a.length === b.length && a.every((k, i) => k === b[i]);
 }
 export const LEGS_PER_TIER = 2;
+
+// combo-lib v10 (2026-12-29, Pedi): legs may use ONLY these football markets. Everything else (Under 3.5 and other
+// lines, 1st half unders, over 0.5, draw no bet, NBA / tennis legs ...) is never picked.
+//   1X2 home / draw / away; double chance 1X, X2, 12; total goals over 1.5 / 2.5 / 3.5 and under 1.5 / 2.5;
+//   1st half over 0.5 / 1.5; both teams to score yes / no; handicap plus side +1.5 / +2.5 for home or away
+//   (AH:<line>:<side>, Polymarket spreads); 2nd half over 1.5 (H2OU, Polymarket) only in a match where both teams
+//   score and concede most of their recent goals after half-time (h2Ok).
+export const ALLOWED_MARKETS = new Set([
+  '1X2:H', '1X2:D', '1X2:A',
+  'DC:1X', 'DC:X2', 'DC:12',
+  'OU:1.5:O', 'OU:2.5:O', 'OU:3.5:O', 'OU:1.5:U', 'OU:2.5:U',
+  'H1OU:0.5:O', 'H1OU:1.5:O',
+  'BTTS:Y', 'BTTS:N',
+  'AH:1.5:H', 'AH:1.5:A', 'AH:2.5:H', 'AH:2.5:A',
+  'H2OU:1.5:O',
+]);
+export const marketAllowed = (key) => ALLOWED_MARKETS.has(String(key || ''));
+/** 2nd half over 1.5 gate (h2 = {home, away, h2h}, each {n games with a half-time score, goals, second}): either
+ *  both sides' recent games (at least H2_MIN_GAMES each) or their recent meetings (at least H2_MIN_H2H) put at least
+ *  H2_SHARE of all goals after half-time. */
+export const H2_SHARE = 0.6;
+export const H2_MIN_GAMES = 5;
+export const H2_MIN_H2H = 3;
+const h2Share = (x, min) => !!x && x.n >= min && x.goals > 0 && x.second / x.goals >= H2_SHARE - 1e-9;
+export const h2Form = (h2) => !!h2 && h2Share(h2.home, H2_MIN_GAMES) && h2Share(h2.away, H2_MIN_GAMES);
+export const h2Meet = (h2) => !!h2 && h2Share(h2.h2h, H2_MIN_H2H);
+export const h2Ok = (h2) => h2Form(h2) || h2Meet(h2);
 /** Calibration cells of the weekly learning step: per-leg odds bands (the pre-v7 tier bands, kept so
  *  docs/data/learned.json keeps its meaning). Not the tiers any more. */
 export const LEARN_BANDS = [
@@ -157,7 +184,7 @@ export function hash32(s) {
 }
 
 /* ---------- leg keys ---------- */
-// 1X2:H|D|A  DC:1X|X2|12  DNB:H|A  OU:<line>:O|U  H1OU:<line>:O|U  BTTS:Y|N
+// 1X2:H|D|A  DC:1X|X2|12  DNB:H|A  OU:<line>:O|U  H1OU:<line>:O|U  H2OU:<line>:O|U  BTTS:Y|N  AH:<line>:H|A (plus side)
 
 export function legLabel(key, home, away) {
   const [k, a, b] = key.split(':');
@@ -166,12 +193,14 @@ export function legLabel(key, home, away) {
   if (k === 'DNB') return `Draw no bet: ${a === 'H' ? home : away}`;
   if (k === 'OU') return `${b === 'O' ? 'Over' : 'Under'} ${a} goals`;
   if (k === 'H1OU') return `1st half ${b === 'O' ? 'over' : 'under'} ${a} goals`;
+  if (k === 'H2OU') return `2nd half ${b === 'O' ? 'over' : 'under'} ${a} goals`;
+  if (k === 'AH') return `${b === 'H' ? home : away} +${a} (handicap)`;
   if (k === 'BTTS') return `Both teams to score: ${a === 'Y' ? 'yes' : 'no'}`;
   if (k === 'BML' || k === 'TML') return `${a === 'H' ? home : away} to win`;
   return key;
 }
 
-export const marketName = (key) => ({ '1X2': 'Match result', DC: 'Double chance', DNB: 'Draw no bet', OU: 'Total goals', H1OU: '1st half goals', BTTS: 'Both teams to score', BML: 'Moneyline', TML: 'Match winner' }[key.split(':')[0]] || '');
+export const marketName = (key) => ({ '1X2': 'Match result', DC: 'Double chance', DNB: 'Draw no bet', OU: 'Total goals', H1OU: '1st half goals', H2OU: '2nd half goals', AH: 'Handicap', BTTS: 'Both teams to score', BML: 'Moneyline', TML: 'Match winner' }[key.split(':')[0]] || '');
 
 /** Probability of a leg from a marketsFromXg() result. */
 export function legProb(key, mk) {
@@ -180,8 +209,9 @@ export function legProb(key, mk) {
   if (k === 'DC') return a === '1X' ? mk.dc1x : a === 'X2' ? mk.dcx2 : mk.dc12;
   if (k === 'DNB') return a === 'H' ? mk.dnbHome : mk.dnbAway;
   if (k === 'BTTS') return a === 'Y' ? mk.btts : 1 - mk.btts;
-  if (k === 'OU' || k === 'H1OU') {
-    const p = (k === 'OU' ? mk.over : mk.over1h)[a];
+  if (k === 'AH') return (b === 'H' ? mk.ahHome : b === 'A' ? mk.ahAway : null)?.[a] ?? null;
+  if (k === 'OU' || k === 'H1OU' || k === 'H2OU') {
+    const p = (k === 'OU' ? mk.over : k === 'H1OU' ? mk.over1h : mk.over2h)?.[a];
     if (p == null) return null;
     return b === 'O' ? p : 1 - p;
   }
@@ -199,11 +229,16 @@ export function gradeLeg(key, ft, ht) {
   if (k === 'DNB') return h === a ? 'void' : res(x === 'H' ? h > a : a > h);
   if (k === 'BTTS') return res((h > 0 && a > 0) === (x === 'Y'));
   if (k === 'OU') return res((h + a > Number(x)) === (y === 'O'));
+  if (k === 'AH') return res(y === 'H' ? h + Number(x) > a : a + Number(x) > h);
   // NBA moneyline (overtime counts) and tennis match winner (ft = 1-0 to the winner): no draw, so a tie is unknown
   if (k === 'BML' || k === 'TML') return h === a ? null : res(x === 'H' ? h > a : a > h);
   if (k === 'H1OU') {
     if (!ht || !Number.isFinite(ht.h) || !Number.isFinite(ht.a)) return null;
     return res((ht.h + ht.a > Number(x)) === (y === 'O'));
+  }
+  if (k === 'H2OU') {
+    if (!ht || !Number.isFinite(ht.h) || !Number.isFinite(ht.a)) return null;
+    return res((h + a - ht.h - ht.a > Number(x)) === (y === 'O'));
   }
   return null;
 }
@@ -263,7 +298,8 @@ export function moveToward(key, mv) {
   if (k === 'DC') return a === '1X' ? -away : a === 'X2' ? -home : -draw;
   if (k === 'DNB') return a === 'H' ? home - away : away - home;
   if (k === 'OU') return b === 'O' ? mv.over : mv.under;
-  if (k === 'H1OU') return 0.5 * (b === 'O' ? mv.over : mv.under);
+  if (k === 'H1OU' || k === 'H2OU') return 0.5 * (b === 'O' ? mv.over : mv.under);
+  if (k === 'AH') return b === 'H' ? -away : -home;
   if (k === 'BTTS') return 0.5 * (a === 'Y' ? mv.over : mv.under);
   return 0;
 }
@@ -336,7 +372,7 @@ export function weatherNudge(key, wx) {
   if (!s) return 0;
   const n = Math.min(WX_MAX, 0.01 * s);
   const [k, a, b] = key.split(':');
-  if (k === 'OU' || k === 'H1OU') return b === 'O' ? -n : n;
+  if (k === 'OU' || k === 'H1OU' || k === 'H2OU') return b === 'O' ? -n : n;
   if (k === 'BTTS') return a === 'Y' ? -n : n;
   return 0;
 }
@@ -381,8 +417,14 @@ export function pmOffers(markets, home, away) {
       if (!side) continue;
       ml[side] = m.price;
       add(`1X2:${side}`, m.price);
-    } else if ((m.type === 'totals' || m.type === 'first_half_totals') && isHalfLine(m.line)) {
-      const k = m.type === 'totals' ? 'OU' : 'H1OU';
+    } else if (m.type === 'spreads' && (Math.abs(m.line) === 1.5 || Math.abs(m.line) === 2.5)) {
+      // "Leeds (-1.5)": first outcome = the team giving the goals; its "No" side = the other team +1.5
+      const fav = String(m.outcomes?.[0] ?? m.title).replace(/\s*\([^)]*\)\s*$/, '');
+      const sh = teamSim(fav, home), sa = teamSim(fav, away);
+      const favSide = sh > sa ? 'H' : sa > sh ? 'A' : null;
+      if (favSide) add(`AH:${Math.abs(m.line)}:${favSide === 'H' ? 'A' : 'H'}`, 1 - m.price);
+    } else if ((m.type === 'totals' || m.type === 'first_half_totals' || m.type === 'second_half_totals') && isHalfLine(m.line)) {
+      const k = m.type === 'totals' ? 'OU' : m.type === 'first_half_totals' ? 'H1OU' : 'H2OU';
       add(`${k}:${m.line}:O`, m.price); add(`${k}:${m.line}:U`, 1 - m.price);
       if (k === 'OU' && m.line === 2.5) over25 = m.price;
     } else if (m.type === 'both_teams_to_score') {
@@ -733,6 +775,8 @@ export function analyseMatch(ctx) {
 
   const legs = [];
   for (const [key, off] of offers) {
+    if (!marketAllowed(key)) continue;
+    if (key.startsWith('H2OU:') && !h2Ok(ctx.h2)) continue;
     const pM = legProb(key, mkt);
     if (pM == null) continue;
     const pS = model ? legProb(key, model) : null;
@@ -749,7 +793,7 @@ export function analyseMatch(ctx) {
       ev: p * off.odds - 1,
     });
   }
-  return { match: m, legs, st, inj, wx: ctx.weather || null, sharpSrc: src, ratingSrc: hasModel ? ratingSrc : null, xg: [fit.lambda, fit.mu] };
+  return { match: m, legs, st, inj, h2: ctx.h2 || null, wx: ctx.weather || null, sharpSrc: src, ratingSrc: hasModel ? ratingSrc : null, xg: [fit.lambda, fit.mu] };
 }
 
 /* ---------- reasons ---------- */
@@ -771,8 +815,8 @@ export function reasonFor(leg, a) {
     return `${label} in ${c(st.home)}/${st.home.n} ${m.home.short} and ${c(st.away)}/${st.away.n} ${m.away.short} games`;
   };
   if (k === '1X2' && x === 'D') bits.push(st?.h2h.n ? `${st.h2h.draws} draws in last ${st.h2h.n} meetings` : table());
-  else if (k === '1X2' || k === 'DNB' || (k === 'DC' && x !== '12')) {
-    const home = k === 'DC' ? x === '1X' : x === 'H';
+  else if (k === '1X2' || k === 'DNB' || k === 'AH' || (k === 'DC' && x !== '12')) {
+    const home = k === 'DC' ? x === '1X' : k === 'AH' ? y === 'H' : x === 'H';
     bits.push(form(home ? st?.home : st?.away, home ? m.home.short : m.away.short));
     bits.push(table());
   } else if (k === 'DC') bits.push(st?.h2h.n ? `${st.h2h.n - st.h2h.draws} of last ${st.h2h.n} meetings had a winner` : table());
@@ -780,7 +824,11 @@ export function reasonFor(leg, a) {
     const line = Number(x);
     bits.push(hits(`${y === 'O' ? 'Over' : 'Under'} ${x}`, (g) => (g.f + g.a > line) === (y === 'O')));
   } else if (k === 'BTTS') bits.push(hits(x === 'Y' ? 'Both scored' : 'A clean sheet', (g) => (g.f > 0 && g.a > 0) === (x === 'Y')));
-  else if (k === 'H1OU' && st?.home.n && st?.away.n) {
+  else if (k === 'H2OU' && a.h2) {
+    const s = (t) => `${Math.round((100 * t.second) / t.goals)}%`;
+    if (h2Form(a.h2)) bits.push(`2nd half goals: ${s(a.h2.home)} in ${m.home.short} games, ${s(a.h2.away)} in ${m.away.short} games`);
+    if (h2Meet(a.h2)) bits.push(`${s(a.h2.h2h)} of goals after half-time in last ${a.h2.h2h.n} meetings`);
+  } else if (k === 'H1OU' && st?.home.n && st?.away.n) {
     const g = (s) => ((s.gf + s.ga) / s.n).toFixed(1);
     bits.push(`${m.home.short} games avg ${g(st.home)} goals, ${m.away.short} ${g(st.away)}`);
   }
@@ -844,6 +892,8 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     const reliable = isReliable(a.match.league, sport);
     for (const l of a.legs) {
       if (!(l.odds > 1) || !Number.isFinite(l.prob)) continue;
+      if (!marketAllowed(l.key)) continue; // Pedi's market whitelist (v10)
+      if (l.key.startsWith('H2OU:') && !h2Ok(a.h2)) continue;
       all.push({ ...l, matchId: a.match.id, leagueOrder: a.match.league.order ?? 99, leagueKey: a.match.league.id || a.match.league.name, sport, reliable, a });
     }
   }

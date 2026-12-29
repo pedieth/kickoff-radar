@@ -1,7 +1,7 @@
 // Combo tab: today's Daily Combo (published once a day at 09:30 UTC = 13:00 Iran time) and every past combo, graded.
 // The daily GitHub Action commits each day to docs/data/combos/; this tab reads those files from GitHub
 // (no deploy needed) and only asks the worker when today's file isn't there yet.
-import { comboDay, dayLabel, tierResult, isLive, dayNumber, notPublished, rangeText, expectedLegs } from './combo-lib.js?v=10';
+import { comboDay, dayLabel, tierResult, isLive, dayNumber, notPublished, rangeText, expectedLegs } from './combo-lib.js?v=11';
 // v7 (2026-12-27): sport mark per pick (football, basketball, tennis)
 // v8 (2026-12-27): "Open page" link to the day's crawlable /tips/YYYY-MM-DD page (rich link previews when shared)
 // v9 (2026-12-28): the record starts at Day 1 (FIRST_DAY); each day row shows its day number; no days before it

@@ -122,38 +122,18 @@ test('learned nudge applies per sport x market x band cell and stays capped', ()
 const footA = (id, legs, lg = 'Serie B') => ({ match: { id, league: { id: lg, name: lg, order: 5 }, home: { name: `H${id}`, short: `H${id}` }, away: { name: `A${id}`, short: `A${id}` }, kickoff: T0 + 3600e3 }, legs: legs.map(([key, odds, prob]) => ({ key, odds, prob, ev: prob * odds - 1, market: prob, model: null, injury: 0, move: 0, weather: 0, learn: 0, reason: 'r' })) });
 const otherA = (id, sport, key, odds, prob) => ({ sport, match: { id, sport, league: { id: sport, name: sport === 'tennis' ? 'ATP Brisbane' : 'NBA', order: 2 }, home: { name: 'P1', short: 'P1' }, away: { name: 'P2', short: 'P2' }, kickoff: T0 + 7200e3, espnId: id.split(':')[1], path: sport === 'tennis' ? 'tennis/atp' : 'basketball/nba' }, legs: [{ key, odds, prob, ev: prob * odds - 1, market: prob, model: null, injury: 0, move: 0, weather: 0, learn: 0, reason: 'r', f: {} }] });
 
-test('tennis enters only in its backtested price bands (1.10-1.39, 1.70 up), paired with football by probability', () => {
+test('v10 whitelist (Pedi 2026-12-29): NBA and tennis legs are never picked, football fills the tier instead', () => {
   const an = [
     footA('f1', [['OU:1.5:O', 1.45, 0.70]], 700), footA('f2', [['OU:2.5:U', 1.46, 0.69]], 740),
     otherA('ten:1', 'tennis', 'TML:H', 1.36, 0.76),
-    otherA('ten:2', 'tennis', 'TML:H', 1.5, 0.68),
+    otherA('nba:1', 'basketball', 'BML:A', 2.5, 0.41),
   ];
   const tiers = L.selectCombo(an, { seed: 'x' });
-  const easy = tiers[0];
-  assert.deepEqual(easy.legs.map((l) => l.matchId).sort(), ['f1', 'ten:1']);
-  const ten = easy.legs.find((l) => l.matchId === 'ten:1');
-  assert.equal(ten.sport, 'tennis');
-  assert.equal(ten.market, 'Match winner');
-  assert.equal(ten.pick, 'P1 to win');
-  assert.ok(tiers.every((t) => t.legs.every((l) => l.matchId !== 'ten:2')), 'tennis at 1.50 (its weak band) never used');
+  assert.deepEqual(tiers[0].legs.map((l) => l.matchId).sort(), ['f1', 'f2']);
+  assert.ok(tiers.every((t) => t.legs.every((l) => !/^(ten|nba):/.test(l.matchId))));
+  assert.ok(!L.marketAllowed('TML:H') && !L.marketAllowed('BML:A'));
+  // the old per-sport bands stay (history pages, learning cells)
   assert.ok(!L.sportLegOk('tennis', 1.5) && L.sportLegOk('tennis', 1.36) && L.sportLegOk('tennis', 1.8));
-});
-
-test('NBA moneyline only at 2.00 and up (its backtested band), at most one leg per game, sharing with football by probability', () => {
-  const an = [
-    otherA('nba:1', 'basketball', 'BML:A', 2.5, 0.41),
-    otherA('nba:2', 'basketball', 'BML:A', 1.42, 0.7),
-    footA('f1', [['BTTS:N', 2.9, 0.36]], 700),
-    footA('f2', [['1X2:A', 2.8, 0.37]], 740),
-  ];
-  const tiers = L.selectCombo(an, { seed: 'x', tiers: [L.TIERS[3]] });
-  const wild = tiers.find((t) => t.id === 'wild');
-  assert.deepEqual(wild.legs.map((l) => l.matchId).sort(), ['f2', 'nba:1']);
-  const nba = wild.legs.find((l) => l.matchId === 'nba:1');
-  assert.equal(nba.sport, 'basketball');
-  assert.equal(nba.espnId, '1');
-  assert.ok(tiers.every((t) => t.legs.every((l) => l.matchId !== 'nba:2')));
-  assert.ok(L.sportAllowed('football', 'value') && !L.sportAllowed('tennis', 'value') && !L.sportAllowed('basketball', 'banker'));
   assert.ok(!L.sportLegOk('basketball', 1.42) && L.sportLegOk('basketball', 2.5) && L.sportLegOk('football', 1.42));
 });
 

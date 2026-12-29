@@ -100,11 +100,23 @@ export function marketsFromXg(lambda, mu) {
   const ht = [0, 0, 0];
   for (let a = 0; a <= MAX_GOALS; a++) for (let b = 0; b <= MAX_GOALS; b++) if (a + b < 3) ht[a + b] += h[a][b];
   const over1h = { '0.5': 1 - ht[0], '1.5': 1 - ht[0] - ht[1], '2.5': 1 - ht[0] - ht[1] - ht[2] };
+  // second half: the other 55% of the expected goals, same independent-grid approximation as the first half
+  const h2 = scoreGridXg(lambda * 0.55, mu * 0.55);
+  const t2 = [0, 0, 0];
+  for (let a = 0; a <= MAX_GOALS; a++) for (let b = 0; b <= MAX_GOALS; b++) if (a + b < 3) t2[a + b] += h2[a][b];
+  const over2h = { '0.5': 1 - t2[0], '1.5': 1 - t2[0] - t2[1], '2.5': 1 - t2[0] - t2[1] - t2[2] };
+  // handicap plus side: P(home +N.5 wins) = P(away wins by N or fewer), and the other way round
+  const ahHome = {}, ahAway = {};
+  for (const n of [1, 2]) {
+    let hh = 0, aa = 0;
+    for (let a = 0; a <= MAX_GOALS; a++) for (let b = 0; b <= MAX_GOALS; b++) { if (b - a <= n) hh += g[a][b]; if (a - b <= n) aa += g[a][b]; }
+    ahHome[`${n}.5`] = hh; ahAway[`${n}.5`] = aa;
+  }
   return {
     home, draw, away,
     dc1x: home + draw, dcx2: draw + away, dc12: home + away,
     dnbHome: home / (home + away), dnbAway: away / (home + away),
-    btts, over, over1h, xgHome: lambda, xgAway: mu,
+    btts, over, over1h, over2h, ahHome, ahAway, xgHome: lambda, xgAway: mu,
   };
 }
 
