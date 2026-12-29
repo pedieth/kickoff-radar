@@ -271,3 +271,7 @@ both sides' last games put at least 60% of goals after half-time, or their meeti
 sides' current games put at least 50% there (H2H never overrides current form). `ALLOWED_MARKETS` in combo-lib.js;
 NBA and tennis legs are no longer used. Spreads and 2nd half have no price history in these files, so the backtest
 below covers the other markets only.
+
+## Working principle (Pedi 2026-12-29)
+- Each lost leg gets a one-line post-mortem (which signal failed). Group misses by shared cause, fix the cause, try a different angle next.
+- Keep it lean: keep only factors that measurably raise hit rate; remove noise. Focus on the main drivers.
