@@ -1,0 +1,17 @@
+# Combo lessons (mistake review)
+
+## Cause tally (update daily)
+- BTTS yes leg on form-only edge, model far above market (model 61-67% vs market 52-59%): 3 losses (12-29)
+- BTTS no leg lost, 2-2 (market-neutral, no edge): 1
+- Same match in two tiers (Everton-Man City in Double and Medium): 1 leg lost twice (0-0)
+- Market lock (all four tiers 1 market pair) before v15: 12-29 tiers were H1 goals, BTTS, BTTS, H1 goals
+
+## Tier/market tally
+Day 1 (12-29): legs 3/8, combos 1/4. Double 1/2 (H1 over 0.5 x2), Medium 0/2 BTTS, Hard 0/2 BTTS, Extreme 2/2 H1 goals (won).
+
+## Lost legs
+- 12-29 Double Everton-Man City, H1 over 0.5 goals, 1.33, ours 75% vs market 75%, 0-0: high-probability leg, plain variance
+- 12-29 Medium Watford-Wolves BTTS yes 1.77, ours 67% vs market 56%, 0-0: model overrates form, ev ~0 so edge was only the model
+- 12-29 Medium Everton-Man City BTTS yes 1.71, ours 62% vs market 59%, 0-0: same match as Double, correlated with it
+- 12-29 Hard Bristol-Stoke BTTS yes 1.94, ours 61% vs market 52%, 0-3: model over market gap
+- 12-29 Hard Derby-Sheffield Utd BTTS no 1.94? 2.15, ours 47% = market, 2-2: no edge at all, forced pick

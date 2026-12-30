@@ -397,3 +397,7 @@ analysed, no widening): Double level 4: Man United v Sunderland 1st half over 0.
 2.5 1.55 = 2.11; Medium level 3: Crystal Palace v Bournemouth BTTS yes 1.65 + Kilmarnock v Falkirk X2 1.70 = 2.81;
 Hard strict: Fulham v Arsenal BTTS yes 2.00 + Rangers v Dundee BTTS yes 2.17 = 4.34; Extreme level 3: Dundee United v
 Celtic BTTS no 2.78 + Aston Villa v Liverpool under 2.5 2.99 = 8.31. The real run uses the 09:30 UTC prices.
+
+## 2026-12-30 run
+- Attempt (candidate, not shipped): shrink BTTS model prob toward market when model-market gap > 8pts (day-1 cause: 3 of 5 losses). No BTTS odds history in bt-data to held-out test, so not shipped blind; revisit when 30+ graded BTTS legs exist in combos index. v15 already removes market lock and same-match reuse risk.
+- Actions all green, site 200 on /, /api/combo, /tips/today, /sitemap.xml.
