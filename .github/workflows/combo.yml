@@ -7,6 +7,9 @@ on:
   schedule:
     - cron: '30 9 * * *'
     - cron: '0 3 * * *'
+    # grading backups (GitHub dropped the 03:00 run on 2026-12-30)
+    - cron: '40 3 * * *'
+    - cron: '25 4 * * *'
     # backups: GitHub sometimes drops a scheduled run (none fired on 2026-12-28); publishing is once per day, so these
     # only publish if the 09:30 run never happened
     - cron: '41 10 * * *'
