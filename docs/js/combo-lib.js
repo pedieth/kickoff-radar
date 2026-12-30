@@ -77,7 +77,7 @@ export function formAgrees(l, slack = FORM_SLACK) {
   const pooled = (test) => (st.home.scores.filter(test).length + st.away.scores.filter(test).length) / (st.home.scores.length + st.away.scores.length) >= need - 1e-9;
   const side = (home, test) => share(home ? st.home : st.away, test) >= need - 1e-9;
   if (k === 'OU') { const line = Number(x); return both((g) => (g.f + g.a > line) === (y === 'O')); }
-  if (k === 'BTTS') return both((g) => (g.f > 0 && g.a > 0) === (x === 'Y'));
+  if (k === 'BTTS') return bttsAgrees(st, x === 'Y', l.prob, slack);
   if (k === 'H1OU') {
     const avg = (s) => (s.gf + s.ga) / s.n;
     const cut = Math.max(0, slack - FORM_SLACK) * 2; // relaxed form gate: 0.2 goals lower per 10 pts of extra slack
@@ -91,6 +91,22 @@ export function formAgrees(l, slack = FORM_SLACK) {
   if (k === 'AH') { const line = Number(x); return side(y === 'H', (g) => g.f - g.a > -line); }
   if (k === 'H2OU') return true;
   return false;
+}
+/** v15 (owner 2026-12-30: BTTS stays allowed but must be picked more precisely). Both teams to score needs:
+ *  share of each side's recent games that landed it >= chance - slack x BTTS_TIGHT (half the usual slack), and
+ *  yes: each side scored in AND conceded in >= BTTS_SIDE of its recent games;
+ *  no: at least one side failed to score or kept a clean sheet in >= BTTS_SIDE of its recent games.
+ *  BTTS_SIDE drops by the extra slack a relaxed level allows. */
+export const BTTS_TIGHT = 0.5;
+export const BTTS_SIDE = 0.6;
+export function bttsAgrees(st, yes, prob, slack = FORM_SLACK) {
+  const share = (s, test) => s.scores.filter(test).length / s.scores.length;
+  const need = prob - slack * BTTS_TIGHT;
+  const hit = (g) => (g.f > 0 && g.a > 0) === yes;
+  if (!(share(st.home, hit) >= need - 1e-9 && share(st.away, hit) >= need - 1e-9)) return false;
+  const side = BTTS_SIDE - Math.max(0, slack - FORM_SLACK);
+  if (yes) return [st.home, st.away].every((s) => share(s, (g) => g.f > 0) >= side - 1e-9 && share(s, (g) => g.a > 0) >= side - 1e-9);
+  return [st.home, st.away].some((s) => share(s, (g) => g.f === 0 || g.a === 0) >= side - 1e-9);
 }
 /** v12/v13: a real reason behind a leg besides its price: recent form that agrees with it (formAgrees), or, when a
  *  side has too little form data, a stats model at or above the market. */
@@ -1096,7 +1112,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
   }
   all.sort(legOrder(seed));
   others.sort(legOrder(seed));
-  const used = new Set();
+  const used = new Set(), usedFam = new Set();
   return tiers.map((t) => {
     const n = Math.max(1, perTier);
     let got = null, pat = false;
@@ -1113,8 +1129,8 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     for (let step = 0; step < QUALITY_STEPS && !got; step++) {
       if (t.strict && !STRICT_STEPS.includes(step)) continue;
       const pool = footPool(step);
-      got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, step >= NEAREST_FROM, by)
-        || bestSet(pool, t, n, seed, step >= NEAREST_FROM, by);
+      got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, step >= NEAREST_FROM, by, null, null, usedFam)
+        || bestSet(pool, t, n, seed, step >= NEAREST_FROM, by, null, null, usedFam);
       if (got) got.step = step;
     }
     // v14: a strict tier with no strict pair falls back level by level (reliable leagues first inside each level)
@@ -1122,7 +1138,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
       for (const lv of RELAX_LEVELS) {
         const base = tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && l.ev <= maxEv && relaxedLegOk(l, t, lv, support));
         for (const pool of [base.filter((l) => l.reliable), base]) {
-          got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, false, by) || bestSet(pool, t, n, seed, false, by);
+          got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, false, by, null, null, usedFam) || bestSet(pool, t, n, seed, false, by, null, null, usedFam);
           if (got) break;
         }
         if (got) { got.step = lv; break; }
@@ -1145,7 +1161,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
       }
     }
     const picks = got ? got.legs : [];
-    for (const l of picks) used.add(l.matchId);
+    for (const l of picks) { used.add(l.matchId); usedFam.add(fam(l.key)); }
     const step = got ? got.step : null;
     const relaxed = t.strict && step >= 3;
     const strictOk = (l) => legPasses(l, 0, maxEv) && strictLegOk(l, t, support);
@@ -1195,7 +1211,7 @@ export function fairPmLegs(all, w, seed) {
 
 /** Best set of n legs from n different matches (n = 1 or 2): highest joint probability with the total in range;
  *  `nearest` = ignore the range and take the set whose total is closest to it. Null when none. */
-function bestSet(pool, t, n, seed, nearest, by, pattern = null, need = null) {
+function bestSet(pool, t, n, seed, nearest, by, pattern = null, need = null, usedFam = NO_FAM) {
   const cand = pool.slice(0, POOL_CAP);
   const dist = (tot) => (tot < t.lo ? t.lo - tot : tot > t.hi ? tot - t.hi : 0);
   let best = null;
@@ -1207,6 +1223,7 @@ function bestSet(pool, t, n, seed, nearest, by, pattern = null, need = null) {
     const s = {
       legs, d: nearest ? dist(tot) : 0, p: legs.reduce((p, l) => p * l.prob, 1), ev: legs.reduce((p, l) => p * l.prob, 1) * tot - 1,
       lg: new Set(legs.map((l) => l.leagueKey)).size, ko: new Set(legs.map((l) => l.a.match.kickoff)).size,
+      mk: new Set(legs.map((l) => fam(l.key))).size, fresh: legs.filter((l) => !usedFam.has(fam(l.key))).length,
       h: hash32(`${seed}|${t.id}|${legs.map((l) => `${l.matchId}|${l.key}`).sort().join(',')}`),
     };
     if (!best || better(s, best, by)) best = s;
@@ -1221,8 +1238,14 @@ function bestSet(pool, t, n, seed, nearest, by, pattern = null, need = null) {
   return best ? { legs: best.legs, p: best.p, ev: best.ev } : null;
 }
 
+/** v15 (owner 2026-12-30: never lock onto one market): market family of a leg key (BTTS, OU, H1OU, 1X2, ...). */
+export const fam = (key) => String(key).split(':')[0];
+const NO_FAM = new Set();
 function better(x, y, by) {
   if (Math.abs(x.d - y.d) > 1e-9) return x.d < y.d;
+  // v15: a pair from two different markets beats a same-market pair; then legs in markets earlier tiers did not use
+  if ((x.mk || 0) !== (y.mk || 0)) return x.mk > y.mk;
+  if ((x.fresh || 0) !== (y.fresh || 0)) return x.fresh > y.fresh;
   if (by === 'ev' && Math.abs(x.ev - y.ev) > 0.01) return x.ev > y.ev;
   if (Math.abs(x.p - y.p) > 2 * P_TIE * Math.max(x.p, y.p)) return x.p > y.p; // joint chances within 1% (relative) tie
   if (Math.abs(x.ev - y.ev) > 1e-9) return x.ev > y.ev;

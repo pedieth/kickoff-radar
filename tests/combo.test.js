@@ -932,8 +932,10 @@ test('Extreme v12: safest supported pair in band, any market, no forced draw, pr
   }
   assert.ok(!x.legs.some((l) => l.key === '1X2:D'), 'no forced draw');
   // a draw is fine when it is the best qualifying leg
-  const d = X(xSlate(6, { bonus: (i, k) => (k === '1X2:D' ? 0.06 : 0) }));
-  assert.ok(d.legs.some((l) => l.key === '1X2:D'));
+  // v15: a pair is two different markets when one qualifies (1X2:D and 1X2:A are both match-result legs)
+  const d = X(xSlate(6, { bonus: (i, k) => (k === '1X2:D' ? 0.1 : k === 'BTTS:Y' ? 0.04 : 0) }));
+  assert.ok(d.legs.some((l) => l.key === '1X2:D'), d.legs.map((l) => l.key).join());
+  assert.equal(new Set(d.legs.map((l) => L.fam(l.key))).size, 2);
 });
 
 test('Extreme v12: no short-priced filler next to a long leg; out-of-band pairs give no picks', () => {
@@ -1023,8 +1025,9 @@ test('Hard: the grid-over-rated 1st-half leg no longer wins the pair; published 
   assert.equal(t.legs.length, 2);
   assert.ok(t.total >= 4 && t.total <= 6, `total ${t.total}`);
   assert.ok(!t.legs.some((l) => l.key === 'H1OU:1.5:O'), t.legs.map((l) => l.key).join());
-  assert.deepEqual(t.legs.map((l) => l.key), ['BTTS:Y', 'BTTS:Y']); // 2.02 x 2.02 = 4.08, the safest pair at market prices
-  for (const l of t.legs) near(l.prob, Math.round(1000 / 2.02) / 1000, 1e-9);
+  // v15: a pair from two different markets beats a same-market pair (was BTTS:Y x2 at 2.02 each)
+  assert.equal(new Set(t.legs.map((l) => l.key.split(':')[0])).size, 2, t.legs.map((l) => l.key).join());
+  for (const l of t.legs.filter((x) => x.key === 'BTTS:Y')) near(l.prob, Math.round(1000 / 2.02) / 1000, 1e-9);
   // the same slate without the rule (as before v9) picks the over-rated 1st-half legs
   const old = L.selectCombo(hardSlate(6), { seed: 's', tiers: [{ ...hard, fairPm: 0 }] })[0];
   assert.ok(old.legs.some((l) => l.key === 'H1OU:1.5:O'), old.legs.map((l) => l.key).join());
@@ -1145,7 +1148,8 @@ test('v14: fallback order - price 3% (level 3), model 2 pts (4), form (5); contr
   const two = { ...SCORES, scores: [{ f: 2, a: 1 }, { f: 1, a: 1 }, { f: 2, a: 0 }, { f: 1, a: 0 }, { f: 0, a: 0 }, { f: 3, a: 0 }] };
   const btts = { key: 'BTTS:Y', odds: 1.62, prob: 0.6, market: 0.6, model: null, move: 0, ev: 0.6 * 1.62 - 1, a: { st: { home: two, away: two } } };
   const tv = L.TIERS[1];
-  assert.ok(!L.relaxedLegOk(btts, tv, 4) && L.relaxedLegOk(btts, tv, 5), 'form 33% vs chance 60%: level 5');
+  // v15: BTTS form is read at half the slack, so 33% vs 60% now fails every form level (was level 5)
+  assert.ok(!L.relaxedLegOk(btts, tv, 4) && !L.relaxedLegOk(btts, tv, 5) && !L.relaxedLegOk(btts, tv, 6), 'form 33% vs chance 60%: BTTS never');
   const none = { ...btts, a: { st: { home: { ...two, scores: two.scores.map(() => ({ f: 1, a: 0 })) }, away: two } } };
   assert.ok(!L.relaxedLegOk(none, tv, 7), 'BTTS 0 of 6: clear contrary evidence');
 });
@@ -1184,4 +1188,22 @@ test('v14 gatherCombo: a day with too few matches before 06:00 Iran widens once 
   // a full day never widens
   globalThis.fetch = upstream();
   assert.equal((await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS })).stats.widened, undefined);
+});
+
+/* ---------- v15 (2026-12-30, Pedi): never lock onto one market; BTTS picked more precisely ---------- */
+
+test('v15: two different markets in a pair when one qualifies; later tiers prefer markets earlier tiers did not use', () => {
+  const out = L.selectCombo(daySlate({ st: ST2 }), { seed: '2027-01-05' });
+  // Extreme's 2.40-3.40 band only holds match-result legs on this slate, so a same-market pair is all it has
+  for (const t of out.filter((x) => x.id !== 'wild')) if (t.legs.length === 2) assert.equal(new Set(t.legs.map((l) => L.fam(l.key))).size, 2, `${t.id}: ${t.legs.map((l) => l.key).join()}`);
+});
+
+test('v15: BTTS needs both sides scoring and conceding regularly (yes) or one side with clean sheets / blanks (no)', () => {
+  const S = (scores) => ({ n: scores.length, scores });
+  const good = S([{ f: 2, a: 1 }, { f: 1, a: 1 }, { f: 2, a: 2 }, { f: 1, a: 0 }, { f: 3, a: 1 }]);
+  const blank = S([{ f: 0, a: 1 }, { f: 2, a: 1 }, { f: 0, a: 0 }, { f: 1, a: 2 }, { f: 0, a: 3 }]);
+  assert.ok(L.bttsAgrees({ home: good, away: good }, true, 0.6));
+  assert.ok(!L.bttsAgrees({ home: good, away: blank }, true, 0.55), 'away fails to score in 3 of 5');
+  assert.ok(L.bttsAgrees({ home: blank, away: blank }, false, 0.45));
+  assert.ok(!L.bttsAgrees({ home: good, away: good }, false, 0.45));
 });

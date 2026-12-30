@@ -13,7 +13,7 @@
 // Every endpoint is edge-cached; the app falls back to calling Polymarket/ESPN directly if one fails.
 
 import { fetchFplSlim } from './js/combo-sources.js?v=7';
-import { comboDay, isLive, notPublished } from './js/combo-lib.js?v=19';
+import { comboDay, isLive, notPublished } from './js/combo-lib.js?v=20';
 import { DATE_RE, GUIDES, INDEXNOW_KEY, validDate, renderDay, renderNotYet, renderRecord, renderGuide, renderNotFound, renderSitemap, robotsTxt } from './js/tips-pages.js?v=14';
 
 const HOST = 'https://kickoff-radar.pages.dev';

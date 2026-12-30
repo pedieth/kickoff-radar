@@ -119,3 +119,7 @@ MIT
 ---
 
 Built by [@pk](https://farcaster.xyz/pk) · [pedieth](https://github.com/pedieth) · [@Pedi_eth](https://x.com/Pedi_eth)
+
+### Combo v15 (2026-12-30, owner): no market lock, tighter BTTS
+- A tier's two legs come from two different markets whenever such a pair qualifies; later tiers prefer markets the earlier tiers did not use.
+- Both teams to score stays allowed but is read more strictly: form at half the usual slack, and for "yes" each side scored and conceded in at least 60% of its recent games; for "no" one side failed to score or kept a clean sheet in at least 60%.
