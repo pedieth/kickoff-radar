@@ -15,3 +15,4 @@ Day 1 (12-29): legs 3/8, combos 1/4. Double 1/2 (H1 over 0.5 x2), Medium 0/2 BTT
 - 12-29 Medium Everton-Man City BTTS yes 1.71, ours 62% vs market 59%, 0-0: same match as Double, correlated with it
 - 12-29 Hard Bristol-Stoke BTTS yes 1.94, ours 61% vs market 52%, 0-3: model over market gap
 - 12-29 Hard Derby-Sheffield Utd BTTS no 1.94? 2.15, ours 47% = market, 2-2: no edge at all, forced pick
+- 12-30 Medium repeated Double's exact leg (St Johnstone-Hearts Over 2.5 @1.55): selection only avoided used matches, not used picks. Fix v16: the identical pick (match + market key) is never in two tiers (hard rule, tested); same match with another pick is allowed. Medium leg replaced same day by Tijuana-Juarez BTTS yes 1.80 (total 3.06)
