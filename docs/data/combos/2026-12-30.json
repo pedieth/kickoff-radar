@@ -82,32 +82,6 @@
    "range": "total",
    "legs": [
     {
-     "matchId": "401878291",
-     "league": "Scottish Premiership",
-     "home": "St Johnstone",
-     "away": "Heart of Midlothian",
-     "homeShort": "St Johnstone",
-     "awayShort": "Heart of Midlothian",
-     "kickoff": 1798659900000,
-     "key": "OU:2.5:O",
-     "market": "Total goals",
-     "pick": "Over 2.5 goals",
-     "odds": 1.55,
-     "src": "Polymarket",
-     "prob": 0.644,
-     "ev": -0.001,
-     "reason": "Over 2.5 in 5/5 St Johnstone and 2/5 Heart of Midlothian games · market 64%, model 65% · relaxed: price 0.1% under fair",
-     "basis": "Betfair Exchange",
-     "sig": {
-      "market": 0.644,
-      "injury": 0,
-      "weather": 0,
-      "line": 0,
-      "learn": 0
-     },
-     "result": "pending"
-    },
-    {
      "matchId": "401878293",
      "league": "Scottish Premiership",
      "home": "Kilmarnock",
@@ -132,13 +106,39 @@
       "learn": 0
      },
      "result": "pending"
+    },
+    {
+     "matchId": "401945608",
+     "league": "Club Friendly",
+     "home": "Tijuana",
+     "away": "FC Juárez",
+     "homeShort": "Tijuana",
+     "awayShort": "Juárez",
+     "kickoff": 1798653600000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.8,
+     "src": "Polymarket",
+     "prob": 0.572,
+     "ev": 0.031,
+     "reason": "Both scored in 2/5 Tijuana and 4/5 Juárez games · market 57%, model 59% · relaxed: recent form mixed, smaller league",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.572,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "result": "pending"
     }
    ],
-   "total": 2.64,
-   "prob": 0.374,
+   "total": 3.06,
+   "prob": 0.332,
    "short": 0,
-   "quality": 3,
-   "relaxed": "Relaxed: price up to 3% under the fair chance (normal bookmaker margin)",
+   "quality": 5,
+   "relaxed": "Relaxed: price, model and recent-form checks loosened (nothing clearly against the picks)",
    "result": "pending"
   },
   {
