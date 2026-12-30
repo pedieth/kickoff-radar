@@ -1093,6 +1093,7 @@ const RELAX_NOTE = ['', 'thin day: price or line check relaxed', 'thin day: smal
  * probability wins (the safest way to reach the tier's odds); within P_TIE of it the higher edge, then two
  * competitions, then two kick-off times, then the daily seed. Tiers go Double to Extreme; a match another tier already
  * uses is taken only when no pair of unused matches exists at that quality step (never twice in one tier).
+ * v16 hard rule: the identical pick (same match + same market key) is never used in two tiers of one day.
  * Each tier reports the step it used (`quality`, 0 = every check) and `short` (legs missing; 0 when full).
  */
 export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS, support = legSupport, relax = true } = {}) {
@@ -1112,9 +1113,16 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
   }
   all.sort(legOrder(seed));
   others.sort(legOrder(seed));
+  const allLegs = all, otherLegs = others;
   const used = new Set(), usedFam = new Set();
+  // v16 (owner 2026-12-30, permanent hard rule): the identical pick (same match + same market key, i.e. same market,
+  // line and selection) never appears in two tiers of one day. The same match with a different pick stays allowed.
+  const usedLeg = new Set();
+  const legId = (l) => `${l.matchId}|${l.key}`;
   return tiers.map((t) => {
     const n = Math.max(1, perTier);
+    const all = allLegs.filter((l) => !usedLeg.has(legId(l)));
+    const others = otherLegs.filter((l) => !usedLeg.has(legId(l)));
     let got = null, pat = false;
     if (t.pattern && n === t.pattern.length) {
       for (let step = 0; step < PATTERN_STEPS && !got; step++) {
@@ -1161,7 +1169,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
       }
     }
     const picks = got ? got.legs : [];
-    for (const l of picks) { used.add(l.matchId); usedFam.add(fam(l.key)); }
+    for (const l of picks) { used.add(l.matchId); usedFam.add(fam(l.key)); usedLeg.add(legId(l)); }
     const step = got ? got.step : null;
     const relaxed = t.strict && step >= 3;
     const strictOk = (l) => legPasses(l, 0, maxEv) && strictLegOk(l, t, support);

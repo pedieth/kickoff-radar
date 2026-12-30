@@ -1207,3 +1207,32 @@ test('v15: BTTS needs both sides scoring and conceding regularly (yes) or one si
   assert.ok(L.bttsAgrees({ home: blank, away: blank }, false, 0.45));
   assert.ok(!L.bttsAgrees({ home: good, away: good }, false, 0.45));
 });
+
+/* ---------- v16 (2026-12-30, Pedi, permanent): never the identical pick in two tiers ---------- */
+
+const pickIds = (out) => out.flatMap((t) => t.legs.map((l) => `${l.matchId}|${l.key}`));
+
+test('v16: the 2026-12-30 case - a leg that fits Double and Medium (Over 2.5 @1.55) is used in one tier only', () => {
+  // three matches; St Johnstone v Hearts' Over 2.5 at 1.55 is the strongest leg and fits both bands (1.30-1.62, 1.40-2.10)
+  // (the other legs of that match sit outside both bands, so before v16 Medium had to repeat it)
+  const s = daySlate({ n: 3, st: ST2, under: () => 0.015 });
+  const sj = s[1];
+  sj.legs = sj.legs.map((l) => (l.key === 'OU:2.5:O' ? { ...l, odds: 1.55, prob: 0.66, market: 0.66, ev: 0.66 * 1.55 - 1 }
+    : l.odds < 2.1 ? { ...l, odds: 1.2, prob: 0.82, market: 0.82, ev: 0.82 * 1.2 - 1 } : l));
+  for (const a of s.filter((x) => x !== sj)) a.legs = a.legs.map((l) => (l.key === 'OU:2.5:O' ? { ...l, odds: 2.6, prob: 0.38, market: 0.38, ev: 0.38 * 2.6 - 1 } : l));
+  const out = L.selectCombo(s, { seed: '2026-12-30', tiers: [L.TIERS[0], L.TIERS[1]] });
+  const ids = pickIds(out);
+  assert.ok(ids.filter((x) => x === `${sj.match.id}|OU:2.5:O`).length <= 1);
+  assert.equal(new Set(ids).size, ids.length, `identical pick in two tiers: ${ids.join(' ')}`);
+  // the same match with a different pick is still allowed
+  assert.ok(out.every((t) => t.legs.length === 2));
+});
+
+test('v16: no identical pick across tiers on any slate (thin and full days, all 4 tiers)', () => {
+  for (let k = 0; k < 120; k++) {
+    const r = (x) => (hash(`v16|${k}|${x}`) % 100) / 100;
+    const out = L.selectCombo(daySlate({ n: 2 + (k % 10), under: (i, key) => r(`${i}${key}`) * 0.04 - 0.01, st: k % 2 ? ST2 : null }), { seed: `v16-${k}` });
+    const ids = pickIds(out);
+    assert.equal(new Set(ids).size, ids.length, `day ${k}: ${ids.join(' ')}`);
+  }
+});
