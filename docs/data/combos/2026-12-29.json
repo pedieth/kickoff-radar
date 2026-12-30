@@ -38,7 +38,9 @@
       "line": -0.002,
       "learn": 0
      },
-     "result": "pending"
+     "result": "won",
+     "score": "0-5",
+     "ht": "0-3"
     },
     {
      "matchId": "401879192",
@@ -64,14 +66,16 @@
       "line": 0,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "0-0",
+     "ht": "0-0"
     }
    ],
    "total": 1.97,
    "prob": 0.498,
    "short": 0,
    "quality": 0,
-   "result": "pending"
+   "result": "lost"
   },
   {
    "id": "value",
@@ -104,7 +108,9 @@
       "line": 0.001,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "0-0",
+     "ht": "0-0"
     },
     {
      "matchId": "401879192",
@@ -130,14 +136,16 @@
       "line": 0,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "0-0",
+     "ht": "0-0"
     }
    ],
    "total": 3.03,
    "prob": 0.332,
    "short": 0,
    "quality": 0,
-   "result": "pending",
+   "result": "lost",
    "revised": "Medium replaced 13:50 Tehran by owner request (new rule: price at or above fair chance, model and recent form agree)"
   },
   {
@@ -171,7 +179,9 @@
       "line": -0.002,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "0-3",
+     "ht": "0-0"
     },
     {
      "matchId": "401879674",
@@ -197,14 +207,16 @@
       "line": 0.001,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "2-2",
+     "ht": "2-0"
     }
    ],
    "total": 4.17,
    "prob": 0.239,
    "short": 0,
    "quality": 0,
-   "result": "pending",
+   "result": "lost",
    "revised": "Hard replaced 13:50 Tehran by owner request (new rule: price at or above fair chance, model and recent form agree)"
   },
   {
@@ -238,7 +250,9 @@
       "line": 0.003,
       "learn": 0
      },
-     "result": "pending"
+     "result": "won",
+     "score": "0-3",
+     "ht": "0-2"
     },
     {
      "matchId": "401885350",
@@ -264,14 +278,16 @@
       "line": 0,
       "learn": 0
      },
-     "result": "pending"
+     "result": "won",
+     "score": "3-1",
+     "ht": "2-1"
     }
    ],
    "total": 7.44,
    "prob": 0.153,
    "short": 0,
    "quality": 2,
-   "result": "pending",
+   "result": "won",
    "revised": "Extreme replaced 13:40 Tehran, then again 13:50 Tehran by owner request (new rule: price at or above fair chance, model and recent form agree)"
   }
  ],
