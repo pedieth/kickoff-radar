@@ -38,7 +38,9 @@
       "line": 0.003,
       "learn": 0
      },
-     "result": "pending"
+     "result": "won",
+     "score": "2-0",
+     "ht": "1-0"
     },
     {
      "matchId": "401878291",
@@ -64,7 +66,9 @@
       "line": 0,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "0-0",
+     "ht": "0-0"
     }
    ],
    "total": 2.14,
@@ -72,7 +76,7 @@
    "short": 0,
    "quality": 4,
    "relaxed": "Relaxed: price up to 3% under fair, stats model within 2 pts of the market",
-   "result": "pending"
+   "result": "lost"
   },
   {
    "id": "value",
@@ -105,7 +109,9 @@
       "line": 0.02,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "2-1",
+     "ht": "2-0"
     },
     {
      "matchId": "401945608",
@@ -131,7 +137,7 @@
       "line": 0,
       "learn": 0
      },
-     "result": "pending"
+     "result": "void"
     }
    ],
    "total": 3.06,
@@ -139,7 +145,7 @@
    "short": 0,
    "quality": 5,
    "relaxed": "Relaxed: price, model and recent-form checks loosened (nothing clearly against the picks)",
-   "result": "pending"
+   "result": "lost"
   },
   {
    "id": "bold",
@@ -172,7 +178,9 @@
       "line": 0,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "0-0",
+     "ht": "0-0"
     },
     {
      "matchId": "401878296",
@@ -198,14 +206,16 @@
       "line": -0.002,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "1-1",
+     "ht": "1-1"
     }
    ],
    "total": 5.73,
    "prob": 0.175,
    "short": 0,
    "quality": 0,
-   "result": "pending"
+   "result": "lost"
   },
   {
    "id": "wild",
@@ -238,7 +248,9 @@
       "line": 0,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "2-1",
+     "ht": "2-0"
     },
     {
      "matchId": "401878295",
@@ -264,7 +276,9 @@
       "line": 0.01,
       "learn": 0
      },
-     "result": "pending"
+     "result": "lost",
+     "score": "1-2",
+     "ht": "1-1"
     }
    ],
    "total": 8.3,
@@ -272,7 +286,7 @@
    "short": 0,
    "quality": 3,
    "relaxed": "Relaxed: price up to 3% under the fair chance (normal bookmaker margin)",
-   "result": "pending"
+   "result": "lost"
   }
  ],
  "stats": {
