@@ -4,6 +4,8 @@
 //   node scripts/combo-grade.mjs [--dir docs/data/combos] [--check] [--wait-file f] [--horizon-min 240]
 //   --check      : fetch nothing, write nothing; exit 0 if a pending leg is due within the horizon, else exit 3
 //   --wait-file f: write how many seconds the watcher should sleep before the next try (0 = stop watching)
+//   --recheck-voids [days]: also re-check void football legs of the last `days` days (default 7; 'all' = every live
+//                  day) against every source and correct those a final score shows were played (v19)
 // A leg that is due but not final yet (long stoppage, ESPN lag) is re-checked every POLL; one that is due more than
 // STALE after its check time is left to the 30-minute schedule (and voided after four days by gradeDay).
 import { readFile, readdir, writeFile } from 'node:fs/promises';
@@ -63,7 +65,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(why || 'nothing pending inside the horizon');
     process.exit(why ? 0 : 3);
   }
-  const { days, changed } = await gradeAll({ dir, src: serverSources({ sports: true }), now });
+  const ri = process.argv.indexOf('--recheck-voids');
+  const rv = ri > 0 ? process.argv[ri + 1] : null;
+  const recheckAgeMs = rv === 'all' ? Infinity : Number(rv) > 0 ? Number(rv) * 86400e3 : undefined;
+  const { days, changed } = await gradeAll({ dir, src: serverSources({ sports: true }), now, recheck: ri > 0, recheckAgeMs });
   if (changed) await writeIndex(dir, days, now);
   const wait = watchWait(days, Date.now(), horizonMs);
   console.log(`${changed ? `graded ${changed} day(s)` : 'nothing settled'}; ${wait ? `next check in ${Math.round(wait / 60)} min` : 'nothing left to watch'}`);

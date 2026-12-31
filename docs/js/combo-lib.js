@@ -5,7 +5,7 @@
 // on 2025-26 + 2026-27 football-data.co.uk (held out), 0.7/0.3 market/model hit 61.6% of legs and 27.9% of
 // combos; market only hit 63.7% and 31.9% (scripts/backtest/README.md).
 import { marketsFromXg, scoreGridXg, xgFromRatings } from './model.js?v=2';
-import { teamSim, parseSummary } from './today-lib.js?v=2';
+import { teamSim, parseSummary, splitTitle } from './today-lib.js?v=2';
 // combo-lib v5 (2026-12-27): NBA moneyline and tennis match winner legs (see combo-sports.js)
 // combo-lib v6 (2026-12-28): FIRST_DAY (the public record starts at Day 1), basis per leg, shared-match repair
 
@@ -675,6 +675,47 @@ export function pmLegResult(key, markets, home, away) {
     return null;
   }
   return null;
+}
+
+/** v19: full-time score from the match's resolved Polymarket team-total ladders ("Club Tijuana O/U 1.5" over yes,
+ *  "O/U 2.5" no -> 2 goals), or null unless both sides are pinned to one number (consistent with the match total
+ *  ladder when there is one). Lets a match no score feed carries still show its score. */
+export function pmScore(markets, home, away) {
+  const goals = (team) => {
+    let lo = -Infinity, hi = Infinity; // goals > lo (an over that won), goals < hi (an over that lost)
+    for (const m of markets || []) {
+      if (m.type !== 'soccer_team_totals' || !Number.isFinite(m.line) || (m.res !== 'yes' && m.res !== 'no')) continue;
+      const name = String(m.title).replace(/\s*O\/U\s*[\d.]+\s*$/i, '');
+      const sh = teamSim(name, home), sa = teamSim(name, away);
+      if ((team === 'H' ? sh <= sa : sa <= sh)) continue;
+      if (m.res === 'yes') lo = Math.max(lo, m.line); else hi = Math.min(hi, m.line);
+    }
+    if (hi === 0.5 && lo === -Infinity) return 0;
+    return hi - lo === 1 ? lo + 0.5 : null;
+  };
+  const h = goals('H'), a = goals('A');
+  if (h == null || a == null) return null;
+  for (const m of markets || []) {
+    if (m.type !== 'totals' || !Number.isFinite(m.line) || (m.res !== 'yes' && m.res !== 'no')) continue;
+    if ((h + a > m.line) !== (m.res === 'yes')) return null; // ladders disagree: trust neither
+  }
+  return { h, a };
+}
+
+/** v19: Polymarket events (search results) that are this match: both teams agree (either order) and the event
+ *  starts within `gapMs` of the listed kick-off (a rescheduled match stays on its own day or the next). */
+export function pmMatchEvents(events, home, away, kickoff, gapMs = 36 * 3600e3) {
+  const out = [];
+  for (const e of events || []) {
+    const names = splitTitle(e.title);
+    if (!names) continue;
+    const s = Math.min(teamSim(names[0], home), teamSim(names[1], away)), sw = Math.min(teamSim(names[0], away), teamSim(names[1], home));
+    if (Math.max(s, sw) <= 0) continue;
+    const t = Date.parse(e.startTime || e.gameStartTime || e.endDate || '');
+    if (!Number.isFinite(t) || !Number.isFinite(kickoff) || Math.abs(t - kickoff) > gapMs) continue;
+    out.push({ id: String(e.id), slug: e.slug || '', more: /more markets/i.test(e.title) });
+  }
+  return out;
 }
 
 /** Offered prices from slim Polymarket markets of one match, plus its implied 1X2 / O/U 2.5 when liquid. */
@@ -1562,46 +1603,58 @@ export function lsTime(esd) {
   return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
 }
 /** v18: final and half-time score of one match from LiveScore's free date feed (events flattened from Stages), the
- *  same shape as finalScore(): null until full time; void for postponed / cancelled / abandoned matches and ones
- *  settled after extra time or penalties (as ESPN grading does). Both teams must agree, kick-off within 90 minutes,
- *  and a women's / youth / reserve side never matches a senior one. */
-export function lsFinal(events, home, away, kickoff) {
-  let best = null, bestS = 0;
+ *  same shape as finalScore(): null until full time; {cancelled} for a postponed / cancelled / abandoned listing (a
+ *  status only, never a verdict: see legFinal), {void} for one settled after extra time or penalties (as ESPN grading
+ *  does). Both teams must agree and a women's / youth / reserve side never matches a senior one. Kick-off within
+ *  90 minutes by default; `gapMs` widens it (a rescheduled match: same teams, same or adjacent day, any time).
+ *  v19 (2026-12-31, Tijuana v Juarez): a listing with a final score always beats one marked cancelled. */
+export function lsFinal(events, home, away, kickoff, { gapMs = LS_GAP_MS } = {}) {
+  const cands = [];
   for (const e of events || []) {
     const t = lsTime(e.Esd);
-    if (!Number.isFinite(kickoff) || t == null || Math.abs(t - kickoff) > LS_GAP_MS) continue;
+    if (!Number.isFinite(kickoff) || t == null || Math.abs(t - kickoff) > gapMs) continue;
     const h = e.T1?.[0]?.Nm || '', a = e.T2?.[0]?.Nm || '';
     // a women's / youth side never stands in for the senior team (and the other way round)
     if (youth(`${h} ${a} ${e.stage || ''}`) !== youth(`${home} ${away}`)) continue;
     const s = Math.min(teamSim(h, home), teamSim(a, away)), sw = Math.min(teamSim(h, away), teamSim(a, home));
     const score = Math.max(s, sw);
-    if (score > bestS) { best = { e, swap: sw > s }; bestS = score; }
+    if (score > 0) cands.push({ e, swap: sw > s, score, gap: Math.abs(t - kickoff) });
   }
-  if (!best) return null;
-  const { e, swap } = best;
-  const st = String(e.Eps || '');
-  if (/^(postp|canc|abd|aband|awarded|awd|w\.?o)/i.test(st)) return { void: true };
-  if (/^(AET|AP|Pen)/i.test(st)) return { void: true };
-  if (st !== 'FT') return null;
-  const n = (x) => (x === '' || x == null ? NaN : Number(x));
-  let ft = { h: n(e.Tr1), a: n(e.Tr2) }, ht = { h: n(e.Trh1), a: n(e.Trh2) };
-  if (!Number.isFinite(ft.h) || !Number.isFinite(ft.a)) return null;
-  if (swap) { ft = { h: ft.a, a: ft.h }; ht = { h: ht.a, a: ht.h }; }
-  return { ft, ht: Number.isFinite(ht.h) && Number.isFinite(ht.a) ? ht : null, src: 'LiveScore' };
+  if (!cands.length) return null;
+  const top = Math.max(...cands.map((c) => c.score));
+  const read = ({ e, swap }) => {
+    const st = String(e.Eps || '');
+    if (/^(postp|canc|abd|aband|awarded|awd|w\.?o)/i.test(st)) return { cancelled: true, src: 'LiveScore' };
+    if (/^(AET|AP|Pen)/i.test(st)) return { void: true };
+    if (st !== 'FT') return null;
+    const n = (x) => (x === '' || x == null ? NaN : Number(x));
+    let ft = { h: n(e.Tr1), a: n(e.Tr2) }, ht = { h: n(e.Trh1), a: n(e.Trh2) };
+    if (!Number.isFinite(ft.h) || !Number.isFinite(ft.a)) return null;
+    if (swap) { ft = { h: ft.a, a: ft.h }; ht = { h: ht.a, a: ht.h }; }
+    return { ft, ht: Number.isFinite(ht.h) && Number.isFinite(ht.a) ? ht : null, src: 'LiveScore' };
+  };
+  const got = cands.filter((c) => c.score === top).sort((x, y) => x.gap - y.gap).map(read);
+  return got.find((r) => r?.ft) || got.find((r) => r?.void) || got.find((r) => r?.cancelled) || got[0] || null;
 }
 
-/** Final and half-time score from an ESPN summary, or null if the match isn't finished. */
+/** Final and half-time score from an ESPN summary (or a scoreboard competition wrapped as one), or null if the match
+ *  isn't finished. v19: a postponed / cancelled / abandoned status is {cancelled} (a status, not a verdict: ESPN
+ *  marked Tijuana v Juarez of 30 Dec 2026 canceled although it was played, 2-2); legFinal cross-checks every source.
+ *  A friendly in three periods (or any format other than two halves) has no half-time: ht null, full time = the total. */
 export function finalScore(summary) {
   const c = summary?.header?.competitions?.[0];
   const t = c?.status?.type || {};
-  if (/POSTPONED|CANCELED|CANCELLED|ABANDONED/.test(t.name || '')) return { void: true };
+  if (/POSTPONED|CANCELED|CANCELLED|ABANDONED/.test(t.name || '')) return { cancelled: true, src: 'ESPN' };
   if (!t.completed) return null;
   const side = (h) => (c.competitors || []).find((x) => x.homeAway === h) || {};
   const H = side('home'), A = side('away');
   const ft = { h: Number(H.score), a: Number(A.score) };
-  const lh = Number(H.linescores?.[0]?.displayValue), la = Number(A.linescores?.[0]?.displayValue);
   // a game settled after extra time or penalties: bets settle on 90 minutes, which ESPN doesn't split out here
   if (/AET|PEN|EXTRA|SHOOTOUT/i.test(`${t.name} ${t.detail}`)) return { void: true };
-  return { ft, ht: Number.isFinite(lh) && Number.isFinite(la) ? { h: lh, a: la } : null };
+  if (!Number.isFinite(ft.h) || !Number.isFinite(ft.a)) return null;
+  const periods = Math.max(H.linescores?.length || 0, A.linescores?.length || 0);
+  const lh = Number(H.linescores?.[0]?.displayValue), la = Number(A.linescores?.[0]?.displayValue);
+  const halves = periods <= 2;
+  return { ft, ht: halves && Number.isFinite(lh) && Number.isFinite(la) ? { h: lh, a: la } : null };
 }
 

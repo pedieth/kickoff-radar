@@ -82,6 +82,8 @@ Publishing and history: `.github/workflows/combo.yml` runs `scripts/combo-daily.
 
 For info only. 18+. Bet responsibly. No sportsbook links.
 
+**When a leg is void (v19, 2026-12-31).** A "cancelled" or "postponed" status is only a status, never a verdict: ESPN marked Tijuana v Juárez of 30 Dec 2026 canceled although it was played (2-2), and the leg was wrongly voided. Now every football leg is cross-checked against ESPN (also under another event id: same teams, listed day or the days either side, any time), LiveScore (same widened window) and Polymarket's final resolution (events found by team names when the leg carries no ids; the full-time score is read from the resolved team-total ladders). Any final score beats a cancelled status. A leg becomes void only after extra time / penalties (bets settle on 90 minutes), when Polymarket resolves the market to a fair price, when a cancellation is listed and still no source has a final 36 hours after the listed kick-off, or after four days with no answer. A match played in another format (a friendly in three periods) counts its full-time total; no half-time is read from a period. The daily job also re-checks void legs of the last 7 days and corrects any a final score shows were played (`node scripts/combo-grade.mjs --recheck-voids all` for every day); won and lost legs never change.
+
 ## Run locally
 
 ```sh

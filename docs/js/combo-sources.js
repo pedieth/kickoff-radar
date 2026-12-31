@@ -110,6 +110,9 @@ export function serverSources({ fpl = fetchFplSlim, weather = null, sports = fal
       };
     })(),
     pmEvent: (id) => up(`${GAMMA}/events/${encodeURIComponent(id)}`),
+    // v19: find a match's Polymarket events when the leg carries none (published before v18), and its More Markets
+    pmSearch: async (q) => (await up(`${GAMMA}/public-search?q=${encodeURIComponent(q)}&events_status=all&limit_per_type=20`))?.events || [],
+    pmEventsBySlug: async (slug) => { const r = await up(`${GAMMA}/events?slug=${encodeURIComponent(slug)}`); return Array.isArray(r) ? r : []; },
     footballData: () => up(FD_URL, { type: 'text' }),
     clubElo: (date) => up(`${CLUBELO_URL}${date}`, { type: 'text', ms: 6000 }),
     fpl,

@@ -131,7 +131,7 @@ test('lsFinal: LiveScore full time, swapped sides, not finished, postponed / ext
   assert.deepEqual(L.lsFinal([lsEv('Hapoel Tel Aviv', 'Maccabi Haifa', KO, 'FT', ['2', '1'], ['1', '0'])], H, A, KO).ft, { h: 1, a: 2 }, 'sides swapped back');
   assert.equal(L.lsFinal([lsEv('Maccabi Haifa', 'Hapoel Tel Aviv', KO, "67'", ['1', '1'])], H, A, KO), null);
   assert.equal(L.lsFinal([lsEv('Maccabi Haifa', 'Hapoel Tel Aviv', KO, 'HT', ['1', '1'])], H, A, KO), null);
-  assert.deepEqual(L.lsFinal([lsEv('Maccabi Haifa', 'Hapoel Tel Aviv', KO, 'Postp.')], H, A, KO), { void: true });
+  assert.deepEqual(L.lsFinal([lsEv('Maccabi Haifa', 'Hapoel Tel Aviv', KO, 'Postp.')], H, A, KO), { cancelled: true, src: 'LiveScore' }, 'v19: a status, not a verdict');
   assert.deepEqual(L.lsFinal([lsEv('Maccabi Haifa', 'Hapoel Tel Aviv', KO, 'AET', ['3', '2'])], H, A, KO), { void: true });
   assert.equal(L.lsFinal([lsEv('Maccabi Haifa Women', 'Hapoel Tel Aviv Women', KO, 'FT', ['0', '4'])], H, A, KO), null, 'women never stand in');
   assert.equal(L.lsFinal([lsEv('Maccabi Haifa', 'Hapoel Tel Aviv', KO, 'FT', ['0', '4'], [], 'Israel Premier League Women')], H, A, KO), null);
@@ -164,7 +164,8 @@ test('legFinal: ESPN first, then LiveScore, then Polymarket resolution; a Polyma
   const p = await legFinal(pmLeg('1X2:H'), src({ pm: resolvedEvents() }), ['1X2:H', 'OU:2.5:O']);
   assert.deepEqual(p.results, { '1X2:H': 'won' }, 'only finally resolved markets');
   assert.ok(!calls.some((c) => c.startsWith('espn:')), 'Polymarket-only: no ESPN summary');
-  assert.deepEqual(calls, ['ls:soccer:20270102', 'pm:e1', 'pm:e2']);
+  // v19: nothing final near the listed time -> LiveScore for the days either side (rescheduled kick-off) before Polymarket
+  assert.deepEqual(calls, ['ls:soccer:20270102', 'ls:soccer:20270101', 'ls:soccer:20270102', 'ls:soccer:20270103', 'pm:e1', 'pm:e2']);
   assert.equal(await legFinal(pmLeg('OU:2.5:O'), src({ pm: resolvedEvents() })), null, 'nothing final yet');
 });
 

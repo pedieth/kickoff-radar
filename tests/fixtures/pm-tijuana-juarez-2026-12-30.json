@@ -1,0 +1,383 @@
+{
+ "_source": "gamma-api.polymarket.com events 1608935 and 1609017 (Club Tijuana vs. FC Juarez, 2026-12-30 18:00 UTC), fetched 2026-12-31; markets trimmed to the fields grading reads",
+ "search": [
+  {
+   "id": "1608935",
+   "title": "Club Tijuana vs. FC Juarez",
+   "slug": "clf-ctj-fcj-2026-12-30",
+   "startTime": "2026-12-30T18:00:00Z"
+  },
+  {
+   "id": "1092758",
+   "title": "FC Ju\u00e1rez vs. Club Tijuana",
+   "slug": "mex-jua-tij-2026-10-10",
+   "startTime": "2026-10-10T23:00:00Z"
+  }
+ ],
+ "events": {
+  "1608935": {
+   "id": "1608935",
+   "title": "Club Tijuana vs. FC Juarez",
+   "slug": "clf-ctj-fcj-2026-12-30",
+   "markets": [
+    {
+     "sportsMarketType": "moneyline",
+     "groupItemTitle": "Club Tijuana",
+     "line": null,
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Will Club Tijuana win on 2026-12-30?"
+    },
+    {
+     "sportsMarketType": "moneyline",
+     "groupItemTitle": "Draw (Club Tijuana vs. FC Juarez)",
+     "line": null,
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"1\", \"0\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Will Club Tijuana vs. FC Juarez end in a draw?"
+    },
+    {
+     "sportsMarketType": "moneyline",
+     "groupItemTitle": "FC Juarez",
+     "line": null,
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Will FC Juarez win on 2026-12-30?"
+    }
+   ]
+  },
+  "1609017": {
+   "id": "1609017",
+   "title": "Club Tijuana vs. FC Juarez - More Markets",
+   "slug": "clf-ctj-fcj-2026-12-30-more-markets",
+   "markets": [
+    {
+     "sportsMarketType": "spreads",
+     "groupItemTitle": "Club Tijuana (-1.5)",
+     "line": -1.5,
+     "outcomes": "[\"Club Tijuana\", \"FC Juarez\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Spread: Club Tijuana (-1.5)"
+    },
+    {
+     "sportsMarketType": "spreads",
+     "groupItemTitle": "FC Juarez (-1.5)",
+     "line": -1.5,
+     "outcomes": "[\"FC Juarez\", \"Club Tijuana\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Spread: FC Juarez (-1.5)"
+    },
+    {
+     "sportsMarketType": "spreads",
+     "groupItemTitle": "Club Tijuana (-2.5)",
+     "line": -2.5,
+     "outcomes": "[\"Club Tijuana\", \"FC Juarez\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Spread: Club Tijuana (-2.5)"
+    },
+    {
+     "sportsMarketType": "spreads",
+     "groupItemTitle": "FC Juarez (-2.5)",
+     "line": -2.5,
+     "outcomes": "[\"FC Juarez\", \"Club Tijuana\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Spread: FC Juarez (-2.5)"
+    },
+    {
+     "sportsMarketType": "spreads",
+     "groupItemTitle": "Club Tijuana (-3.5)",
+     "line": -3.5,
+     "outcomes": "[\"Club Tijuana\", \"FC Juarez\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Spread: Club Tijuana (-3.5)"
+    },
+    {
+     "sportsMarketType": "spreads",
+     "groupItemTitle": "FC Juarez (-3.5)",
+     "line": -3.5,
+     "outcomes": "[\"FC Juarez\", \"Club Tijuana\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Spread: FC Juarez (-3.5)"
+    },
+    {
+     "sportsMarketType": "spreads",
+     "groupItemTitle": "Club Tijuana (-4.5)",
+     "line": -4.5,
+     "outcomes": "[\"Club Tijuana\", \"FC Juarez\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Spread: Club Tijuana (-4.5)"
+    },
+    {
+     "sportsMarketType": "spreads",
+     "groupItemTitle": "FC Juarez (-4.5)",
+     "line": -4.5,
+     "outcomes": "[\"FC Juarez\", \"Club Tijuana\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Spread: FC Juarez (-4.5)"
+    },
+    {
+     "sportsMarketType": "spreads",
+     "groupItemTitle": "Club Tijuana (-5.5)",
+     "line": -5.5,
+     "outcomes": "[\"Club Tijuana\", \"FC Juarez\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Spread: Club Tijuana (-5.5)"
+    },
+    {
+     "sportsMarketType": "spreads",
+     "groupItemTitle": "FC Juarez (-5.5)",
+     "line": -5.5,
+     "outcomes": "[\"FC Juarez\", \"Club Tijuana\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Spread: FC Juarez (-5.5)"
+    },
+    {
+     "sportsMarketType": "totals",
+     "groupItemTitle": "O/U 0.5",
+     "line": 0.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"1\", \"0\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: O/U 0.5"
+    },
+    {
+     "sportsMarketType": "totals",
+     "groupItemTitle": "O/U 1.5",
+     "line": 1.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"1\", \"0\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: O/U 1.5"
+    },
+    {
+     "sportsMarketType": "totals",
+     "groupItemTitle": "O/U 2.5",
+     "line": 2.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"1\", \"0\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: O/U 2.5"
+    },
+    {
+     "sportsMarketType": "totals",
+     "groupItemTitle": "O/U 3.5",
+     "line": 3.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"1\", \"0\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: O/U 3.5"
+    },
+    {
+     "sportsMarketType": "totals",
+     "groupItemTitle": "O/U 4.5",
+     "line": 4.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: O/U 4.5"
+    },
+    {
+     "sportsMarketType": "totals",
+     "groupItemTitle": "O/U 5.5",
+     "line": 5.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: O/U 5.5"
+    },
+    {
+     "sportsMarketType": "totals",
+     "groupItemTitle": "O/U 6.5",
+     "line": 6.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: O/U 6.5"
+    },
+    {
+     "sportsMarketType": "totals",
+     "groupItemTitle": "O/U 7.5",
+     "line": 7.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: O/U 7.5"
+    },
+    {
+     "sportsMarketType": "totals",
+     "groupItemTitle": "O/U 8.5",
+     "line": 8.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: O/U 8.5"
+    },
+    {
+     "sportsMarketType": "both_teams_to_score",
+     "groupItemTitle": "Both Teams to Score",
+     "line": null,
+     "outcomes": "[\"Yes\", \"No\"]",
+     "outcomePrices": "[\"1\", \"0\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: Both Teams to Score"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "Club Tijuana O/U 0.5",
+     "line": 0.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"1\", \"0\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: Club Tijuana O/U 0.5"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "Club Tijuana O/U 1.5",
+     "line": 1.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"1\", \"0\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: Club Tijuana O/U 1.5"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "Club Tijuana O/U 2.5",
+     "line": 2.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: Club Tijuana O/U 2.5"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "Club Tijuana O/U 3.5",
+     "line": 3.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: Club Tijuana O/U 3.5"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "Club Tijuana O/U 4.5",
+     "line": 4.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: Club Tijuana O/U 4.5"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "Club Tijuana O/U 5.5",
+     "line": 5.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: Club Tijuana O/U 5.5"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "FC Juarez O/U 0.5",
+     "line": 0.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"1\", \"0\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: FC Juarez O/U 0.5"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "FC Juarez O/U 1.5",
+     "line": 1.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"1\", \"0\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: FC Juarez O/U 1.5"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "FC Juarez O/U 2.5",
+     "line": 2.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: FC Juarez O/U 2.5"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "FC Juarez O/U 3.5",
+     "line": 3.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: FC Juarez O/U 3.5"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "FC Juarez O/U 4.5",
+     "line": 4.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: FC Juarez O/U 4.5"
+    },
+    {
+     "sportsMarketType": "soccer_team_totals",
+     "groupItemTitle": "FC Juarez O/U 5.5",
+     "line": 5.5,
+     "outcomes": "[\"Over\", \"Under\"]",
+     "outcomePrices": "[\"0\", \"1\"]",
+     "closed": true,
+     "resolutionStatus": "resolved",
+     "question": "Club Tijuana vs. FC Juarez: FC Juarez O/U 5.5"
+    }
+   ]
+  }
+ }
+}

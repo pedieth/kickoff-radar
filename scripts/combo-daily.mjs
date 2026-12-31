@@ -9,13 +9,21 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gatherCombo } from '../docs/js/combo-data.js';
 import { serverSources, fetchWeather, bbsAbsences } from '../docs/js/combo-sources.js';
-import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned, isLive, lsFinal, slimPmRes, pmLegResult } from '../docs/js/combo-lib.js';
+import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned, isLive, lsFinal, slimPmRes, pmLegResult, pmScore, pmMatchEvents, gradeLeg } from '../docs/js/combo-lib.js';
+import { teamSim } from '../docs/js/today-lib.js';
 import { nbaFinal, tennisFinal } from '../docs/js/combo-sports.js';
 
 // a match is worth checking this long after kickoff (90' + half-time + stoppage); an unfinished one just stays
 // pending and is checked again next run. Graded by .github/workflows/grade.yml every 30 min + its watcher.
 export const FINISH_MS = 135 * 60e3;
 const GIVE_UP_MS = 4 * 86400e3;        // a match with no result four days after kickoff is void (postponed)
+// v19: a listing marked cancelled / postponed is void only once every source still has no final this long after the
+// listed kick-off (a rescheduled match is played the same or the next day; Polymarket resolves within hours)
+export const CANCEL_WAIT_MS = 36 * 3600e3;
+// a rescheduled match is looked for on the listed day and the days either side, at any time
+export const MOVED_GAP_MS = 36 * 3600e3;
+// void legs of the last RECHECK_DAYS days are re-checked by the daily job (a final turning up later corrects them)
+export const RECHECK_DAYS = 7;
 const ID_RE = /^\d{4}-\d{2}-\d{2}\.json$/;
 
 const readJson = async (f) => JSON.parse(await readFile(f, 'utf8'));
@@ -25,9 +33,13 @@ const ymd = (ms) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
 
 /** Final score of a leg's event: football from the soccer summary, NBA from its summary (overtime counts),
  *  tennis from the scoreboard of its day and the next (retirement or walkover = void).
- *  v18 football order, fastest reliable source first: ESPN summary (not for Polymarket-only fixtures), then LiveScore's
- *  free results feed, then Polymarket's own final resolution of the match's markets ({results: {key: result}} for the
- *  `keys` asked; only markets that are finally resolved; a market resolved to a fair price = void). */
+ *  Football (v18 order, v19 cross-check): ESPN summary (not for Polymarket-only fixtures), then LiveScore's free results
+ *  feed, then Polymarket's own final resolution of the match's markets ({results: {key: result}} for the `keys` asked).
+ *  Any final score wins over a "cancelled" status: when ESPN (or LiveScore) lists the match as cancelled / postponed,
+ *  ESPN's scoreboard and LiveScore are searched for the same teams on the listed day and the days either side at any
+ *  time (a rescheduled kick-off), and Polymarket is asked too (found by search when the leg carries no event ids).
+ *  Returns {ft, ht} | {results} | {void} (extra time, or Polymarket resolved it to a fair price) | {cancelled}
+ *  (a status only: gradeDay voids it after CANCEL_WAIT_MS when nothing has a final) | null (nothing yet). */
 export async function legFinal(leg, src, keys = leg ? [leg.key] : []) {
   if (leg?.sport === 'basketball') return src.sportSummary ? nbaFinal(await src.sportSummary(leg.path || 'basketball/nba', leg.espnId)) : null;
   if (leg?.sport === 'tennis') {
@@ -37,21 +49,87 @@ export async function legFinal(leg, src, keys = leg ? [leg.key] : []) {
   }
   let err = null;
   const tryIt = async (fn) => { try { return await fn(); } catch (e) { err = e; return null; } };
-  let s = null;
-  if (leg?.source !== 'polymarket') s = await tryIt(async () => finalScore(await src.summary(String(leg?.matchId))));
-  if (!s && src.liveScore && Number.isFinite(leg?.kickoff)) s = await tryIt(async () => lsFinal(await src.liveScore('soccer', ymd(leg.kickoff)), leg.home, leg.away, leg.kickoff));
-  if (!s && src.pmEvent && leg?.pmEvents?.length) s = await tryIt(() => pmFinal(leg, src, keys));
-  if (!s && err && leg?.source !== 'polymarket' && !src.liveScore && !src.pmEvent) throw err; // nothing else to try
-  return s;
+  let cancelled = null;
+  const note = (r) => { if (r?.cancelled && !cancelled) cancelled = r; return final(r) ? r : null; };
+  const ko = leg?.kickoff;
+  if (leg?.source !== 'polymarket') {
+    const r = note(await tryIt(async () => finalScore(await src.summary(String(leg?.matchId)))));
+    if (r) return r;
+    // ESPN says cancelled: the match may have been played under another ESPN event (rescheduled kick-off)
+    if (cancelled && src.scoreboard && Number.isFinite(ko)) {
+      const m = await tryIt(() => espnMoved(leg, src));
+      if (m) return m;
+    }
+  }
+  if (src.liveScore && Number.isFinite(ko)) {
+    const day = await tryIt(async () => lsFinal(await src.liveScore('soccer', ymd(ko)), leg.home, leg.away, ko));
+    if (note(day)) return day;
+    // nothing final near the listed time: same teams on the listed day or the days either side, any time
+    const days = [ymd(ko - 86400e3), ymd(ko), ymd(ko + 86400e3)];
+    const evs = (await Promise.all(days.map((d) => tryIt(() => src.liveScore('soccer', d))))).flatMap((x) => x || []);
+    const wide = evs.length ? note(lsFinal(evs, leg.home, leg.away, ko, { gapMs: MOVED_GAP_MS })) : null;
+    if (wide) return wide;
+  }
+  if (src.pmEvent) {
+    const p = await tryIt(() => pmFinal(leg, src, keys));
+    if (p) return p;
+  }
+  if (cancelled) return cancelled;
+  if (err && leg?.source !== 'polymarket' && !src.liveScore && !src.pmEvent) throw err; // nothing else to try
+  return null;
 }
 
-/** Polymarket fallback: per-key results from the final resolution of the match's markets, or null if none is final. */
+/** v19: final of the same match under another ESPN event id (moved kick-off): same teams on the listed day or the days
+ *  either side, completed. Sides swapped back when ESPN lists them the other way round. */
+export async function espnMoved(leg, src) {
+  const ko = leg.kickoff;
+  const evs = await src.scoreboard([ymd(ko - 86400e3), ymd(ko), ymd(ko + 86400e3)]);
+  let best = null;
+  for (const e of evs || []) {
+    if (String(e.id) === String(leg.matchId)) continue;
+    const c = e.competitions?.[0];
+    const t = Date.parse(e.date || c?.date || '');
+    if (!c || !Number.isFinite(t) || Math.abs(t - ko) > MOVED_GAP_MS) continue;
+    const side = (h) => (c.competitors || []).find((x) => x.homeAway === h)?.team?.displayName || '';
+    const h = side('home'), a = side('away');
+    const s = Math.min(teamSim(h, leg.home), teamSim(a, leg.away)), sw = Math.min(teamSim(h, leg.away), teamSim(a, leg.home));
+    if (Math.max(s, sw) <= 0) continue;
+    const r = finalScore({ header: { competitions: [{ ...c, status: c.status || e.status }] } });
+    if (!final(r)) continue;
+    const out = sw > s && r.ft ? { ft: { h: r.ft.a, a: r.ft.h }, ht: r.ht ? { h: r.ht.a, a: r.ht.h } : null } : r;
+    if (!best || Math.abs(t - ko) < best.gap) best = { out: { ...out, src: 'ESPN' }, gap: Math.abs(t - ko) };
+  }
+  return best?.out || null;
+}
+const final = (r) => r && (r.ft || r.void);
+
+/** The match's Polymarket event ids: the leg's own (v18+), else found by searching both team names (v19). */
+export async function pmEventIds(leg, src) {
+  if (leg?.pmEvents?.length) return leg.pmEvents;
+  if (!src.pmSearch || !leg?.home || !leg?.away) return [];
+  const hits = pmMatchEvents(await src.pmSearch(`${leg.home} ${leg.away}`), leg.home, leg.away, leg.kickoff, MOVED_GAP_MS);
+  const ids = new Set(hits.map((h) => h.id));
+  if (src.pmEventsBySlug) for (const h of hits.filter((x) => !x.more && x.slug)) {
+    try { for (const e of await src.pmEventsBySlug(`${h.slug}-more-markets`)) if (e?.id) ids.add(String(e.id)); } catch { /* main event only */ }
+  }
+  return [...ids];
+}
+
+/** Polymarket fallback: per-key results from the final resolution of the match's markets (and the full-time score
+ *  when the team-total ladders pin it), or null if none is final. Only void results = Polymarket cancelled it. */
 export async function pmFinal(leg, src, keys) {
-  const evs = await Promise.all(leg.pmEvents.map((id) => src.pmEvent(id)));
+  const ids = await pmEventIds(leg, src);
+  if (!ids.length) return null;
+  const evs = await Promise.all(ids.map((id) => src.pmEvent(id)));
   const markets = evs.flatMap((e) => e?.markets || []).map(slimPmRes);
+  const ft = pmScore(markets, leg.home, leg.away);
   const results = {};
-  for (const k of keys) { const r = pmLegResult(k, markets, leg.home, leg.away); if (r) results[k] = r; }
-  return Object.keys(results).length ? { results, src: 'Polymarket' } : null;
+  for (const k of keys) {
+    const r = pmLegResult(k, markets, leg.home, leg.away) || (ft && !/^H[12]/.test(k) ? gradeLeg(k, ft, null) : null);
+    if (r) results[k] = r;
+  }
+  if (!Object.keys(results).length) return null;
+  return { results, ...(ft ? { ft, ht: null } : {}), src: 'Polymarket' };
 }
 
 /** Grade one day's pending legs. Returns the updated day (same object if nothing changed). */
@@ -71,6 +149,8 @@ export async function gradeDay(day, src, now) {
     const leg = day.tiers.flatMap((t) => t.legs).find((l) => String(l.matchId) === id);
     try { s = await legFinal(leg, src, [...keys]); } catch { /* try again next run */ }
     const ko = leg?.kickoff;
+    // a cancelled / postponed status alone is not a verdict: void only once nothing has a final CANCEL_WAIT_MS later
+    if (s?.cancelled) s = now - ko >= CANCEL_WAIT_MS ? { void: true } : null;
     if (!s && now - ko >= GIVE_UP_MS) s = { void: true };
     // partly resolved on Polymarket after four days: the markets still open are void
     if (s?.results && now - ko >= GIVE_UP_MS) for (const k of keys) s.results[k] ||= 'void';
@@ -80,21 +160,56 @@ export async function gradeDay(day, src, now) {
 }
 
 /** Throws unless `after` differs from `before` only in leg results/scores and the tier results they imply:
- *  grading must never change a published pick, its odds, its order or the set of tiers and legs. */
-export function assertResultsOnly(before, after) {
+ *  grading must never change a published pick, its odds, its order or the set of tiers and legs. A settled leg never
+ *  changes, except (allowVoidFix, v19 re-check) a void leg that a final score later shows was played -> won / lost. */
+export function assertResultsOnly(before, after, { allowVoidFix = false } = {}) {
   const strip = (d) => JSON.stringify({ ...d, tiers: d.tiers.map(({ result, ...t }) => ({ ...t, legs: t.legs.map(({ result: r, score, ht, ...l }) => l) })) });
   if (strip(before) !== strip(after)) throw new Error(`grading would change published picks of ${before.date}`);
   for (const t of before.tiers) for (const l of t.legs) {
     if (l.result && l.result !== 'pending') {
       const a = after.tiers.find((x) => x.id === t.id)?.legs.find((x) => String(x.matchId) === String(l.matchId) && x.key === l.key);
-      if (a?.result !== l.result) throw new Error(`grading would change a settled leg of ${before.date}`);
+      if (a?.result === l.result) continue;
+      if (allowVoidFix && l.result === 'void' && (a?.result === 'won' || a?.result === 'lost')) continue;
+      throw new Error(`grading would change a settled leg of ${before.date}`);
     }
   }
 }
 
+/** v19: re-check void football legs (kick-off within RECHECK_DAYS of now, or all with maxAgeMs Infinity) against every
+ *  source; a leg any source shows was played gets its real result and score. Nothing else changes. */
+export async function recheckVoids(day, src, now, { maxAgeMs = RECHECK_DAYS * 86400e3 } = {}) {
+  const due = new Map();
+  for (const t of day.tiers) for (const l of t.legs) {
+    if (l.result !== 'void' || l.sport === 'basketball' || l.sport === 'tennis' || now - l.kickoff > maxAgeMs) continue;
+    const id = String(l.matchId);
+    if (!due.has(id)) due.set(id, new Set());
+    due.get(id).add(l.key);
+  }
+  if (!due.size) return day;
+  const fixes = new Map(); // matchId -> {key -> {result, score, ht}}
+  for (const [id, keys] of due) {
+    const leg = day.tiers.flatMap((t) => t.legs).find((l) => String(l.matchId) === id);
+    let s = null;
+    try { s = await legFinal(leg, src, [...keys]); } catch { /* next run */ }
+    if (!s || s.void || s.cancelled) continue;
+    const f = {};
+    for (const k of keys) {
+      const r = s.results?.[k] || (s.ft ? gradeLeg(k, s.ft, s.ht) : null);
+      if (r === 'won' || r === 'lost') f[k] = { result: r, ...(s.ft ? { score: `${s.ft.h}-${s.ft.a}`, ...(s.ht ? { ht: `${s.ht.h}-${s.ht.a}` } : {}) } : {}) };
+    }
+    if (Object.keys(f).length) fixes.set(id, f);
+  }
+  if (!fixes.size) return day;
+  const tiers = day.tiers.map((t) => {
+    const legs = t.legs.map((l) => (l.result === 'void' && fixes.get(String(l.matchId))?.[l.key] ? { ...l, ...fixes.get(String(l.matchId))[l.key] } : l));
+    return { ...t, legs, result: tierResult(legs) };
+  });
+  return { ...day, tiers };
+}
+
 /** Grade every live day that still has pending legs and rewrite the files that changed.
  *  Returns { days, changed } (days in file order, graded). */
-export async function gradeAll({ dir, src, now = Date.now(), log = console.log }) {
+export async function gradeAll({ dir, src, now = Date.now(), log = console.log, recheck = false, recheckAgeMs } = {}) {
   const names = (await readdir(dir)).filter((f) => ID_RE.test(f) && isLive(f.slice(0, 10))).sort();
   const days = [];
   let changed = 0;
@@ -104,6 +219,13 @@ export async function gradeAll({ dir, src, now = Date.now(), log = console.log }
     if (g !== d && JSON.stringify(g) !== JSON.stringify(d)) {
       assertResultsOnly(d, g);
       await writeJson(join(dir, f), g); log(`graded ${d.date}`); d = g; changed++;
+    }
+    if (recheck) {
+      const r = await recheckVoids(d, src, now, recheckAgeMs ? { maxAgeMs: recheckAgeMs } : {});
+      if (r !== d && JSON.stringify(r) !== JSON.stringify(d)) {
+        assertResultsOnly(d, r, { allowVoidFix: true });
+        await writeJson(join(dir, f), r); log(`corrected void legs of ${d.date}`); d = r; changed++;
+      }
     }
     days.push(d);
   }
@@ -159,7 +281,7 @@ export async function readLearned(file) {
 export async function runDaily({ now = Date.now(), publishNow = now, dir, src, learned = null, log = console.log, tiers } = {}) {
   await mkdir(dir, { recursive: true });
   // days before FIRST_DAY (the retired trial) are never graded, listed or republished, even if a file turns up
-  const { days } = await gradeAll({ dir, src, now, log });
+  const { days } = await gradeAll({ dir, src, now, log, recheck: true });
   // publishNow may be the coming 09:30 UTC start (early run): the file then lands before 13:00 Tehran and the
   // site reveals it exactly at the start, since every reader gates on comboDay(Date.now())
   const cd = comboDay(publishNow);

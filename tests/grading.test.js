@@ -21,7 +21,7 @@ const FINALS = {
   401878293: { ft: [2, 1], ht: [2, 0] },            // Kilmarnock v Falkirk
   401878296: { ft: [1, 1], ht: [1, 1] },            // Aberdeen v Motherwell
   401878295: { ft: [1, 2], ht: [1, 1] },            // Dundee United v Celtic
-  401945608: { canceled: true },                    // Tijuana v FC Juarez (friendly, canceled)
+  401945608: { canceled: true },                    // Tijuana v FC Juarez: ESPN says canceled (it was played, 2-2: v19)
 };
 const summaryOf = (id, finished = true) => {
   const f = FINALS[id];
@@ -48,7 +48,8 @@ test('30 Dec 2026 combo: every leg is settled by the first grading run 2h15 afte
   const got = Object.fromEntries(d.tiers.map((t) => [t.name, [t.result, ...t.legs.map((l) => `${l.home}|${l.key}|${l.result}|${l.score || ''}`)]]));
   assert.deepEqual(got, {
     Double: ['lost', 'Manchester United|H1OU:0.5:O|won|2-0', 'St Johnstone|OU:2.5:O|lost|0-0'],
-    Medium: ['lost', 'Kilmarnock|DC:X2|lost|2-1', 'Tijuana|BTTS:Y|void|'],
+    // v19: ESPN's 'canceled' alone is not a verdict; with no other source in this test the leg stays pending
+    Medium: ['lost', 'Kilmarnock|DC:X2|lost|2-1', 'Tijuana|BTTS:Y|pending|'],
     Hard: ['lost', 'St Johnstone|H1OU:1.5:O|lost|0-0', 'Aberdeen|BTTS:N|lost|1-1'],
     Extreme: ['lost', 'Kilmarnock|BTTS:N|lost|2-1', 'Dundee United|OU:2.5:U|lost|1-2'],
   });
@@ -66,7 +67,7 @@ test('no leg is checked before kickoff + 2h15, and an unfinished match stays pen
   const early = await gradeAll({ dir, src: src(true, calls), now: KO_1945 + 134 * MIN, log: () => {} });
   assert.deepEqual([...new Set(calls)].sort(), ['401879188', '401945608'], 'only the 18:00 and 19:30 kickoffs are checked, not the 19:45 ones');
   const legs0 = early.days[0].tiers.flatMap((t) => t.legs);
-  assert.deepEqual(legs0.filter((l) => l.result !== 'pending').map((l) => [l.matchId, l.result]).sort(), [['401879188', 'won'], ['401945608', 'void']]);
+  assert.deepEqual(legs0.filter((l) => l.result !== 'pending').map((l) => [l.matchId, l.result]).sort(), [['401879188', 'won']]);
   const running = await gradeAll({ dir, src: src(false), now: KO_1945 + 140 * MIN, log: () => {} });
   const legs = running.days[0].tiers.flatMap((t) => t.legs);
   assert.ok(legs.filter((l) => !['401945608', '401879188'].includes(l.matchId)).every((l) => l.result === 'pending'), 'still playing = still pending');
@@ -117,7 +118,7 @@ test('grading only writes results: a changed pick, odds or settled leg is refuse
   const calls = [];
   const again = await gradeAll({ dir: await dirWith(graded), src: src(true, calls), now: KO_1945 + 9 * H, log: () => {} });
   assert.equal(again.changed, 0);
-  assert.deepEqual(calls, []);
+  assert.deepEqual(calls, ['401945608'], 'only the leg ESPN lists as canceled is asked again (still pending, v19)');
 });
 
 test('a run that settles nothing leaves index.json untouched (no commit every 30 minutes)', async () => {

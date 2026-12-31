@@ -1,0 +1,340 @@
+{
+ "v": 1,
+ "date": "2026-12-30",
+ "publishedAt": 1798623000000,
+ "window": [
+  1798623000000,
+  1798684200000
+ ],
+ "tiers": [
+  {
+   "id": "banker",
+   "name": "Double",
+   "lo": 1.9,
+   "hi": 2.2,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401879188",
+     "league": "Premier League",
+     "home": "Manchester United",
+     "away": "Sunderland",
+     "homeShort": "Manchester United",
+     "awayShort": "Sunderland",
+     "kickoff": 1798659000000,
+     "key": "H1OU:0.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 0.5 goals",
+     "odds": 1.38,
+     "src": "Polymarket",
+     "prob": 0.726,
+     "ev": 0.001,
+     "reason": "Manchester United games avg 3.2 goals, Sunderland 2.8 · Manchester United: Cunha doubtful · Sunderland: Brobbey out, E.Le Fée doubtful · market 72%, model 72% · relaxed: model 0.3 pts under the market",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.723,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.003,
+      "learn": 0
+     },
+     "result": "won",
+     "score": "2-0",
+     "ht": "1-0"
+    },
+    {
+     "matchId": "401878291",
+     "league": "Scottish Premiership",
+     "home": "St Johnstone",
+     "away": "Heart of Midlothian",
+     "homeShort": "St Johnstone",
+     "awayShort": "Heart of Midlothian",
+     "kickoff": 1798659900000,
+     "key": "OU:2.5:O",
+     "market": "Total goals",
+     "pick": "Over 2.5 goals",
+     "odds": 1.55,
+     "src": "Polymarket",
+     "prob": 0.644,
+     "ev": -0.001,
+     "reason": "Over 2.5 in 5/5 St Johnstone and 2/5 Heart of Midlothian games · market 64%, model 65% · relaxed: price 0.1% under fair",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.644,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "result": "lost",
+     "score": "0-0",
+     "ht": "0-0"
+    }
+   ],
+   "total": 2.14,
+   "prob": 0.468,
+   "short": 0,
+   "quality": 4,
+   "relaxed": "Relaxed: price up to 3% under fair, stats model within 2 pts of the market",
+   "result": "lost"
+  },
+  {
+   "id": "value",
+   "name": "Medium",
+   "lo": 2.6,
+   "hi": 3.5,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401878293",
+     "league": "Scottish Premiership",
+     "home": "Kilmarnock",
+     "away": "Falkirk",
+     "homeShort": "Kilmarnock",
+     "awayShort": "Falkirk",
+     "kickoff": 1798659900000,
+     "key": "DC:X2",
+     "market": "Double chance",
+     "pick": "Double chance X2 (Falkirk or draw)",
+     "odds": 1.7,
+     "src": "Bet365",
+     "prob": 0.58,
+     "ev": -0.014,
+     "reason": "Falkirk 0W 3D 2L in last 5 · 12th v 5th in the table · line moving our way · market 56%, model 65% · relaxed: price 1.4% under fair",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.56,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.02,
+      "learn": 0
+     },
+     "result": "lost",
+     "score": "2-1",
+     "ht": "2-0"
+    },
+    {
+     "matchId": "401945608",
+     "league": "Club Friendly",
+     "home": "Tijuana",
+     "away": "FC Juárez",
+     "homeShort": "Tijuana",
+     "awayShort": "Juárez",
+     "kickoff": 1798653600000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.8,
+     "src": "Polymarket",
+     "prob": 0.572,
+     "ev": 0.031,
+     "reason": "Both scored in 2/5 Tijuana and 4/5 Juárez games · market 57%, model 59% · relaxed: recent form mixed, smaller league",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.572,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "result": "void"
+    }
+   ],
+   "total": 3.06,
+   "prob": 0.332,
+   "short": 0,
+   "quality": 5,
+   "relaxed": "Relaxed: price, model and recent-form checks loosened (nothing clearly against the picks)",
+   "result": "lost"
+  },
+  {
+   "id": "bold",
+   "name": "Hard",
+   "lo": 4,
+   "hi": 6,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401878291",
+     "league": "Scottish Premiership",
+     "home": "St Johnstone",
+     "away": "Heart of Midlothian",
+     "homeShort": "St Johnstone",
+     "awayShort": "Heart of Midlothian",
+     "kickoff": 1798659900000,
+     "key": "H1OU:1.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 1.5 goals",
+     "odds": 2.35,
+     "src": "Polymarket",
+     "prob": 0.426,
+     "ev": 0,
+     "reason": "St Johnstone games avg 5.8 goals, Heart of Midlothian 2.4 · market 45%, model 46%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.455,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "result": "lost",
+     "score": "0-0",
+     "ht": "0-0"
+    },
+    {
+     "matchId": "401878296",
+     "league": "Scottish Premiership",
+     "home": "Aberdeen",
+     "away": "Motherwell",
+     "homeShort": "Aberdeen",
+     "awayShort": "Motherwell",
+     "kickoff": 1798659900000,
+     "key": "BTTS:N",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: no",
+     "odds": 2.44,
+     "src": "Polymarket",
+     "prob": 0.41,
+     "ev": 0,
+     "reason": "A clean sheet in 2/5 Aberdeen and 3/5 Motherwell games · market 40%, model 43%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.398,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.002,
+      "learn": 0
+     },
+     "result": "lost",
+     "score": "1-1",
+     "ht": "1-1"
+    }
+   ],
+   "total": 5.73,
+   "prob": 0.175,
+   "short": 0,
+   "quality": 0,
+   "result": "lost"
+  },
+  {
+   "id": "wild",
+   "name": "Extreme",
+   "lo": 7,
+   "hi": 10,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401878293",
+     "league": "Scottish Premiership",
+     "home": "Kilmarnock",
+     "away": "Falkirk",
+     "homeShort": "Kilmarnock",
+     "awayShort": "Falkirk",
+     "kickoff": 1798659900000,
+     "key": "BTTS:N",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: no",
+     "odds": 2.53,
+     "src": "Polymarket",
+     "prob": 0.392,
+     "ev": -0.008,
+     "reason": "A clean sheet in 2/5 Kilmarnock and 3/5 Falkirk games · market 39%, model 47% · relaxed: price 0.8% under fair",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.392,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "result": "lost",
+     "score": "2-1",
+     "ht": "2-0"
+    },
+    {
+     "matchId": "401878295",
+     "league": "Scottish Premiership",
+     "home": "Dundee United",
+     "away": "Celtic",
+     "homeShort": "Dundee United",
+     "awayShort": "Celtic",
+     "kickoff": 1798659900000,
+     "key": "OU:2.5:U",
+     "market": "Total goals",
+     "pick": "Under 2.5 goals",
+     "odds": 3.28,
+     "src": "Polymarket",
+     "prob": 0.307,
+     "ev": 0.007,
+     "reason": "Under 2.5 in 3/5 Dundee United and 1/5 Celtic games · line moving our way · market 30%, model 44%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.298,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.01,
+      "learn": 0
+     },
+     "result": "lost",
+     "score": "1-2",
+     "ht": "1-1"
+    }
+   ],
+   "total": 8.3,
+   "prob": 0.12,
+   "short": 0,
+   "quality": 3,
+   "relaxed": "Relaxed: price up to 3% under the fair chance (normal bookmaker margin)",
+   "result": "lost"
+  }
+ ],
+ "stats": {
+  "matches": 33,
+  "analysed": 15,
+  "sharp": 14,
+  "polymarket": 15,
+  "injuries": true,
+  "absences": 0,
+  "weather": 15,
+  "clubElo": false,
+  "learned": 0,
+  "basketball": 5,
+  "tennis": 0,
+  "counts": {
+   "banker": 2,
+   "value": 2,
+   "bold": 2,
+   "wild": 2
+  },
+  "quality": {
+   "banker": 4,
+   "value": 3,
+   "bold": 0,
+   "wild": 3
+  },
+  "candidates": {
+   "banker": {
+    "legs": 25,
+    "matches": 15,
+    "reliable": 24
+   },
+   "value": {
+    "legs": 38,
+    "matches": 15,
+    "reliable": 36
+   },
+   "bold": {
+    "legs": 35,
+    "matches": 16,
+    "reliable": 31
+   },
+   "wild": {
+    "legs": 34,
+    "matches": 16,
+    "reliable": 33
+   }
+  }
+ },
+ "label": "Wed 30 Dec 2026"
+}
