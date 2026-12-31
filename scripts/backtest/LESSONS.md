@@ -1,6 +1,7 @@
 ## PRIORITY from Pedi (2027-01-01)
 Over 2026-12-29..31, 24 legs: match winner (home/away) 0 legs, handicap +1.5 only 1 leg, BTTS 11 legs (about 3 of 10 graded won). Pedi wants straight home/away wins and +/-1.5 handicaps actually used. Next upgrade: backtest giving 1X2 (home/away) and handicap +1.5/-1.5 fair priority vs BTTS (and stricter BTTS); ship if no tier's hit rate drops.
 Also (Pedi 2027-01-01): tennis and basketball (NBA, Polymarket-listed) may be added as legs if a free data source and a backtest show they lift hit rate; evaluate after the market-mix fix, add only with evidence.
+Pedi: do not limit picks to 2-3 market types. Use the whole menu (1X2, double chance, DNB, handicaps, totals, half totals, BTTS, team totals, etc.) and let evidence decide; cap any single market's share of a day's 8 legs.
 
 # Combo lessons (mistake review)
 
