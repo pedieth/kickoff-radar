@@ -1,7 +1,8 @@
-// Daily Combo job, run by .github/workflows/combo.yml (09:30 UTC = 13:00 Iran time, plus a grading-only run).
+// Daily Combo job, run by .github/workflows/combo.yml (09:30 UTC = 13:00 Iran time, with early/backup runs).
 //   1. grades every published day that still has pending legs, from ESPN final scores
 //   2. publishes the current combo day's combo once (never overwritten), if it is missing
-//   3. rewrites docs/data/combos/index.json (every day's summary + hit rates)
+//   3. rewrites docs/data/combos/index.json (every day's summary + hit rates) when it changed
+// Grading right after full time is scripts/combo-grade.mjs (.github/workflows/grade.yml, every 30 min).
 // Run locally: node scripts/combo-daily.mjs [--dir docs/data/combos]
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -11,7 +12,9 @@ import { serverSources, fetchWeather, bbsAbsences } from '../docs/js/combo-sourc
 import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned, isLive } from '../docs/js/combo-lib.js';
 import { nbaFinal, tennisFinal } from '../docs/js/combo-sports.js';
 
-const FINISH_MS = 2.5 * 3600e3;        // a match is worth checking this long after kickoff
+// a match is worth checking this long after kickoff (90' + half-time + stoppage); an unfinished one just stays
+// pending and is checked again next run. Graded by .github/workflows/grade.yml every 30 min + its watcher.
+export const FINISH_MS = 135 * 60e3;
 const GIVE_UP_MS = 4 * 86400e3;        // a match with no result four days after kickoff is void (postponed)
 const ID_RE = /^\d{4}-\d{2}-\d{2}\.json$/;
 
@@ -51,6 +54,49 @@ export async function gradeDay(day, src, now) {
   return scores.size ? applyGrades(day, scores) : day;
 }
 
+/** Throws unless `after` differs from `before` only in leg results/scores and the tier results they imply:
+ *  grading must never change a published pick, its odds, its order or the set of tiers and legs. */
+export function assertResultsOnly(before, after) {
+  const strip = (d) => JSON.stringify({ ...d, tiers: d.tiers.map(({ result, ...t }) => ({ ...t, legs: t.legs.map(({ result: r, score, ht, ...l }) => l) })) });
+  if (strip(before) !== strip(after)) throw new Error(`grading would change published picks of ${before.date}`);
+  for (const t of before.tiers) for (const l of t.legs) {
+    if (l.result && l.result !== 'pending') {
+      const a = after.tiers.find((x) => x.id === t.id)?.legs.find((x) => String(x.matchId) === String(l.matchId) && x.key === l.key);
+      if (a?.result !== l.result) throw new Error(`grading would change a settled leg of ${before.date}`);
+    }
+  }
+}
+
+/** Grade every live day that still has pending legs and rewrite the files that changed.
+ *  Returns { days, changed } (days in file order, graded). */
+export async function gradeAll({ dir, src, now = Date.now(), log = console.log }) {
+  const names = (await readdir(dir)).filter((f) => ID_RE.test(f) && isLive(f.slice(0, 10))).sort();
+  const days = [];
+  let changed = 0;
+  for (const f of names) {
+    let d = await readJson(join(dir, f));
+    const g = await gradeDay(d, src, now);
+    if (g !== d && JSON.stringify(g) !== JSON.stringify(d)) {
+      assertResultsOnly(d, g);
+      await writeJson(join(dir, f), g); log(`graded ${d.date}`); d = g; changed++;
+    }
+    days.push(d);
+  }
+  return { days, changed };
+}
+
+/** Write index.json only when something in it other than updatedAt changed, so runs that settle nothing make
+ *  no commit (the 30-minute grader would otherwise commit every run). Returns the index on disk. */
+export async function writeIndex(dir, days, now) {
+  const file = join(dir, 'index.json');
+  const index = buildIndex(days, now);
+  let old = null;
+  try { old = await readJson(file); } catch { /* first run */ }
+  if (old && JSON.stringify({ ...old, updatedAt: 0 }) === JSON.stringify({ ...index, updatedAt: 0 })) return old;
+  await writeJson(file, index);
+  return index;
+}
+
 /** A freshly built combo as a published day: every leg pending. */
 export function asPublished(combo) {
   const tiers = combo.tiers.map((t) => {
@@ -88,14 +134,7 @@ export async function readLearned(file) {
 export async function runDaily({ now = Date.now(), publishNow = now, dir, src, learned = null, log = console.log, tiers } = {}) {
   await mkdir(dir, { recursive: true });
   // days before FIRST_DAY (the retired trial) are never graded, listed or republished, even if a file turns up
-  const names = (await readdir(dir)).filter((f) => ID_RE.test(f) && isLive(f.slice(0, 10))).sort();
-  const days = [];
-  for (const f of names) {
-    let d = await readJson(join(dir, f));
-    const g = await gradeDay(d, src, now);
-    if (g !== d) { await writeJson(join(dir, f), g); log(`graded ${d.date}`); d = g; }
-    days.push(d);
-  }
+  const { days } = await gradeAll({ dir, src, now, log });
   // publishNow may be the coming 09:30 UTC start (early run): the file then lands before 13:00 Tehran and the
   // site reveals it exactly at the start, since every reader gates on comboDay(Date.now())
   const cd = comboDay(publishNow);
@@ -106,9 +145,7 @@ export async function runDaily({ now = Date.now(), publishNow = now, dir, src, l
     days.push(day);
     log(`published ${cd.id}: ${day.tiers.map((t) => `${t.name} ${t.legs.length}${t.quality ? ` (quality step ${t.quality})` : ''}${t.short ? ' SHORT' : ''}`).join(', ')}`);
   } else log(`${cd.id} already published`);
-  const index = buildIndex(days, now);
-  await writeJson(join(dir, 'index.json'), index);
-  return index;
+  return writeIndex(dir, days, now);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

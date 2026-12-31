@@ -1,0 +1,59 @@
+name: grade combos
+
+# Settles published combo legs soon after the matches end (results only; picks are never changed).
+# Why not just the daily job: GitHub delays or drops scheduled runs here for hours (28-31 Dec: no scheduled run
+# started between ~20:00-22:30 UTC and ~10:20 UTC, so the 03:00/03:40/04:25 grading slots never ran on time) and
+# evening kickoffs stayed "Awaiting" until the next afternoon.
+# Now: a run every 30 minutes, and each run that finds a leg about to finish stays up (watcher, max ~5.5h) and grades
+# it as soon as the final score is on ESPN, so one started run covers the night. Runs with nothing due inside the
+# next 5.5 hours stop after the --check step (no install, no network, no commit). Public repo: Actions minutes are free.
+# The app reads docs/data/combos/ from raw.githubusercontent.com, so a pushed result shows without a deploy.
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# one grader at a time; a queued run waits for the watcher instead of racing it
+concurrency:
+  group: grade
+  cancel-in-progress: false
+
+jobs:
+  grade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: anything to grade?
+        id: check
+        run: |
+          if node scripts/combo-grade.mjs --check --horizon-min 330; then echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.check.outputs.go == '1'
+        run: node --test
+      - name: grade and watch
+        if: steps.check.outputs.go == '1'
+        run: |
+          git config user.name "kickoff-radar-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          end=$((SECONDS + 340 * 60))
+          while [ "$SECONDS" -lt "$end" ]; do
+            rm -f "$RUNNER_TEMP/wait"
+            # always grade on top of the newest main (the daily job may have pushed); grading is idempotent
+            git fetch -q origin main && git reset -q --hard origin/main
+            node scripts/combo-grade.mjs --wait-file "$RUNNER_TEMP/wait" --horizon-min 330 || echo "grading failed, retry later"
+            git add docs/data/combos
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Grade combos $(date -u +'%F %H:%M') UTC"
+              git push -q origin HEAD:main || { echo "push raced, regrading"; sleep 20; continue; }
+              echo "pushed $(git rev-parse --short HEAD)"
+            fi
+            wait=$(cat "$RUNNER_TEMP/wait" 2>/dev/null || echo 0)
+            if [ "${wait:-0}" -le 0 ] || [ $((SECONDS + wait)) -gt "$end" ]; then echo "done watching"; break; fi
+            echo "sleeping ${wait}s"; sleep "$wait"
+          done

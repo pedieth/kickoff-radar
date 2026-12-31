@@ -1,15 +1,11 @@
 name: daily combo
 
 # 09:30 UTC = 13:00 Iran time: grade past combos, publish the new one, rebuild the index.
-# 03:00 UTC: grading only (late kickoffs of yesterday's combo finish overnight); it publishes only if the
-# 09:30 run never happened. The app reads docs/data/combos/ from raw.githubusercontent.com, so no deploy is needed.
+# Grading after full time is grade.yml's job (every 30 min + watcher); this job also grades, idempotently.
+# The app reads docs/data/combos/ from raw.githubusercontent.com, so no deploy is needed.
 on:
   schedule:
     - cron: '30 9 * * *'
-    - cron: '0 3 * * *'
-    # grading backups (GitHub dropped the 03:00 run on 2026-12-30)
-    - cron: '40 3 * * *'
-    - cron: '25 4 * * *'
     # backups: GitHub sometimes drops a scheduled run (none fired on 2026-12-28); publishing is once per day, so these
     # only publish if the 09:30 run never happened
     - cron: '41 10 * * *'
@@ -58,7 +54,24 @@ jobs:
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
           if git diff --cached --name-only --diff-filter=A | grep -q "combos/$(date -u +%F).json"; then echo "new=1" >> "$GITHUB_OUTPUT"; fi
           git commit -m "Daily combo $(date -u +%F)"
-          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 5; done
+          # grade.yml pushes results too: day files both graded take main's copy (same ESPN result), and the derived
+          # index.json is rebuilt instead of merged; anything else conflicting aborts this try
+          resolve() {
+            for f in $(git diff --name-only --diff-filter=U); do
+              case "$f" in
+                docs/data/combos/index.json) ;;
+                docs/data/combos/*.json) git checkout --ours -- "$f" ;;
+                *) return 1 ;;
+              esac
+            done
+            node scripts/combo-index.mjs && git add docs/data/combos && GIT_EDITOR=true git rebase --continue
+          }
+          for i in 1 2 3 4; do
+            git fetch -q origin main
+            git rebase origin/main || resolve || { git rebase --abort; sleep 5; continue; }
+            git push origin HEAD:main && exit 0
+            sleep 5
+          done
           exit 1
       # tell search engines about the new tips page (IndexNow, free); publish runs only, never fails the job
       - name: indexnow
