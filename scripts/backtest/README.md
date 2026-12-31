@@ -491,3 +491,6 @@ fallback. All v17 rules (fill order A-G, one match per tier, max 2 legs per leag
   results-only guard (no score is written when a leg settles from Polymarket).
 - Fix found on the way: gamma sends `outcomes` as a JSON string, so `pmOffers` never read a spreads market (no
   handicap +1.5 / +2.5 leg was ever offered although the whitelist allows them). Now parsed.
+
+### 2026-12-31 run: no new candidate shipped
+Only 2 graded days (15 legs, 4 won); too few to test any selection rule held-out without overfitting. Most frequent causes (BTTS yes model-over-market, same match in two tiers, Scottish clustering) already addressed by v16-v17. Candidate for later (n>=60 legs): block BTTS no / under legs where ours < market. Not tried yet.

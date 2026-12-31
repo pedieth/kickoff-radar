@@ -6,6 +6,9 @@
 - Same match in two tiers (Everton-Man City in Double and Medium): 1 leg lost twice (0-0)
 - Market lock (all four tiers 1 market pair) before v15: 12-29 tiers were H1 goals, BTTS, BTTS, H1 goals
 
+- Scottish goals-day clustering (6 of 8 legs on 12-30, all 4 lost): 5 legs lost on one league (12-30)
+- Extreme/Hard legs on BTTS no / under with no edge (ours below market): 3 losses (12-30)
+
 ## Tier/market tally
 Day 1 (12-29): legs 3/8, combos 1/4. Double 1/2 (H1 over 0.5 x2), Medium 0/2 BTTS, Hard 0/2 BTTS, Extreme 2/2 H1 goals (won).
 
@@ -17,3 +20,9 @@ Day 1 (12-29): legs 3/8, combos 1/4. Double 1/2 (H1 over 0.5 x2), Medium 0/2 BTT
 - 12-29 Hard Derby-Sheffield Utd BTTS no 1.94? 2.15, ours 47% = market, 2-2: no edge at all, forced pick
 - 12-30 Medium repeated Double's exact leg (St Johnstone-Hearts Over 2.5 @1.55): selection only avoided used matches, not used picks. Fix v16: the identical pick (match + market key) is never in two tiers (hard rule, tested); same match with another pick is allowed. Medium leg replaced same day by Tijuana-Juarez BTTS yes 1.80 (total 3.06)
 - 12-30 all four lost: 6 of 8 legs Scottish (one league's goals day), St Johnstone-Hearts 0-0 killed Double and Hard (over 2.5 + 1st half over 1.5 on one match), Kilmarnock-Falkirk in Medium and Extreme. Fix v17: one match per tier (shared only with a low-correlation market as a later rung), at most 2 legs per league per day, Double never under fair.
+- 12-30 Double St Johnstone-Hearts Over 2.5 @1.55, ours 64%, 0-0: low-scoring draw, plain variance; paired with a won H1 leg yet Double lost
+- 12-30 Medium Kilmarnock-Falkirk X2 @1.70, ours 58%, 2-1 home win: weak-edge double chance, Medium also had a void Tijuana BTTS leg
+- 12-30 Hard St Johnstone-Hearts H1 over 1.5 @2.35, ours 43%, 0-0: same match as Double (fixed by v17 one match per tier)
+- 12-30 Hard Aberdeen-Motherwell BTTS no @2.44, ours 41%, 1-1: BTTS no again, no edge
+- 12-30 Extreme Kilmarnock-Falkirk BTTS no @2.53, ours 39%, 2-1: same match as Medium, correlated (fixed by v17)
+- 12-30 Extreme Dundee United-Celtic Under 2.5 @3.28, ours 31%, 1-2: Celtic away, under against the favourite attack
