@@ -489,6 +489,24 @@ fallback. All v17 rules (fill order A-G, one match per tier, max 2 legs per leag
   void; per market, so a leg waits while its market is unresolved; still open four days after kick-off = void).
   Legs carry `pmEvents` (and `source: 'polymarket'` for Polymarket-only fixtures). Same grade.yml cadence, watcher and
   results-only guard (no score is written when a leg settles from Polymarket).
+- Backtest (`v18.mjs`, combo days 2026-10-01..2026-12-27, 72 days; Polymarket keeps no price history for these
+  fixtures before October). Polymarket-only pool: 4,417 fixtures not in football-data, priced at their last
+  Polymarket price before 09:30 UTC, graded from Polymarket's resolution, no support (football-data legs pass support as
+  in v17.mjs). Combo hit @ avg total, flat ROI (tickets / days):
+
+| | Double | Medium | Hard | Extreme |
+|---|---|---|---|---|
+| v17 pool (all football-data matches) | 55.2% @1.98, +10.0% (58/72) | 27.4% @2.80, -24.7% (62) | 19.4% @4.52, -10.5% (62) | 12.1% @7.64, -11.9% (58) |
+| v18, Polymarket-listed only | 53.4% @1.98, +6.3% (58) | 26.7% @2.77, -26.9% (60) | 21.7% @4.48, -0.1% (60) | 19.3% @7.62, +41.9% (57) |
+| **v18 + Polymarket-only** | 54.2% @1.97, +7.3% (72) | 30.6% @2.73, -18.5% (72) | 23.6% @4.37, +5.7% (72) | 15.3% @7.51, +10.1% (72) |
+| tickets with a PM-only leg | 9/15 = 60% | 6/15 = 40% | 4/20 = 20% | 1/21 = 5% |
+
+  Honest read: Polymarket-only matches never displace a supported pair (all their tickets are rung E level 7); they fill
+  the 10-14 days per tier the football-data pool left empty or short, so every tier fills every day. Their own tickets
+  hit about the tier's fair rate in Double / Medium / Hard and badly in Extreme (1 of 21), but samples are tiny (+-10 pts
+  SE). The listed-only Extreme jump is noise (57 tickets). Caveats: the PM-only backtest pool also holds leagues ESPN
+  carries (MLS, Liga MX ...), which production analyses with ESPN form; historic fixtures have no league name, so the
+  2-per-league cap could not be applied to them; liquidity filter = market volume >= $500.
 - Fix found on the way: gamma sends `outcomes` as a JSON string, so `pmOffers` never read a spreads market (no
   handicap +1.5 / +2.5 leg was ever offered although the whitelist allows them). Now parsed.
 
