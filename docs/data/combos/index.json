@@ -1,23 +1,23 @@
 {
  "v": 1,
- "updatedAt": 1798707172641,
+ "updatedAt": 1798730700995,
  "record": {
   "last30": {
-   "days": 2,
-   "legs": 16,
-   "legsWon": 5,
+   "days": 3,
+   "legs": 18,
+   "legsWon": 7,
    "combos": 8,
    "combosWon": 1,
-   "legRate": 0.3125,
+   "legRate": 0.3888888888888889,
    "comboRate": 0.125
   },
   "all": {
-   "days": 2,
-   "legs": 16,
-   "legsWon": 5,
+   "days": 3,
+   "legs": 18,
+   "legsWon": 7,
    "combos": 8,
    "combosWon": 1,
-   "legRate": 0.3125,
+   "legRate": 0.3888888888888889,
    "comboRate": 0.125
   }
  },
@@ -41,7 +41,7 @@
      "name": "Medium",
      "total": 2.77,
      "legs": 2,
-     "won": 0,
+     "won": 1,
      "lost": 0,
      "result": "pending"
     },
@@ -50,7 +50,7 @@
      "name": "Hard",
      "total": 4.03,
      "legs": 2,
-     "won": 0,
+     "won": 1,
      "lost": 0,
      "result": "pending"
     },
