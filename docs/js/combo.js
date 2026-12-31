@@ -118,12 +118,33 @@ function tierBody(t, date, { graded = false, past = false } = {}) {
     ${rev}<ol class="cb-legs">${byTime(t.legs).map((l) => legRow(l, graded)).join('')}</ol>`;
 }
 
+const SETTLED = new Set(['won', 'lost', 'void']);
+/** A tier's outcome: its stored result, else what its legs say (null = no picks). */
+const tierOutcome = (t) => t?.result || (Array.isArray(t?.legs) ? tierResult(t.legs) : null);
+/** What a day card's tier chip shows (2026-12-31 fix): a settled tier shows ✓ / ✗ / ↺ on EVERY card, the newest
+ *  one included; an unsettled tier of the current day shows its total odds ('–' when it has no picks). */
+export function chipText(t, live) {
+  const r = tierOutcome(t) || 'pending';
+  if (SETTLED.has(r)) return MARK[r];
+  if (live) return t?.legs?.length || t?.total ? fx(t.total) : '–';
+  return MARK[r] || '·';
+}
+/** The "Today" badge (2026-12-31 fix): only on the card whose date is the current combo day (comboDay, 09:30 UTC
+ *  to 09:30 UTC), and not once every tier with picks is settled: the day is over then, even before the next one
+ *  is published. Never just because it is the newest file. */
+export function isTodayCard(date, tiers, now = Date.now()) {
+  if (date !== comboDay(now).id) return false;
+  const picked = (tiers || []).filter((t) => (t.legs?.length ?? t.legs) > 0 || tierOutcome(t));
+  return !(picked.length && picked.every((t) => SETTLED.has(tierOutcome(t))));
+}
+
 /** One day: a tappable row; open, it shows four tier tabs and only the chosen tier. */
-function dayCard(date, label, isToday, summaryTiers, full) {
+function dayCard(date, label, current, summaryTiers, full) {
   const open = st.open.has(date);
+  const isToday = current && isTodayCard(date, full?.tiers || summaryTiers);
   const chips = summaryTiers.map((t) => {
-    const r = t.result || 'pending';
-    const v = isToday ? (t.legs?.length ? fx(t.total) : '–') : (MARK[r] || '·');
+    const r = tierOutcome(t) || 'pending';
+    const v = chipText(t, current);
     return `<span class="cb-chip t-${esc(t.id)} r-${esc(r)}"><span><i></i>${esc(t.name)}</span> <b>${v}</b></span>`;
   }).join('');
   let body = '';
