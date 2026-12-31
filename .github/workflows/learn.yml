@@ -1,13 +1,13 @@
-name: weekly learning
+name: daily learning
 
-# Monday 04:00 UTC: re-run the backtest with the newest football-data.co.uk results plus our own graded combos,
+# Daily 04:00 UTC: re-run the backtest with the newest football-data.co.uk results plus our own graded combos,
 # fit a small shrunk, capped calibration (scripts/learn/learn.mjs) and adopt it only if it beats the current
 # docs/data/learned.json on the most recent held-out window. The daily combo job reads that file.
 on:
   schedule:
-    - cron: '0 4 * * 1'
-    # backup if GitHub drops the 04:00 run; skipped when this Monday's run is already in learn-log.json
-    - cron: '23 7 * * 1'
+    - cron: '0 4 * * *'
+    # backup if GitHub drops the 04:00 run; skipped when today's run is already in learn-log.json
+    - cron: '23 6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -42,6 +42,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/data/learned.json docs/data/learn-log.json
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
-          git commit -m "Weekly learning $(date -u +%F)"
+          git commit -m "Daily learning $(date -u +%F)"
           for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 5; done
           exit 1
