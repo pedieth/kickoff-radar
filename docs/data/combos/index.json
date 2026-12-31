@@ -1,24 +1,24 @@
 {
  "v": 1,
- "updatedAt": 1798737901647,
+ "updatedAt": 1798744503143,
  "record": {
   "last30": {
    "days": 3,
-   "legs": 19,
-   "legsWon": 8,
-   "combos": 9,
+   "legs": 21,
+   "legsWon": 9,
+   "combos": 10,
    "combosWon": 2,
-   "legRate": 0.42105263157894735,
-   "comboRate": 0.2222222222222222
+   "legRate": 0.42857142857142855,
+   "comboRate": 0.2
   },
   "all": {
    "days": 3,
-   "legs": 19,
-   "legsWon": 8,
-   "combos": 9,
+   "legs": 21,
+   "legsWon": 9,
+   "combos": 10,
    "combosWon": 2,
-   "legRate": 0.42105263157894735,
-   "comboRate": 0.2222222222222222
+   "legRate": 0.42857142857142855,
+   "comboRate": 0.2
   }
  },
  "days": [
@@ -51,15 +51,15 @@
      "total": 4.03,
      "legs": 2,
      "won": 1,
-     "lost": 0,
-     "result": "pending"
+     "lost": 1,
+     "result": "lost"
     },
     {
      "id": "wild",
      "name": "Extreme",
      "total": 7.07,
      "legs": 2,
-     "won": 0,
+     "won": 1,
      "lost": 0,
      "result": "pending"
     }

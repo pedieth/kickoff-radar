@@ -229,7 +229,9 @@
       "1626642",
       "1628368"
      ],
-     "result": "pending"
+     "result": "lost",
+     "score": "2-2",
+     "ht": "1-0"
     }
    ],
    "total": 4.03,
@@ -238,7 +240,7 @@
    "quality": 8,
    "fill": "G",
    "relaxed": "Thin day: too few matches, a match is shared with a different market",
-   "result": "pending"
+   "result": "lost"
   },
   {
    "id": "wild",
@@ -275,7 +277,9 @@
       "1626642",
       "1628368"
      ],
-     "result": "pending"
+     "result": "won",
+     "score": "2-2",
+     "ht": "1-0"
     },
     {
      "matchId": "401892108",
