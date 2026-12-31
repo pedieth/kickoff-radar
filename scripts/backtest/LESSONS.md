@@ -16,3 +16,4 @@ Day 1 (12-29): legs 3/8, combos 1/4. Double 1/2 (H1 over 0.5 x2), Medium 0/2 BTT
 - 12-29 Hard Bristol-Stoke BTTS yes 1.94, ours 61% vs market 52%, 0-3: model over market gap
 - 12-29 Hard Derby-Sheffield Utd BTTS no 1.94? 2.15, ours 47% = market, 2-2: no edge at all, forced pick
 - 12-30 Medium repeated Double's exact leg (St Johnstone-Hearts Over 2.5 @1.55): selection only avoided used matches, not used picks. Fix v16: the identical pick (match + market key) is never in two tiers (hard rule, tested); same match with another pick is allowed. Medium leg replaced same day by Tijuana-Juarez BTTS yes 1.80 (total 3.06)
+- 12-30 all four lost: 6 of 8 legs Scottish (one league's goals day), St Johnstone-Hearts 0-0 killed Double and Hard (over 2.5 + 1st half over 1.5 on one match), Kilmarnock-Falkirk in Medium and Extreme. Fix v17: one match per tier (shared only with a low-correlation market as a later rung), at most 2 legs per league per day, Double never under fair.

@@ -401,3 +401,63 @@ Celtic BTTS no 2.78 + Aston Villa v Liverpool under 2.5 2.99 = 8.31. The real ru
 ## 2026-12-30 run
 - Attempt (candidate, not shipped): shrink BTTS model prob toward market when model-market gap > 8pts (day-1 cause: 3 of 5 losses). No BTTS odds history in bt-data to held-out test, so not shipped blind; revisit when 30+ graded BTTS legs exist in combos index. v15 already removes market lock and same-match reuse risk.
 - Actions all green, site 200 on /, /api/combo, /tips/today, /sitemap.xml.
+
+## v17: wider pool, diversification, fill order (2026-12-31, Pedi; from the first combo published after it)
+Why: on 2026-12-30 all four tiers lost; 6 of 8 legs were Scottish Premiership, two matches sat in two tiers each (one
+0-0 killed two tiers) and the Double was filled on a relaxed step (price up to 3% under fair). Owner direction: widen
+the pool instead of relaxing quality, and still fill all 4 tiers every day.
+
+Rules (`selectCombo`, combo-lib v17), every tier 2 legs from 2 matches, totals and per-leg bands unchanged. A tier
+takes the first rung that gives it a pair:
+- A strict legs (quality steps 0 then 2), matches no other tier uses today, at most 2 legs from one competition per day
+- B as A with a backtested filler leg from another sport: tennis match winner in Double / Medium / Hard, NBA
+  moneyline in Extreme (v11 held-out: tennis +0.3 / +3.0 / +0.6 pts, NBA Extreme +0.6). Only when football cannot
+  fill the tier; it never replaces a qualifying football pair
+- C a match another tier uses, only with a different, low-correlation market (`LOW_CORR`: |phi| <= 0.10 between the
+  two outcomes on 23,386 matches; e.g. home win + under 3.5, X2 + over 1.5; never over 2.5 + BTTS or over 2.5 + 1st
+  half over); D the same without the league cap
+- E the v14 relaxed quality levels 3..7, each tried as A, C, D
+- F per-leg band lifted (pair total still in range), nothing clearly against each leg (`noContrary`)
+- G only on a slate too small for anything above: a used match with any other market family; marked on the leg
+- the Double never takes a leg under the fair price at any rung (`fairFloor`, EV >= 0) and a production tier never
+  shows a total outside its range, so the Double is the one tier that can stay empty (no fair pair in range at all)
+- gatherCombo widens the window to the next 09:30 UTC start when a tier is short or needed E/F/G, and keeps the wider
+  pool when it leaves fewer such tiers. ESPN summaries per day 40 -> 80 (more matches analysed on busy days)
+- every tier carries `fill` (rung) and `quality`; E/F/G tiers carry `relaxed` text and each such leg says what it missed
+
+Backtest (`v17.mjs`, wide pool as above, no form data so support is not tested). Combo hit @ avg total, flat ROI,
+(tickets / days):
+
+| | Double | Medium | Hard | Extreme |
+|---|---|---|---|---|
+| v16, train 23-25 | 51.3% @2.00, +2.1% (452/519) | 36.0% @2.89, +4.6% (461) | 25.3% @4.66, +16.4% (459) | 10.1% @8.29, -16.9% (447) |
+| **v17, train** | 51.6% @2.00, +2.9% (415) | 35.5% @2.88, +1.7% (468) | 22.6% @4.61, +4.3% (468) | 12.7% @8.19, +2.3% (455) |
+| v16, held 25-07..26-08 | 51.1% @1.98, +1.2% (223/263) | 45.0% @2.89, +30.0% (231) | 18.7% @4.68, -12.1% (225) | 11.0% @8.34, -10.4% (218) |
+| **v17, held** | 51.5% @1.99, +2.1% (202) | 41.6% @2.84, +18.2% (233) | 19.7% @4.61, -9.8% (234) | 11.6% @8.20, -6.6% (225) |
+| v16, real PM prices Aug-Dec 26 | 56.8% @1.99, +13.3% (88/117) | 31.7% @2.90, -9.4% (101) | 17.0% @4.53, -22.0% (94) | 13.5% @7.99, +4.8% (89) |
+| **v17, real PM prices** | 55.6% @1.98, +10.7% (63) | 26.7% @2.87, -24.8% (101) | 16.8% @4.55, -22.9% (101) | 12.9% @7.95, -1.2% (93) |
+
+Honest read: not a clear gain. Held out + real prices together: Double 52.7 -> 52.5, Medium 41.0 -> 37.1, Hard 18.2 ->
+18.8, Extreme 11.7 -> 11.9; train Hard 25.3 -> 22.6, Extreme 10.1 -> 12.7. Medium is the tier that pays for "a match
+in one tier only" (it used to share the Double's matches). The Double fills fewer days (fair-price floor: 265 vs 311
+held-out tickets) at the same hit rate. Shipped because the diversification rules and the Double floor are the owner's
+rules after 30 Dec; the numbers are within noise of v16 (about +-3 pts SE per tier on held out), not a proven lift.
+Variants: no league cap (held Extreme 14.2, Hard 17.9, Medium 36.8; train flat) and cap 3 were no better on every
+tier; tier order Hard > Medium > Double > Extreme lifted held Hard / Medium but lowered all on train: not shipped.
+
+Markets (wide data, every key graded from FT/HT scores; real vs grid vs Polymarket in Aug-Dec 2026):
+under 3.5 70.4 vs 70.3 train, 71.6 vs 70.6 held, 65.9 vs 66.0 PM (calibrated); 1st half under 1.5 65.5 vs 63.8, 66.1
+vs 63.9, 63.3 vs 62.8 PM (grid conservative); 1st half under 0.5 29.2 vs 30.8 (grid over-rates). In combos (held +
+PM, v17 -> with it): under 3.5 Double 52.5 -> 50.2, Medium 37.1 -> 39.2, Hard 18.8 -> 19.1, Extreme 11.9 -> 12.2 but
+train Double 51.6 -> 49.1, Hard 22.6 -> 21.4; 1st half under 1.5 Hard 18.8 -> 17.6; all three Hard 18.8 -> 17.3,
+Extreme 11.9 -> 10.9. None is better or equal on every tier, so the whitelist is unchanged. They stay in LOW_CORR so
+the table is ready if one passes later. Draw no bet, team totals and corners: no live source prices them for free
+(Polymarket soccer types are moneyline, totals, 1st / 2nd half totals, BTTS, spreads), so they can't be offered.
+
+Leagues: the live pool is every ESPN soccer match (`soccer/all`, all competitions ESPN lists, ~67 on a Saturday) that a
+source prices (football-data fixtures, Polymarket, Bet365 / DraftKings via ESPN); it was cut at 40 analysed matches,
+now 80. Polymarket also lists matches ESPN does not carry (2 Jan 2027: 51 of 168 events: Israeli Premier League,
+Serie C, Botola Pro, UAE Pro League, National League South). Those can't be graded from ESPN and have no form data,
+so they would only ever reach the weakest rungs; adding them needs a grader that reads Polymarket's own resolution
+(not done yet). 2026-12-31 dry run (v17, prices of 06:15 UTC): 11 ESPN matches, 6 priced (Saudi x3, A-League x2,
+Taca); the day widens to the A-League morning games and all four tiers fill on rungs F / ED / G / G, each marked.

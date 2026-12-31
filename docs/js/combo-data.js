@@ -160,9 +160,9 @@ export function pairFd(matches, rows) {
 /**
  * Build the combo for the combo day that contains `now` (09:30 UTC to 09:30 UTC), from kickoffs after `now`.
  * Deterministic for the same data: ties break on a hash seeded by the combo day.
- * opts: { now, maxSummaries (40), concurrency (6), learned (loadLearned() result; missing = no adjustment) }
+ * opts: { now, maxSummaries (80; 40 before v17), concurrency (6), learned (loadLearned() result; missing = no adjustment) }
  */
-export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, concurrency = 6, learned = null, tiers: tierDefs = TIERS, widen = true, until = null } = {}) {
+export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, concurrency = 6, learned = null, tiers: tierDefs = TIERS, widen = true, until = null } = {}) {
   const cd = comboDay(now);
   const { id: day, start } = cd;
   const end = until || cd.picksEnd;
@@ -228,9 +228,13 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 40, co
   // v14 (owner 2026-12-29): no tier may be empty. When even the fallback levels leave a tier short, the day has too few
   // usable matches before 02:30 UTC: widen once to every kick-off before the next combo day's 09:30 UTC start
   // (those matches can never be in the next day's combo, which starts after them).
-  if (widen && !until && tiers.some((t) => t.short) && cd.end > end) {
+  // v17: also when a tier needed a rung past the strict ones (E relaxed quality, F no per-leg band, G any shared
+  // market): a wider pool is tried before weaker legs are kept, and taken when it leaves fewer such tiers.
+  const weak = (list) => list.filter((t) => t.short || /^[EFGH]/.test(String(t.fill || ''))).length;
+  if (widen && !until && weak(tiers) && cd.end > end) {
     const wide = await gatherCombo(src, { now, maxSummaries, concurrency, learned, tiers: tierDefs, widen: false, until: cd.end });
-    if (wide.tiers.filter((t) => t.short).length < tiers.filter((t) => t.short).length) {
+    const short = (list) => list.filter((t) => t.short).length;
+    if (short(wide.tiers) < short(tiers) || (short(wide.tiers) === short(tiers) && weak(wide.tiers) < weak(tiers))) {
       return { ...wide, stats: { ...wide.stats, widened: { from: end, to: cd.end, why: 'too few usable matches before 02:30 UTC' } } };
     }
   }

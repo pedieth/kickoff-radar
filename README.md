@@ -123,3 +123,9 @@ Built by [@pk](https://farcaster.xyz/pk) · [pedieth](https://github.com/pedieth
 ### Combo v15 (2026-12-30, owner): no market lock, tighter BTTS
 - A tier's two legs come from two different markets whenever such a pair qualifies; later tiers prefer markets the earlier tiers did not use.
 - Both teams to score stays allowed but is read more strictly: form at half the usual slack, and for "yes" each side scored and conceded in at least 60% of its recent games; for "no" one side failed to score or kept a clean sheet in at least 60%.
+
+### Combo v17 (2026-12-31, owner): wider pool, one match per tier, documented fill order
+- A match is in at most one tier per day and one competition gives at most 2 legs per day, while other matches can fill.
+- Fill order per tier: A strict, B a backtested tennis (Double/Medium/Hard) or NBA (Extreme) filler, C/D a shared match only with a different, low-correlation market, E relaxed quality, F per-leg band lifted, G (tiny slates) any other market of a shared match. Rungs past D are marked on the tier and its legs.
+- The Double never takes a leg under the fair price and no tier shows a total outside its range.
+- Up to 80 matches analysed per day (was 40). Details and before/after numbers: `scripts/backtest/README.md` "v17".

@@ -144,7 +144,7 @@ const gated = (id, sport, key, odds, prob, { src = 'Polymarket', doubt = false }
   a.sharpSrc = src; a.doubt = doubt;
   return a;
 };
-const footEasy = () => [footA('f1', [['OU:1.5:O', 1.45, 0.66]], 700), footA('f2', [['OU:2.5:U', 1.46, 0.65]], 740)];
+const footEasy = () => [footA('f1', [['OU:1.5:O', 1.45, 0.66]], 700), footA('f2', [['OU:2.5:U', 1.46, 0.66]], 740)]; // v17: EV above MIN_EV
 
 test('v11 date guard: no tennis leg on the 2026-12-29 combo (or any earlier day), tennis allowed from 2026-12-30', () => {
   assert.equal(L.OTHER_FROM, '2026-12-30');
@@ -154,8 +154,10 @@ test('v11 date guard: no tennis leg on the 2026-12-29 combo (or any earlier day)
     assert.deepEqual(t.legs.map((l) => l.matchId).sort(), ['f1', 'f2'], day);
     assert.ok(!t.mixed);
   }
-  const t = L.selectCombo(an, { seed: '2026-12-30', tiers: L.LEGACY_TIERS })[0];
+  // v17: a tennis leg fills in (rung B) only when the football pool cannot give the tier a pair on its own
+  const t = L.selectCombo([footEasy()[0], gated('ten:1', 'tennis', 'TML:H', 1.40, 0.714)], { seed: '2026-12-30', tiers: L.LEGACY_TIERS })[0];
   assert.ok(t.mixed);
+  assert.equal(t.fill, 'B');
   assert.deepEqual(t.legs.map((l) => l.matchId).sort(), ['f1', 'ten:1']);
   assert.equal(t.legs.find((l) => l.matchId === 'ten:1').sport, 'tennis');
   assert.ok(t.total >= 1.90 && t.total <= 2.20);
@@ -171,9 +173,9 @@ test('v11: football stays the default when the tennis pair is only as good (tie-
   const t = L.selectCombo(an, { seed: '2026-12-30', tiers: L.LEGACY_TIERS })[0];
   assert.ok(!t.mixed);
   assert.ok(t.legs.every((l) => !l.sport));
-  // a clearly safer tennis leg at the same odds does get in
+  // v17: even a clearly safer tennis leg does not replace a qualifying football pair (tennis only fills, rung B)
   const t2 = L.selectCombo([...foot, gated('ten:1', 'tennis', 'TML:H', 1.45, 0.74)], { seed: '2026-12-30', tiers: L.LEGACY_TIERS })[0];
-  assert.ok(t2.mixed && t2.legs.some((l) => l.sport === 'tennis'));
+  assert.ok(!t2.mixed && t2.legs.every((l) => !l.sport));
 });
 
 test('v11 otherLegOk: sharp source, leg band, market chance, EV not negative, no key-player doubt', () => {
@@ -189,15 +191,16 @@ test('v11 otherLegOk: sharp source, leg band, market chance, EV not negative, no
 });
 
 test('v11: NBA is off in every tier by default; when switched on, a key-player doubt or a negative EV keeps it out', () => {
-  assert.ok(Object.values(L.OTHER_TIERS).every((s) => !s.includes('basketball')));
-  assert.deepEqual(L.OTHER_TIERS.wild, []);
+  // v17: NBA moneyline only as an Extreme filler (rung B: football cannot fill it); the Double, Medium and Hard never
+  assert.ok(['banker', 'value', 'bold'].every((id) => !L.OTHER_TIERS[id].includes('basketball')));
+  assert.deepEqual(L.OTHER_TIERS.wild, ['basketball']);
   const nba = (o) => gated('nba:1', 'basketball', 'BML:H', 1.40, 0.714, o);
   assert.ok(!L.selectCombo([...footEasy(), nba()], { seed: '2026-12-30', tiers: L.LEGACY_TIERS })[0].mixed);
-  const on = { otherTiers: { banker: ['basketball'] } };
-  assert.ok(L.selectCombo([...footEasy(), nba()], { seed: '2026-12-30', tiers: L.LEGACY_TIERS, ...on })[0].mixed);
-  assert.ok(!L.selectCombo([...footEasy(), nba({ doubt: true })], { seed: '2026-12-30', tiers: L.LEGACY_TIERS, ...on })[0].mixed);
+  const on = { otherTiers: { banker: ['basketball'] } }; // v17: other sports only fill a tier football cannot
+  assert.ok(L.selectCombo([footEasy()[0], nba()], { seed: '2026-12-30', tiers: L.LEGACY_TIERS, ...on })[0].mixed);
+  assert.ok(!L.selectCombo([footEasy()[0], nba({ doubt: true })], { seed: '2026-12-30', tiers: L.LEGACY_TIERS, ...on })[0].mixed);
   const dk = gated('nba:1', 'basketball', 'BML:H', 1.38, 0.714, { src: 'DraftKings' }); // EV -1.5%
-  assert.ok(!L.selectCombo([...footEasy(), dk], { seed: '2026-12-30', tiers: L.LEGACY_TIERS, ...on })[0].mixed);
+  assert.ok(!L.selectCombo([footEasy()[0], dk], { seed: '2026-12-30', tiers: L.LEGACY_TIERS, ...on })[0].mixed);
 });
 
 test('v11 nbaDoubt: a key player on the injury list, unknown leaders or a missing list mean doubt', () => {

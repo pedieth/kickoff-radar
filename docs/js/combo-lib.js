@@ -16,7 +16,7 @@ import { teamSim, parseSummary } from './today-lib.js?v=2';
 // steps (reliable leagues, EV, line, model agreement) relax inside the tier instead of shipping fewer legs.
 // Ranges tuned on football-data.co.uk 2023-24 to 2026-27 (scripts/backtest/two-legs.mjs).
 export const TIERS = [
-  { id: 'banker', name: 'Double', lo: 1.90, hi: 2.20, legLo: 1.30, legHi: 1.62, strict: true },
+  { id: 'banker', name: 'Double', lo: 1.90, hi: 2.20, legLo: 1.30, legHi: 1.62, strict: true, fairFloor: true },
   { id: 'value', name: 'Medium', lo: 2.60, hi: 3.50, legLo: 1.40, legHi: 2.10, strict: true },
   { id: 'bold', name: 'Hard', lo: 4.00, hi: 6.00, legLo: 1.85, legHi: 2.75, fairPm: 1, strict: true },
   { id: 'wild', name: 'Extreme', lo: 7.00, hi: 10.00, legLo: 2.40, legHi: 3.40, strict: true },
@@ -58,7 +58,7 @@ export function fitsPattern(legs, pattern) {
 export const LEGS_PER_TIER = 2;
 /** The tiers without the v12/v13 strict checks (relaxing quality steps, no EV / form gate). Not used in production;
  *  tests of data plumbing and selection mechanics use them with fixtures that carry no form data. */
-export const LEGACY_TIERS = TIERS.map((t) => ({ ...t, strict: false }));
+export const LEGACY_TIERS = TIERS.map((t) => ({ ...t, strict: false, fairFloor: false }));
 /** v12: quality steps a strict tier (Extreme) may use; the others relax and are never taken. */
 export const STRICT_STEPS = [0, 2];
 /** v13: recent form must point the same way as the pick (owner 2026-12-29: no BTTS for a side that saw both teams
@@ -216,7 +216,7 @@ export const OTHER_STEPS = 4; // quality steps 0..3 (strict ones, per-leg band k
 // 34.2 -> 37.2, Hard 21.4 -> 22.0, Extreme 14.0 -> 14.6. Tennis in Extreme cost train 13.6 -> 13.2, so Extreme stays
 // football; NBA cost held-out Medium 34.2 -> 31.0 and Hard 21.4 -> 20.2 (train Easy 50.3 -> 47.8), so NBA is off in
 // every tier (code kept, gated).
-export const OTHER_TIERS = { banker: ['tennis'], value: ['tennis'], bold: ['tennis'], wild: [] };
+export const OTHER_TIERS = { banker: ['tennis'], value: ['tennis'], bold: ['tennis'], wild: ['basketball'] };
 /** Sports tier `tierId` may mix in on combo day `day` (none before OTHER_FROM). */
 export function otherSports(day, tierId, { from = OTHER_FROM, tiers = OTHER_TIERS } = {}) {
   if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day < from) return [];
@@ -1096,7 +1096,43 @@ const RELAX_NOTE = ['', 'thin day: price or line check relaxed', 'thin day: smal
  * v16 hard rule: the identical pick (same match + same market key) is never used in two tiers of one day.
  * Each tier reports the step it used (`quality`, 0 = every check) and `short` (legs missing; 0 when full).
  */
-export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS, support = legSupport, relax = true } = {}) {
+// combo-lib v17 (2026-12-31, owner: the pool was too narrow; 2026-12-30 lost all four tiers with 6 of 8 legs from one
+// league, two matches in two tiers each and the Double filled on a relaxed step). Every tier is still filled every
+// day (owner 2026-12-31: never leave a tier empty), but in this order, strictest first; a tier takes the first rung
+// that gives it a pair (2 legs, 2 matches, total in range, each leg in the per-leg band unless the rung says not):
+//   A  strict legs (quality steps 0 then 2), matches no other tier uses today, at most MAX_LEAGUE_LEGS (2) legs from
+//      one competition across the day
+//   B  as A, with a tennis leg allowed in the tiers where it was backtested (OTHER_TIERS: Double, Medium, Hard)
+//   C  as A, but a match another tier already uses may come back with a DIFFERENT, LOW-CORRELATION market
+//      (LOW_CORR: |phi| <= 0.10 between the two outcomes on 23,386 matches, e.g. home win + under 3.5, never
+//      over 2.5 + BTTS); the identical pick is never in two tiers
+//   D  as C without the league cap
+//   E  relaxed quality levels 3..7 (v14), each tried as A, then C, then D. The Double tier never goes below the fair
+//      price at any rung (EV >= 0, TIERS[0].fairFloor): its relaxed levels may only loosen the model / form checks
+//   F  no per-leg band (the pair total still inside the tier's range), nothing clearly against each leg
+//      (noContrary; Double EV >= 0), shared matches as in C
+//   G  only on a slate too small for anything above (two or three matches): a used match with any other market
+//      family (never the identical pick), nothing clearly against it, Double still EV >= 0; marked on the leg
+//   H  (non-strict test tiers only, never in production) the pair whose total is nearest to the range. A production
+//      tier never shows a total outside its range: in the backtest a nearest-total Double averaged 4.07 odds
+// gatherCombo then widens the window to the next 09:30 UTC start if a tier is still short. Each tier reports `fill`
+// (the rung) and `quality` (the check level), a shared match is marked on its leg. README "v17".
+export const ONE_TIER_PER_MATCH = true;
+export const MAX_LEAGUE_LEGS = 2;
+export const REUSE_MAX_CORR = 0.10;
+/** Market pairs whose outcomes on the same match are nearly independent (|phi| <= REUSE_MAX_CORR over football-data
+ *  2023-24 to 2026-27, 23,386 matches; scripts/backtest/v17.mjs). Only these may share a match across two tiers. */
+export const LOW_CORR = new Set(["1X2:A|BTTS:N", "1X2:A|BTTS:Y", "1X2:A|H1OU:0.5:O", "1X2:A|H1OU:0.5:U", "1X2:A|H1OU:1.5:O", "1X2:A|H1OU:1.5:U", "1X2:A|H2OU:1.5:O", "1X2:A|OU:1.5:O", "1X2:A|OU:1.5:U", "1X2:A|OU:3.5:O", "1X2:A|OU:3.5:U", "1X2:D|OU:1.5:O", "1X2:D|OU:1.5:U", "1X2:D|OU:3.5:O", "1X2:D|OU:3.5:U", "1X2:H|H1OU:1.5:O", "1X2:H|H1OU:1.5:U", "1X2:H|H2OU:1.5:O", "1X2:H|OU:1.5:O", "1X2:H|OU:1.5:U", "1X2:H|OU:3.5:O", "1X2:H|OU:3.5:U", "BTTS:N|DC:1X", "BTTS:Y|DC:1X", "DC:12|OU:1.5:O", "DC:12|OU:1.5:U", "DC:12|OU:3.5:O", "DC:12|OU:3.5:U", "DC:1X|H1OU:0.5:O", "DC:1X|H1OU:0.5:U", "DC:1X|H1OU:1.5:O", "DC:1X|H1OU:1.5:U", "DC:1X|H2OU:1.5:O", "DC:1X|OU:1.5:O", "DC:1X|OU:1.5:U", "DC:1X|OU:3.5:O", "DC:1X|OU:3.5:U", "DC:X2|H1OU:1.5:O", "DC:X2|H1OU:1.5:U", "DC:X2|H2OU:1.5:O", "DC:X2|OU:1.5:O", "DC:X2|OU:1.5:U", "DC:X2|OU:3.5:O", "DC:X2|OU:3.5:U", "H1OU:0.5:O|H2OU:1.5:O", "H1OU:0.5:U|H2OU:1.5:O", "H1OU:1.5:O|H2OU:1.5:O", "H1OU:1.5:U|H2OU:1.5:O"]);
+export const lowCorr = (k1, k2) => fam(k1) !== fam(k2) && LOW_CORR.has([String(k1), String(k2)].sort().join('|'));
+export const FILL_TEXT = {
+  A: '', B: '', C: 'Shared match: a different, low-correlation market of a match another tier uses',
+  D: 'Shared match (low-correlation market), league limit lifted', E: '', F: 'Thin day: per-leg odds band lifted (pair total still in range)',
+  G: 'Thin day: too few matches, a match is shared with a different market',
+  H: 'Thin day: no pair reaches this range; the nearest total is shown',
+};
+export const SHARED_NOTE = 'shared match, different low-correlation market';
+export const SHARED_G_NOTE = 'thin day: shared match, different market';
+export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS, support = legSupport, relax = true, oneMatch = ONE_TIER_PER_MATCH, leagueCap = MAX_LEAGUE_LEGS, markets = ALLOWED_MARKETS, legacy = false } = {}) {
   const all = [], others = [];
   for (const a of analyses) {
     if (!a) continue;
@@ -1106,32 +1142,122 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
       if (!(l.odds > 1) || !Number.isFinite(l.prob)) continue;
       const leg = () => ({ ...l, matchId: a.match.id, leagueOrder: a.match.league.order ?? 99, leagueKey: a.match.league.id || a.match.league.name, sport, reliable, a });
       if (sport !== 'football') { if (OTHER_MARKETS.has(l.key)) others.push(leg()); continue; } // v11: gated, never in the football pool
-      if (!marketAllowed(l.key)) continue; // owner's market whitelist (v10)
+      if (!markets.has(String(l.key || ''))) continue; // owner's market whitelist (v10, widened v17)
       if (l.key.startsWith('H2OU:') && !h2Ok(a.h2)) continue;
       all.push(leg());
     }
   }
   all.sort(legOrder(seed));
   others.sort(legOrder(seed));
+  if (legacy) return selectLegacy(all, others, { seed, tiers, perTier, by, maxEv, day, otherFrom, otherTiers, support, relax });
   const allLegs = all, otherLegs = others;
-  const used = new Set(), usedFam = new Set();
-  // v16 (owner 2026-12-30, permanent hard rule): the identical pick (same match + same market key, i.e. same market,
-  // line and selection) never appears in two tiers of one day. The same match with a different pick stays allowed.
-  const usedLeg = new Set();
+  const usedKeys = new Map(), usedFam = new Set(), usedLeg = new Set(), lgCount = new Map();
+  const legId = (l) => `${l.matchId}|${l.key}`;
+  const fresh = (l) => !usedKeys.has(l.matchId);
+  // C/D: a used match only with a market of low correlation to every pick already on it
+  const shareable = (l) => !usedKeys.has(l.matchId) || (l.sport === 'football' && usedKeys.get(l.matchId).every((k) => lowCorr(k, l.key)));
+  const capOk = (legs) => {
+    if (!leagueCap) return true;
+    const c = new Map();
+    for (const l of legs) c.set(l.leagueKey, (c.get(l.leagueKey) || 0) + 1);
+    for (const [k, v] of c) if ((lgCount.get(k) || 0) + v > leagueCap) return false;
+    return true;
+  };
+  return tiers.map((t) => {
+    const n = Math.max(1, perTier);
+    const floor = (l) => !t.fairFloor || (Number.isFinite(l.ev) && l.ev >= -1e-9);
+    const avail = allLegs.filter((l) => !usedLeg.has(legId(l)));
+    const tierLegs = t.fairPm ? fairPmLegs(avail, t.fairPm, seed) : avail;
+    const strictPool = (step) => tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && legPasses(l, step, maxEv) && inLegBand(l.odds, t) && (!t.strict || strictLegOk(l, t, support)) && floor(l));
+    // modes: fresh + cap (A), shared + cap (C), shared, no cap (D)
+    const MODES = [{ f: oneMatch ? fresh : shareable, cap: true, id: 'A' }, { f: shareable, cap: true, id: 'C' }, { f: shareable, cap: false, id: 'D' }];
+    const pick = (pool, mode, need = null) => {
+      const p = pool.filter(mode.f);
+      return bestSet(p, t, n, seed, false, by, null, need, usedFam, mode.cap ? capOk : null);
+    };
+    let got = null;
+    const tryRung = (pools, modes, rung, q) => {
+      for (const mode of modes) {
+        for (const { pool, step } of pools) {
+          const m = pick(pool, mode);
+          if (m) { got = { ...m, step: q ?? step, fill: mode.id === 'A' ? rung : mode.id }; return true; }
+        }
+      }
+      return false;
+    };
+    const strictSteps = (t.strict ? STRICT_STEPS : [0, 1, 2, 3]).map((step) => ({ step, pool: strictPool(step) }));
+    // A: strict, fresh matches, league cap
+    tryRung(strictSteps, [MODES[0]], 'A');
+    // B: strict + a backtested tennis leg (fresh, cap)
+    const sports = n === 2 ? otherSports(day, t.id, { from: otherFrom, tiers: otherTiers }) : [];
+    let mixed = false;
+    if (!got && sports.length) {
+      const ok = otherLegs.filter((l) => !usedLeg.has(legId(l)) && sports.includes(l.sport) && otherLegOk(l, t) && floor(l));
+      const has = (legs) => legs.some((l) => l.sport !== 'football');
+      for (const { step, pool } of strictSteps) {
+        const m = ok.length ? pick([...ok, ...pool], MODES[0], has) : null;
+        if (m) { got = { ...m, step, fill: 'B' }; mixed = true; break; }
+      }
+    }
+    // C, D: strict, a used match with a different low-correlation market
+    if (!got) tryRung(strictSteps, MODES.slice(1), 'C');
+    // E: relaxed quality levels (Double never below fair)
+    if (!got && t.strict && relax) {
+      for (const lv of RELAX_LEVELS) {
+        const base = tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && l.ev <= maxEv && relaxedLegOk(l, t, lv, support) && floor(l));
+        if (tryRung([{ step: lv, pool: base.filter((l) => l.reliable) }, { step: lv, pool: base }], MODES, 'E')) { if (got.fill !== 'E') got.fill = `E${got.fill}`; break; }
+      }
+    }
+    // F: last resort, no per-leg band, nothing clearly against each leg, shared matches allowed
+    if (!got && relax) {
+      const base = tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && l.ev <= maxEv && noContrary(l) && floor(l));
+      for (const mode of MODES) { const m = pick(base, mode); if (m) { got = { ...m, step: 8, fill: 'F' }; break; } }
+    }
+    // G: only when nothing above fits (a slate of two or three matches): a used match with any other market family,
+    // never the identical pick, still never below fair in the Double; marked on the leg
+    if (!got && relax) {
+      const other = (l) => !usedKeys.has(l.matchId) || (l.sport === 'football' && usedKeys.get(l.matchId).every((k) => fam(k) !== fam(l.key)));
+      const base = tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && l.ev <= maxEv && noContrary(l) && floor(l));
+      const m = bestSet(base.filter(other), t, n, seed, false, by, null, null, usedFam, null);
+      if (m) got = { ...m, step: 8, fill: 'G' };
+      // H: no pair reaches the tier's range at all: the pair whose total is nearest to it (marked)
+      const h = got || t.strict ? null : bestSet(base.filter(other), t, n, seed, true, by, null, null, usedFam, null);
+      if (h) got = { ...h, step: 9, fill: 'H' };
+    }
+    const picks = got ? got.legs : [];
+    const sharedIds = new Set(picks.filter((l) => usedKeys.has(l.matchId)).map((l) => l.matchId));
+    for (const l of picks) {
+      if (!usedKeys.has(l.matchId)) usedKeys.set(l.matchId, []);
+      usedKeys.get(l.matchId).push(l.key);
+      usedFam.add(fam(l.key)); usedLeg.add(legId(l)); lgCount.set(l.leagueKey, (lgCount.get(l.leagueKey) || 0) + 1);
+    }
+    const step = got ? got.step : null;
+    const relaxed = t.strict && step >= 3;
+    const strictOk = (l) => legPasses(l, 0, maxEv) && strictLegOk(l, t, support);
+    const note = (l) => [relaxed && !strictOk(l) ? relaxLegNote(l, t) : '', sharedIds.has(l.matchId) ? (got.fill === 'G' ? SHARED_G_NOTE : SHARED_NOTE) : '', got?.fill === 'F' && !inLegBand(l.odds, t) ? 'outside the per-leg band' : ''].filter(Boolean).join(' · ');
+    const legs = picks.map((l) => outLeg(l, note(l)));
+    const total = legs.reduce((p, l) => p * l.odds, 1);
+    const prob = legs.reduce((p, l) => p * l.prob, 1);
+    const fillText = got ? (FILL_TEXT[String(got.fill).slice(-1)] || '') : '';
+    const relaxedText = [relaxed && step < 8 ? RELAX_TEXT[step] : '', fillText].filter(Boolean).join(' · ');
+    return {
+      id: t.id, name: t.name, lo: t.lo, hi: t.hi, range: 'total', legs,
+      total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null,
+      short: legs.length < n ? n - legs.length : 0, quality: step, ...(got ? { fill: got.fill } : {}),
+      ...(relaxedText ? { relaxed: relaxedText } : {}), ...(mixed ? { mixed: true } : {}),
+    };
+  });
+}
+
+/** The v16 selection (before v17), kept for backtests: selectCombo(..., { legacy: true }). */
+function selectLegacy(allLegs, otherLegs, { seed, tiers, perTier, by, maxEv, day, otherFrom, otherTiers, support, relax }) {
+  const used = new Set(), usedFam = new Set(), usedLeg = new Set();
   const legId = (l) => `${l.matchId}|${l.key}`;
   return tiers.map((t) => {
     const n = Math.max(1, perTier);
     const all = allLegs.filter((l) => !usedLeg.has(legId(l)));
     const others = otherLegs.filter((l) => !usedLeg.has(legId(l)));
-    let got = null, pat = false;
-    if (t.pattern && n === t.pattern.length) {
-      for (let step = 0; step < PATTERN_STEPS && !got; step++) {
-        const pool = all.filter((l) => l.sport === 'football' && t.pattern.includes(l.key) && legPasses(l, step, maxEv));
-        got = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, false, by, t.pattern)
-          || bestSet(pool, t, n, seed, false, by, t.pattern);
-        if (got) { got.step = step; pat = true; }
-      }
-    }
+    let got = null;
     const tierLegs = t.fairPm ? fairPmLegs(all, t.fairPm, seed) : all;
     const footPool = (step) => tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && legPasses(l, step, maxEv) && (step >= 4 || inLegBand(l.odds, t)) && (!t.strict || strictLegOk(l, t, support)));
     for (let step = 0; step < QUALITY_STEPS && !got; step++) {
@@ -1141,7 +1267,6 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
         || bestSet(pool, t, n, seed, step >= NEAREST_FROM, by, null, null, usedFam);
       if (got) got.step = step;
     }
-    // v14: a strict tier with no strict pair falls back level by level (reliable leagues first inside each level)
     if (t.strict && relax && !got) {
       for (const lv of RELAX_LEVELS) {
         const base = tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && l.ev <= maxEv && relaxedLegOk(l, t, lv, support));
@@ -1152,39 +1277,23 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
         if (got) { got.step = lv; break; }
       }
     }
-    // v11: a pair with a gated NBA / tennis leg replaces the football pair only when it scores better
-    const sports = pat || t.strict || n !== 2 ? [] : otherSports(day, t.id, { from: otherFrom, tiers: otherTiers });
-    let mixed = false;
+    const sports = t.strict || n !== 2 ? [] : otherSports(day, t.id, { from: otherFrom, tiers: otherTiers });
     if (sports.length) {
       const ok = others.filter((l) => sports.includes(l.sport) && otherLegOk(l, t));
       const has = (legs) => legs.some((l) => l.sport !== 'football');
       const last = Math.min(OTHER_STEPS - 1, got ? got.step : OTHER_STEPS - 1);
       for (let step = 0; step <= last && ok.length; step++) {
-        const pool = [...ok, ...footPool(step)]; // gated legs first so the pool cap never drops them
-        const m = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, false, by, null, has)
-          || bestSet(pool, t, n, seed, false, by, null, has);
+        const pool = [...ok, ...footPool(step)];
+        const m = bestSet(pool.filter((l) => !used.has(l.matchId)), t, n, seed, false, by, null, has) || bestSet(pool, t, n, seed, false, by, null, has);
         if (!m) continue;
-        if (!got || step < got.step || clearlyBetter(m, got)) { got = { ...m, step }; mixed = true; }
+        if (!got || step < got.step || clearlyBetter(m, got)) got = { ...m, step };
         break;
       }
     }
     const picks = got ? got.legs : [];
     for (const l of picks) { used.add(l.matchId); usedFam.add(fam(l.key)); usedLeg.add(legId(l)); }
-    const step = got ? got.step : null;
-    const relaxed = t.strict && step >= 3;
-    const strictOk = (l) => legPasses(l, 0, maxEv) && strictLegOk(l, t, support);
-    const note = (l) => {
-      if (relaxed) return strictOk(l) ? '' : relaxLegNote(l, t);
-      return step && l.sport === 'football' && !(legPasses(l, 0, maxEv) && (pat || inLegBand(l.odds, t))) ? RELAX_NOTE[step] || '' : '';
-    };
-    const legs = picks.map((l) => outLeg(l, [pat ? PATTERN_NOTE : '', note(l)].filter(Boolean).join(' · ')));
-    const total = legs.reduce((p, l) => p * l.odds, 1);
-    const prob = legs.reduce((p, l) => p * l.prob, 1);
-    return {
-      id: t.id, name: t.name, lo: t.lo, hi: t.hi, range: 'total', legs,
-      total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null,
-      short: legs.length < n ? n - legs.length : 0, quality: step, ...(relaxed ? { relaxed: RELAX_TEXT[step] } : {}), ...(pat ? { pattern: t.pattern } : {}), ...(mixed ? { mixed: true } : {}),
-    };
+    const legs = picks.map((l) => outLeg(l, ''));
+    return { id: t.id, name: t.name, lo: t.lo, hi: t.hi, range: 'total', legs, total: legs.length ? r2(legs.reduce((p, l) => p * l.odds, 1)) : null, prob: legs.length ? Math.round(legs.reduce((p, l) => p * l.prob, 1) * 1000) / 1000 : null, short: legs.length < n ? n - legs.length : 0, quality: got ? got.step : null };
   });
 }
 
@@ -1219,13 +1328,14 @@ export function fairPmLegs(all, w, seed) {
 
 /** Best set of n legs from n different matches (n = 1 or 2): highest joint probability with the total in range;
  *  `nearest` = ignore the range and take the set whose total is closest to it. Null when none. */
-function bestSet(pool, t, n, seed, nearest, by, pattern = null, need = null, usedFam = NO_FAM) {
+function bestSet(pool, t, n, seed, nearest, by, pattern = null, need = null, usedFam = NO_FAM, capOk = null) {
   const cand = pool.slice(0, POOL_CAP);
   const dist = (tot) => (tot < t.lo ? t.lo - tot : tot > t.hi ? tot - t.hi : 0);
   let best = null;
   const consider = (legs) => {
     if (pattern && !fitsPattern(legs, pattern)) return;
     if (need && !need(legs)) return;
+    if (capOk && !capOk(legs)) return;
     const tot = legs.reduce((p, l) => p * l.odds, 1);
     if (!nearest && dist(r2(tot)) > 1e-9) return;
     const s = {
