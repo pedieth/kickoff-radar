@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gatherCombo } from '../docs/js/combo-data.js';
 import { serverSources, fetchWeather, bbsAbsences } from '../docs/js/combo-sources.js';
-import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned, isLive } from '../docs/js/combo-lib.js';
+import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned, isLive, lsFinal, slimPmRes, pmLegResult } from '../docs/js/combo-lib.js';
 import { nbaFinal, tennisFinal } from '../docs/js/combo-sports.js';
 
 // a match is worth checking this long after kickoff (90' + half-time + stoppage); an unfinished one just stays
@@ -24,31 +24,56 @@ const writeJson = (f, d) => writeFile(f, `${JSON.stringify(d, null, 1)}\n`);
 const ymd = (ms) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
 
 /** Final score of a leg's event: football from the soccer summary, NBA from its summary (overtime counts),
- *  tennis from the scoreboard of its day and the next (retirement or walkover = void). */
-export async function legFinal(leg, src) {
+ *  tennis from the scoreboard of its day and the next (retirement or walkover = void).
+ *  v18 football order, fastest reliable source first: ESPN summary (not for Polymarket-only fixtures), then LiveScore's
+ *  free results feed, then Polymarket's own final resolution of the match's markets ({results: {key: result}} for the
+ *  `keys` asked; only markets that are finally resolved; a market resolved to a fair price = void). */
+export async function legFinal(leg, src, keys = leg ? [leg.key] : []) {
   if (leg?.sport === 'basketball') return src.sportSummary ? nbaFinal(await src.sportSummary(leg.path || 'basketball/nba', leg.espnId)) : null;
   if (leg?.sport === 'tennis') {
     if (!src.sport) return null;
     const ev = await src.sport(leg.path || 'tennis/atp', [ymd(leg.kickoff), ymd(leg.kickoff + 86400e3)]);
     return tennisFinal(ev, leg.espnId);
   }
-  return finalScore(await src.summary(String(leg?.matchId)));
+  let err = null;
+  const tryIt = async (fn) => { try { return await fn(); } catch (e) { err = e; return null; } };
+  let s = null;
+  if (leg?.source !== 'polymarket') s = await tryIt(async () => finalScore(await src.summary(String(leg?.matchId))));
+  if (!s && src.liveScore && Number.isFinite(leg?.kickoff)) s = await tryIt(async () => lsFinal(await src.liveScore('soccer', ymd(leg.kickoff)), leg.home, leg.away, leg.kickoff));
+  if (!s && src.pmEvent && leg?.pmEvents?.length) s = await tryIt(() => pmFinal(leg, src, keys));
+  if (!s && err && leg?.source !== 'polymarket' && !src.liveScore && !src.pmEvent) throw err; // nothing else to try
+  return s;
+}
+
+/** Polymarket fallback: per-key results from the final resolution of the match's markets, or null if none is final. */
+export async function pmFinal(leg, src, keys) {
+  const evs = await Promise.all(leg.pmEvents.map((id) => src.pmEvent(id)));
+  const markets = evs.flatMap((e) => e?.markets || []).map(slimPmRes);
+  const results = {};
+  for (const k of keys) { const r = pmLegResult(k, markets, leg.home, leg.away); if (r) results[k] = r; }
+  return Object.keys(results).length ? { results, src: 'Polymarket' } : null;
 }
 
 /** Grade one day's pending legs. Returns the updated day (same object if nothing changed). */
 export async function gradeDay(day, src, now) {
-  const due = new Set();
+  const due = new Map(); // matchId -> pending keys
   for (const t of day.tiers) for (const l of t.legs) {
-    if ((!l.result || l.result === 'pending') && now - l.kickoff >= FINISH_MS) due.add(String(l.matchId));
+    if ((!l.result || l.result === 'pending') && now - l.kickoff >= FINISH_MS) {
+      const id = String(l.matchId);
+      if (!due.has(id)) due.set(id, new Set());
+      due.get(id).add(l.key);
+    }
   }
   if (!due.size) return day;
   const scores = new Map();
-  for (const id of due) {
+  for (const [id, keys] of due) {
     let s = null;
     const leg = day.tiers.flatMap((t) => t.legs).find((l) => String(l.matchId) === id);
-    try { s = await legFinal(leg, src); } catch { /* try again next run */ }
+    try { s = await legFinal(leg, src, [...keys]); } catch { /* try again next run */ }
     const ko = leg?.kickoff;
     if (!s && now - ko >= GIVE_UP_MS) s = { void: true };
+    // partly resolved on Polymarket after four days: the markets still open are void
+    if (s?.results && now - ko >= GIVE_UP_MS) for (const k of keys) s.results[k] ||= 'void';
     if (s) scores.set(id, s);
   }
   return scores.size ? applyGrades(day, scores) : day;

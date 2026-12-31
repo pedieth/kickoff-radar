@@ -606,7 +606,76 @@ export const slimPm = (m) => ({
   eventId: String(m.events?.[0]?.id ?? ''),
   eventTitle: m.events?.[0]?.title || '',
   kickoff: Date.parse(String(m.gameStartTime || '').replace(' ', 'T').replace(/\+00$/, 'Z')) || null,
+  ...(m.id != null ? { id: String(m.id) } : {}),
+  ...(pmLeague(m) ? { league: pmLeague(m) } : {}),
 });
+
+/** Competition name of a Polymarket soccer market: "In the upcoming Israeli Premier League match between ..." in the
+ *  event description, else the event's series title ("A League Soccer"), else ''. Friendlies keep their own name. */
+export function pmLeague(m) {
+  const e = m?.events?.[0] || {};
+  const d = String(e.description || m?.description || '').match(/In the upcoming (.{2,60}?) (?:match|game) between/i);
+  if (d) return d[1].trim();
+  const s = e.series?.[0]?.title || '';
+  return s.replace(/\s+soccer$/i, '').trim();
+}
+
+// v18 (2026-12-31, owner: "take matches and data from Polymarket directly"): every Polymarket-listed match is in the
+// pick universe. A match ESPN does not carry is kept as a Polymarket-only fixture and graded from LiveScore (free
+// public results feed), with Polymarket's own resolution as the last fallback (pmLegResult).
+/** Final outcome of a closed Polymarket market: 'yes' (first outcome won), 'no', 'void' (resolved to a fair price
+ *  other than 1 / 0: cancelled or unresolvable match), or null while not finally resolved. */
+export function pmResolution(m) {
+  if (!m || !m.closed) return null;
+  const st = String(m.umaResolutionStatus || m.resolutionStatus || '').toLowerCase();
+  const sts = (() => { try { return JSON.parse(m.umaResolutionStatuses || '[]'); } catch { return []; } })();
+  if (st !== 'resolved' && !sts.includes('resolved')) return null;
+  let op = m.outcomePrices;
+  if (typeof op === 'string') { try { op = JSON.parse(op); } catch { return null; } }
+  if (!Array.isArray(op) || op.length !== 2) return null;
+  const [a, b] = op.map(Number);
+  if (a === 1 && b === 0) return 'yes';
+  if (a === 0 && b === 1) return 'no';
+  return Number.isFinite(a) && Number.isFinite(b) ? 'void' : null;
+}
+/** Slim closed Polymarket market for grading (pmLegResult). */
+export const slimPmRes = (m) => ({
+  type: m.sportsMarketType, title: m.groupItemTitle || '', line: m.line != null ? Number(m.line) : null,
+  outcomes: m.outcomes, res: pmResolution(m),
+});
+const pmArr = (x) => { if (Array.isArray(x)) return x; try { const v = JSON.parse(x); return Array.isArray(v) ? v : []; } catch { return []; } };
+/** A leg's result from the match's resolved Polymarket markets (the same market mapping as pmOffers):
+ *  'won' | 'lost' | 'void', or null when its market is missing or not finally resolved. */
+export function pmLegResult(key, markets, home, away) {
+  const [k, x, y] = String(key).split(':');
+  const ml = (side) => markets.find((m) => m.type === 'moneyline' && (side === 'D' ? /^draw/i.test(m.title) : !/^draw/i.test(m.title) && (() => { const sh = teamSim(m.title, home), sa = teamSim(m.title, away); return side === 'H' ? sh > sa : sa > sh; })()));
+  const yn = (r, want = 'yes') => (r == null ? null : r === 'void' ? 'void' : r === want ? 'won' : 'lost');
+  if (k === '1X2') return yn(ml(x)?.res);
+  if (k === 'DC') {
+    const sides = x === '1X' ? ['H', 'D'] : x === 'X2' ? ['D', 'A'] : ['H', 'A'];
+    const r = sides.map((s) => ml(s)?.res ?? null);
+    if (r.includes('void')) return 'void';
+    if (r.includes('yes')) return 'won';
+    return r.every((v) => v === 'no') ? 'lost' : null;
+  }
+  if (k === 'OU' || k === 'H1OU' || k === 'H2OU') {
+    const type = k === 'OU' ? 'totals' : k === 'H1OU' ? 'first_half_totals' : 'second_half_totals';
+    const m = markets.find((z) => z.type === type && Number(z.line) === Number(x));
+    return yn(m?.res, y === 'O' ? 'yes' : 'no');
+  }
+  if (k === 'BTTS') return yn(markets.find((z) => z.type === 'both_teams_to_score')?.res, x === 'Y' ? 'yes' : 'no');
+  if (k === 'AH') {
+    for (const m of markets) {
+      if (m.type !== 'spreads' || Math.abs(Number(m.line)) !== Number(x)) continue;
+      const fav = String(pmArr(m.outcomes)[0] ?? m.title).replace(/\s*\([^)]*\)\s*$/, '');
+      const sh = teamSim(fav, home), sa = teamSim(fav, away);
+      const favSide = sh > sa ? 'H' : sa > sh ? 'A' : null;
+      if (favSide && favSide !== y) return yn(m.res, 'no'); // the leg is the other side +line: wins when the favourite fails
+    }
+    return null;
+  }
+  return null;
+}
 
 /** Offered prices from slim Polymarket markets of one match, plus its implied 1X2 / O/U 2.5 when liquid. */
 export function pmOffers(markets, home, away) {
@@ -628,7 +697,7 @@ export function pmOffers(markets, home, away) {
       add(`1X2:${side}`, m.price);
     } else if (m.type === 'spreads' && (Math.abs(m.line) === 1.5 || Math.abs(m.line) === 2.5)) {
       // "Leeds (-1.5)": first outcome = the team giving the goals; its "No" side = the other team +1.5
-      const fav = String(m.outcomes?.[0] ?? m.title).replace(/\s*\([^)]*\)\s*$/, '');
+      const fav = String(pmArr(m.outcomes)[0] ?? m.title).replace(/\s*\([^)]*\)\s*$/, '');
       const sh = teamSim(fav, home), sa = teamSim(fav, away);
       const favSide = sh > sa ? 'H' : sa > sh ? 'A' : null;
       if (favSide) add(`AH:${Math.abs(m.line)}:${favSide === 'H' ? 'A' : 'H'}`, 1 - m.price);
@@ -1117,6 +1186,9 @@ const RELAX_NOTE = ['', 'thin day: price or line check relaxed', 'thin day: smal
 //      tier never shows a total outside its range: in the backtest a nearest-total Double averaged 4.07 odds
 // gatherCombo then widens the window to the next 09:30 UTC start if a tier is still short. Each tier reports `fill`
 // (the rung) and `quality` (the check level), a shared match is marked on its leg. README "v17".
+// combo-lib v18 (2026-12-31, owner): the pool is the matches Polymarket lists (combo-data gatherCombo / pmFixtures);
+// a Polymarket-only match has no form or model, so legSupport fails and it can only reach relaxed level 7, F and G.
+// Grading ESPN -> LiveScore -> Polymarket resolution (scripts/combo-daily.mjs legFinal). README "v18".
 export const ONE_TIER_PER_MATCH = true;
 export const MAX_LEAGUE_LEGS = 2;
 export const REUSE_MAX_CORR = 0.10;
@@ -1385,6 +1457,8 @@ function outLeg(l, note = '') {
     ...(l.a.sharpSrc ? { basis: l.a.sharpSrc } : {}),
     // the parts of prob, kept so the weekly learning step can tell which signals helped; f = info-only factors
     sig: { market: r3(l.market), injury: r3(l.injury), weather: r3(l.weather), line: r3(lineNudge(l.move || 0)), learn: r3(l.learn), ...(l.f && Object.keys(l.f).length ? { f: l.f } : {}) },
+    ...(m.source === 'polymarket' ? { source: 'polymarket' } : {}),
+    ...(Array.isArray(m.pmEvents) && m.pmEvents.length ? { pmEvents: m.pmEvents } : {}),
     ...(l.a.sport && l.a.sport !== 'football' ? { sport: l.a.sport, ...(m.path ? { path: m.path } : {}), ...(m.espnId ? { espnId: m.espnId } : {}), ...(m.date ? { date: m.date } : {}) } : {}),
   };
 }
@@ -1456,7 +1530,8 @@ export function applyGrades(day, scores) {
     const legs = t.legs.map((l) => {
       if (l.result && l.result !== 'pending') return l;
       const s = scores.get(String(l.matchId));
-      const result = !s ? 'pending' : s.void ? 'void' : (gradeLeg(l.key, s.ft, s.ht) || 'pending');
+      // s.results (v18): per-market results from Polymarket's resolution when no score source has a final
+      const result = !s ? 'pending' : s.void ? 'void' : s.results ? (s.results[l.key] || 'pending') : (gradeLeg(l.key, s.ft, s.ht) || 'pending');
       return { ...l, result, ...(s?.ft ? { score: `${s.ft.h}-${s.ft.a}`, ...(s.ht ? { ht: `${s.ht.h}-${s.ht.a}` } : {}) } : {}) };
     });
     return { ...t, legs, result: tierResult(legs) };
@@ -1477,6 +1552,42 @@ export function trackRecord(days) {
     if (any) nDays++;
   }
   return { days: nDays, legs, legsWon, combos, combosWon, legRate: legs ? legsWon / legs : null, comboRate: combos ? combosWon / combos : null };
+}
+
+export const LS_GAP_MS = 90 * 60e3;
+const youth = (s) => /\b(women|womens|ladies|fem|femenino|feminine|w|u\d{2}|youth|reserves?|ii)\b/i.test(String(s));
+/** v18: LiveScore event start "20261230193000" (date feed requested with offset 0 = UTC) -> ms. */
+export function lsTime(esd) {
+  const m = String(esd || '').match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/);
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
+}
+/** v18: final and half-time score of one match from LiveScore's free date feed (events flattened from Stages), the
+ *  same shape as finalScore(): null until full time; void for postponed / cancelled / abandoned matches and ones
+ *  settled after extra time or penalties (as ESPN grading does). Both teams must agree, kick-off within 90 minutes,
+ *  and a women's / youth / reserve side never matches a senior one. */
+export function lsFinal(events, home, away, kickoff) {
+  let best = null, bestS = 0;
+  for (const e of events || []) {
+    const t = lsTime(e.Esd);
+    if (!Number.isFinite(kickoff) || t == null || Math.abs(t - kickoff) > LS_GAP_MS) continue;
+    const h = e.T1?.[0]?.Nm || '', a = e.T2?.[0]?.Nm || '';
+    // a women's / youth side never stands in for the senior team (and the other way round)
+    if (youth(`${h} ${a} ${e.stage || ''}`) !== youth(`${home} ${away}`)) continue;
+    const s = Math.min(teamSim(h, home), teamSim(a, away)), sw = Math.min(teamSim(h, away), teamSim(a, home));
+    const score = Math.max(s, sw);
+    if (score > bestS) { best = { e, swap: sw > s }; bestS = score; }
+  }
+  if (!best) return null;
+  const { e, swap } = best;
+  const st = String(e.Eps || '');
+  if (/^(postp|canc|abd|aband|awarded|awd|w\.?o)/i.test(st)) return { void: true };
+  if (/^(AET|AP|Pen)/i.test(st)) return { void: true };
+  if (st !== 'FT') return null;
+  const n = (x) => (x === '' || x == null ? NaN : Number(x));
+  let ft = { h: n(e.Tr1), a: n(e.Tr2) }, ht = { h: n(e.Trh1), a: n(e.Trh2) };
+  if (!Number.isFinite(ft.h) || !Number.isFinite(ft.a)) return null;
+  if (swap) { ft = { h: ft.a, a: ft.h }; ht = { h: ht.a, a: ht.h }; }
+  return { ft, ht: Number.isFinite(ht.h) && Number.isFinite(ht.a) ? ht : null, src: 'LiveScore' };
 }
 
 /** Final and half-time score from an ESPN summary, or null if the match isn't finished. */

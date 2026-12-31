@@ -18,7 +18,7 @@ import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
   findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inLegBand, MIN_EV, sportLegOk, isReliable,
   finalScore, h2EventIds, halfSplit,
-} from './combo-lib.js?v=20';
+} from './combo-lib.js?v=21';
 import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther, nbaDoubt } from './combo-sports.js?v=7';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score', 'spreads', 'second_half_totals'];
@@ -84,7 +84,7 @@ export function nbaInjured(d) {
  * NBA and tennis analyses for [now, end]: ESPN schedule (and DraftKings moneyline for NBA), Polymarket moneyline
  * mids, info-only factors (NBA injuries and back-to-backs, tennis matches this week). Missing sources are skipped.
  */
-export async function gatherOther(src, { now, end, learned = null }) {
+export async function gatherOther(src, { now, end, learned = null, universe = 'polymarket' }) {
   if (!src.sport) return [];
   const out = [];
   const pmBy = {};
@@ -100,9 +100,12 @@ export async function gatherOther(src, { now, end, learned = null }) {
       for (const g of games) {
         if (seen.has(g.id) || !eligible(g, now, end)) continue;
         seen.add(g.id);
+        const pmH = pmHomeProb(pmBy.NBA, g, nbaSim);
+        // v18: only games Polymarket lists (when its NBA list answered; if Polymarket is down DraftKings still prices)
+        if (universe === 'polymarket' && pmBy.NBA?.length && pmH == null) continue;
         const played = (team) => (games.some((x) => x.id !== g.id && (x.home.id === team.id || x.away.id === team.id) && x.kickoff < g.kickoff - 12 * 3600e3 && x.kickoff > g.kickoff - 36 * 3600e3) ? 1 : 0);
         const a = analyseOther({
-          match: g, pmHome: pmHomeProb(pmBy.NBA, g, nbaSim), learned,
+          match: g, pmHome: pmH, learned,
           injuries: inj.size ? { home: inj.get(g.home.name) || 0, away: inj.get(g.away.name) || 0 } : null,
           b2b: { home: played(g.home), away: played(g.away) },
           doubt: nbaDoubt(g, injNames),
@@ -146,6 +149,50 @@ export function pairPm(matches, markets) {
   return out;
 }
 
+const PM_STRIP = /\b(FC|CF|SC|AFC|FK|SK|CD|AC|SV|BK|IF|FF|CA|CR|SE|EC|AS|US|SS|SSD|SSC|Calcio|Club|de|da)\b\.?/gi;
+/** Short display name of a Polymarket team ("Maccabi Tel Aviv FC" -> "Maccabi Tel Aviv"). */
+export const pmShort = (n) => String(n || '').replace(PM_STRIP, '').replace(/\s{2,}/g, ' ').trim() || String(n || '');
+const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/**
+ * v18: every soccer match Polymarket lists, from slim markets (main event and its "More Markets" event merged by
+ * team names and kick-off). Each fixture: { id ('pm-<main event id>'), pmEvents, home, away, kickoff, league, markets },
+ * shaped like an ESPN match (state 'pre') so the combo code can use it. Friendlies are fixtures like any other.
+ */
+export function pmFixtures(markets) {
+  const by = new Map();
+  for (const m of markets || []) {
+    if (!m.eventId || !Number.isFinite(m.kickoff)) continue;
+    const names = splitTitle(m.eventTitle);
+    if (!names) continue;
+    const k = `${names[0].toLowerCase()}|${names[1].toLowerCase()}|${Math.round(m.kickoff / 60e3)}`;
+    if (!by.has(k)) by.set(k, { names, kickoff: m.kickoff, events: new Map(), markets: [], league: '' });
+    const f = by.get(k);
+    f.events.set(m.eventId, /more markets/i.test(m.eventTitle));
+    f.markets.push(m);
+    if (!f.league && m.league) f.league = m.league;
+  }
+  const out = [];
+  for (const f of by.values()) {
+    const ids = [...f.events.entries()].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)).map(([id]) => id);
+    const name = f.league || 'Polymarket soccer';
+    const team = (n) => ({ id: '', name: n, short: pmShort(n), abbr: '', logo: '' });
+    out.push({
+      id: `pm-${ids[0]}`, source: 'polymarket', pmEvents: ids,
+      league: { id: `pm:${slug(name)}`, name, short: '', order: 999, top: false },
+      kickoff: f.kickoff, state: 'pre', completed: false, statusName: '', home: team(f.names[0]), away: team(f.names[1]),
+      markets: f.markets,
+    });
+  }
+  return out.sort((a, b) => a.kickoff - b.kickoff || (a.id < b.id ? -1 : 1));
+}
+
+/** v18 de-dup: Polymarket fixtures that are the same match as an ESPN one (both team names agree, kick-off within
+ *  3 hours, either order) are dropped; the ESPN match keeps the Polymarket markets (pairPm). */
+export function pmOnly(fixtures, matches) {
+  return fixtures.filter((f) => !findMatch(matches, f.home.name, f.away.name, f.kickoff));
+}
+
 /** football-data rows -> Map(espnId -> sharp prices). */
 export function pairFd(matches, rows) {
   const out = new Map();
@@ -162,18 +209,20 @@ export function pairFd(matches, rows) {
  * Deterministic for the same data: ties break on a hash seeded by the combo day.
  * opts: { now, maxSummaries (80; 40 before v17), concurrency (6), learned (loadLearned() result; missing = no adjustment) }
  */
-export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, concurrency = 6, learned = null, tiers: tierDefs = TIERS, widen = true, until = null } = {}) {
+export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, concurrency = 6, learned = null, tiers: tierDefs = TIERS, widen = true, until = null, universe = 'polymarket' } = {}) {
   const cd = comboDay(now);
   const { id: day, start } = cd;
   const end = until || cd.picksEnd;
   const raw = await src.scoreboard(espnDates(now, end));
   const seen = new Set();
-  const matches = [];
+  let matches = [];
+  const espnAll = [];
   for (const e of raw || []) {
     const m = parseEspnEvent(e);
-    if (seen.has(m.id) || !eligible(m, now, end)) continue;
+    if (seen.has(m.id)) continue;
     seen.add(m.id);
-    matches.push(m);
+    espnAll.push(m);
+    if (eligible(m, now, end)) matches.push(m);
   }
 
   const [fdText, pmList, fpl, eloText] = await Promise.all([
@@ -184,12 +233,20 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, co
   ]);
   const fd = fdText ? pairFd(matches, parseCsv(fdText)) : new Map();
   const pm = pmList ? pairPm(matches, pmList) : new Map();
+  // v18 (owner 2026-12-31): the pick universe is the matches Polymarket lists. ESPN matches it lists keep their ESPN
+  // data (form, line moves, Bet365 / DraftKings, grading); those it doesn't list leave the pool; Polymarket matches
+  // ESPN doesn't carry come in as Polymarket-only fixtures (market price only, no form or model). When Polymarket
+  // answers nothing (down), the day falls back to the ESPN pool so the combo still publishes.
+  const fixtures = pmList?.length ? pmFixtures(pmList) : [];
+  const pmUniverse = universe === 'polymarket' && fixtures.length > 0;
+  matches = matches.map((m) => (pm.has(m.id) ? { ...m, pmEvents: [...new Set(pm.get(m.id).map((x) => x.eventId))].sort() } : m));
+  const extra = pmUniverse ? pmOnly(fixtures, espnAll).filter((f) => eligible(f, now, end)) : [];
   const elo = eloText ? parseClubElo(eloText) : null;
 
   // summaries only for matches someone prices, biggest competitions first
   const cands = matches
     .map((m) => ({ m, w: (fd.has(m.id) ? 2 : 0) + (pm.has(m.id) ? 1 : 0) + (m.league.top ? 1 : 0) }))
-    .filter((x) => x.w > 0)
+    .filter((x) => x.w > 0 && (!pmUniverse || pm.has(x.m.id)))
     .sort((a, b) => b.w - a.w || a.m.league.order - b.m.league.order || a.m.kickoff - b.m.kickoff || (a.m.id < b.m.id ? -1 : 1))
     .slice(0, maxSummaries)
     .map((x) => x.m);
@@ -210,10 +267,18 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, co
       pm: p ? pmOffers(p, m.home.name, m.away.name) : null, fpl, elo, weather: wx.get(m.id) || null, learned,
     });
   }).filter(Boolean);
+  // Polymarket-only fixtures: priced by Polymarket alone, no summary, no ClubElo (no stats model), so legSupport finds
+  // no independent support and they can only fill a tier on the market-only rungs (relaxed level 7, F, G)
+  const pmAnalyses = extra.map((f) => {
+    const { markets, ...m } = f;
+    const a = analyseMatch({ match: m, summary: null, sharp: null, pm: pmOffers(markets, m.home.name, m.away.name), fpl: null, elo: null, weather: null, learned, h2: null });
+    return a ? { ...a, pmOnly: true } : null;
+  }).filter(Boolean);
+  analyses.push(...pmAnalyses);
 
   const absTeams = src.absences ? await settle(addAbsences(analyses, src.absences, concurrency)) : 0;
 
-  const other = await settle(gatherOther(src, { now, end, learned })) || [];
+  const other = await settle(gatherOther(src, { now, end, learned, universe })) || [];
   const all = [...analyses, ...other];
   const tiers = selectCombo(all, { seed: day, tiers: tierDefs });
   // how many priced legs (and matches) each tier could choose from: thin days show up here
@@ -232,7 +297,7 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, co
   // market): a wider pool is tried before weaker legs are kept, and taken when it leaves fewer such tiers.
   const weak = (list) => list.filter((t) => t.short || /^[EFGH]/.test(String(t.fill || ''))).length;
   if (widen && !until && weak(tiers) && cd.end > end) {
-    const wide = await gatherCombo(src, { now, maxSummaries, concurrency, learned, tiers: tierDefs, widen: false, until: cd.end });
+    const wide = await gatherCombo(src, { now, maxSummaries, concurrency, learned, tiers: tierDefs, widen: false, until: cd.end, universe });
     const short = (list) => list.filter((t) => t.short).length;
     if (short(wide.tiers) < short(tiers) || (short(wide.tiers) === short(tiers) && weak(wide.tiers) < weak(tiers))) {
       return { ...wide, stats: { ...wide.stats, widened: { from: end, to: cd.end, why: 'too few usable matches before 02:30 UTC' } } };
@@ -246,8 +311,9 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, co
     tiers,
     stats: {
       matches: matches.length, analysed: analyses.length,
+      universe: pmUniverse ? 'polymarket' : 'espn', pmFixtures: fixtures.length, pmOnly: pmAnalyses.length, pmOnlyListed: extra.length,
       sharp: analyses.filter((a) => a.sharpSrc === 'Betfair Exchange' || a.sharpSrc === 'market average').length,
-      polymarket: pm.size, injuries: !!fpl, absences: absTeams || 0, weather: wx.size, clubElo: !!elo?.length,
+      polymarket: pm.size + pmAnalyses.length, injuries: !!fpl, absences: absTeams || 0, weather: wx.size, clubElo: !!elo?.length,
       learned: learned?.adj?.size ? learned.version : 0,
       basketball: other.filter((a) => a.sport === 'basketball').length, tennis: other.filter((a) => a.sport === 'tennis').length,
       counts: Object.fromEntries(tiers.map((t) => [t.id, t.legs.length])),

@@ -1,6 +1,6 @@
 // Server-side data adapter for the Daily Combo (Pages worker and the daily GitHub Action).
 // Plain fetch, no CORS concerns. Browsers use their own adapter in combo.js.
-import { slimFpl, wxAt, parseBbsAbsences } from './combo-lib.js?v=20';
+import { slimFpl, wxAt, parseBbsAbsences } from './combo-lib.js?v=21';
 
 export const GAMMA = 'https://gamma-api.polymarket.com';
 // site.api first: site.web.api answered 403 to the Pages worker on 2026-12-05
@@ -11,6 +11,8 @@ export const FPL_URL = 'https://fantasy.premierleague.com/api/bootstrap-static/'
 export const CLUBELO_URL = 'http://api.clubelo.com/';
 export const GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 export const METEO_URL = 'https://api.open-meteo.com/v1/forecast';
+// v18: free public results feed (no key) for matches ESPN doesn't carry; offset 0 = times in UTC
+export const LS_URL = 'https://prod-public-api.livescore.com/v1/api/app/date';
 export const BBS_URL = 'https://api.bigballsdata.com/v1/injuries';
 const UA = 'Mozilla/5.0 (compatible; KickoffRadar/1.0; +https://kickoff-radar.pages.dev)';
 
@@ -98,6 +100,16 @@ export function serverSources({ fpl = fetchFplSlim, weather = null, sports = fal
     },
     summary: (id) => espn(`/summary?event=${encodeURIComponent(id)}`),
     gamma: (pq) => up(`${GAMMA}${pq}`),
+    // grading sources (v18): LiveScore's day of results (cached per run) and one Polymarket event with its markets
+    liveScore: (() => {
+      const memo = new Map();
+      return (sport, d) => {
+        const k = `${sport}|${d}`;
+        if (!memo.has(k)) memo.set(k, up(`${LS_URL}/${sport}/${d}/0?locale=en&MD=1`).then((j) => (j?.Stages || []).flatMap((st) => (st.Events || []).map((e) => ({ ...e, stage: `${st.Cnm || ''} ${st.Snm || ''}`.trim() })))).catch((e) => { memo.delete(k); throw e; }));
+        return memo.get(k);
+      };
+    })(),
+    pmEvent: (id) => up(`${GAMMA}/events/${encodeURIComponent(id)}`),
     footballData: () => up(FD_URL, { type: 'text' }),
     clubElo: (date) => up(`${CLUBELO_URL}${date}`, { type: 'text', ms: 6000 }),
     fpl,

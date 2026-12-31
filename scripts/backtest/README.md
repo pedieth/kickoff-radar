@@ -461,3 +461,33 @@ Serie C, Botola Pro, UAE Pro League, National League South). Those can't be grad
 so they would only ever reach the weakest rungs; adding them needs a grader that reads Polymarket's own resolution
 (not done yet). 2026-12-31 dry run (v17, prices of 06:15 UTC): 11 ESPN matches, 6 priced (Saudi x3, A-League x2,
 Taca); the day widens to the A-League morning games and all four tiers fill on rungs F / ED / G / G, each marked.
+
+## v18: Polymarket is the pick universe (2026-12-31, Pedi; from the first combo published after it)
+Owner direction: take matches and data from Polymarket directly; any match Polymarket lists qualifies (football, tennis,
+NBA; friendlies included), results from the fastest reliable free source with Polymarket's own resolution only as the
+fallback. All v17 rules (fill order A-G, one match per tier, max 2 legs per league, Double never under fair) unchanged.
+
+- Fixtures (`pmFixtures`, combo-data): every open Polymarket soccer market in the day's window (gamma `/markets`,
+  tag 100350, the six types already read), main event and its "More Markets" event merged by team names + kick-off.
+  League name from the event description ("In the upcoming <league> match between"), else the series title.
+- Universe: an ESPN match enters the pool only when Polymarket lists it (paired by both team names + kick-off within
+  3 h, either order); it keeps all its ESPN data (form, Bet365 / DraftKings, line moves). A Polymarket fixture ESPN
+  does not carry (`pmOnly`, de-dup against every ESPN event of the window) comes in as a Polymarket-only match. NBA:
+  only games Polymarket prices; tennis was already Polymarket-only. If Polymarket answers nothing (down), the day falls
+  back to the v17 ESPN pool so a combo still publishes (`stats.universe`).
+- Polymarket-only matches are market-only: probability = the de-vigged Polymarket price through the same goal grid,
+  no ESPN summary, no ClubElo / stats model, not a reliable league. The repo's independent-support rule (`legSupport`:
+  form agreeing with the pick, or a stats model at or above the market) therefore never holds for them, so they can
+  not fill a strict rung (A-D) or relaxed levels 3-6; they reach only level 7 ("sharp market price only, nothing
+  against it", `noContrary`), F and G, and the Double still needs EV >= 0. Owner rule 2026-12-29 kept: low odds alone
+  are never a reason.
+- Grading (`legFinal`): ESPN summary (not asked for Polymarket-only legs) -> LiveScore's free public date feed
+  (`prod-public-api.livescore.com/v1/api/app/date/soccer/YYYYMMDD/0`, no key; covers Israel, Morocco, UAE, Iraq, Jordan,
+  English non-league ...; `lsFinal`: both team names, kick-off within 90 min, women / youth / reserve sides never
+  stand in; FT only; postponed / cancelled / abandoned / after extra time = void as with ESPN) -> Polymarket resolution
+  (`pmLegResult`: market closed and finally resolved, prices exactly 1 / 0; a market resolved to a fair price =
+  void; per market, so a leg waits while its market is unresolved; still open four days after kick-off = void).
+  Legs carry `pmEvents` (and `source: 'polymarket'` for Polymarket-only fixtures). Same grade.yml cadence, watcher and
+  results-only guard (no score is written when a leg settles from Polymarket).
+- Fix found on the way: gamma sends `outcomes` as a JSON string, so `pmOffers` never read a spreads market (no
+  handicap +1.5 / +2.5 leg was ever offered although the whitelist allows them). Now parsed.
