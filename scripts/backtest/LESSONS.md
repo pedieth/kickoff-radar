@@ -1,3 +1,6 @@
+## PRIORITY from Pedi (2027-01-01)
+Over 2026-12-29..31, 24 legs: match winner (home/away) 0 legs, handicap +1.5 only 1 leg, BTTS 11 legs (about 3 of 10 graded won). Pedi wants straight home/away wins and +/-1.5 handicaps actually used. Next upgrade: backtest giving 1X2 (home/away) and handicap +1.5/-1.5 fair priority vs BTTS (and stricter BTTS); ship if no tier's hit rate drops.
+
 # Combo lessons (mistake review)
 
 ## Cause tally (update daily)
