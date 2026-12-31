@@ -9,9 +9,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gatherCombo } from '../docs/js/combo-data.js';
 import { serverSources, fetchWeather, bbsAbsences } from '../docs/js/combo-sources.js';
-import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned, isLive, lsFinal, slimPmRes, pmLegResult, pmScore, pmMatchEvents, gradeLeg } from '../docs/js/combo-lib.js';
+import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned, isLive, lsFinal, lsTime, slimPmRes, pmLegResult, pmScore, pmMatchEvents, gradeLeg } from '../docs/js/combo-lib.js';
 import { teamSim } from '../docs/js/today-lib.js';
-import { nbaFinal, tennisFinal } from '../docs/js/combo-sports.js';
+import { nbaFinal, tennisFinal, tennisComps, tennisRule, espnOtherMoved, lsOther, pmOtherEvents, pmOtherResult } from '../docs/js/combo-sports.js';
 
 // a match is worth checking this long after kickoff (90' + half-time + stoppage); an unfinished one just stays
 // pending and is checked again next run. Graded by .github/workflows/grade.yml every 30 min + its watcher.
@@ -22,6 +22,9 @@ const GIVE_UP_MS = 4 * 86400e3;        // a match with no result four days after
 export const CANCEL_WAIT_MS = 36 * 3600e3;
 // a rescheduled match is looked for on the listed day and the days either side, at any time
 export const MOVED_GAP_MS = 36 * 3600e3;
+// v20 (NBA / tennis): while the leg's own ESPN event is still listed as scheduled or in play, other sources are matched
+// only this close to the listed start (the same sides can meet again a day apart)
+export const NEAR_GAP_MS = 6 * 3600e3;
 // void legs of the last RECHECK_DAYS days are re-checked by the daily job (a final turning up later corrects them)
 export const RECHECK_DAYS = 7;
 const ID_RE = /^\d{4}-\d{2}-\d{2}\.json$/;
@@ -41,12 +44,7 @@ const ymd = (ms) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
  *  Returns {ft, ht} | {results} | {void} (extra time, or Polymarket resolved it to a fair price) | {cancelled}
  *  (a status only: gradeDay voids it after CANCEL_WAIT_MS when nothing has a final) | null (nothing yet). */
 export async function legFinal(leg, src, keys = leg ? [leg.key] : []) {
-  if (leg?.sport === 'basketball') return src.sportSummary ? nbaFinal(await src.sportSummary(leg.path || 'basketball/nba', leg.espnId)) : null;
-  if (leg?.sport === 'tennis') {
-    if (!src.sport) return null;
-    const ev = await src.sport(leg.path || 'tennis/atp', [ymd(leg.kickoff), ymd(leg.kickoff + 86400e3)]);
-    return tennisFinal(ev, leg.espnId);
-  }
+  if (leg?.sport === 'basketball' || leg?.sport === 'tennis') return otherFinal(leg, src, keys);
   let err = null;
   const tryIt = async (fn) => { try { return await fn(); } catch (e) { err = e; return null; } };
   let cancelled = null;
@@ -76,6 +74,85 @@ export async function legFinal(leg, src, keys = leg ? [leg.key] : []) {
   }
   if (cancelled) return cancelled;
   if (err && leg?.source !== 'polymarket' && !src.liveScore && !src.pmEvent) throw err; // nothing else to try
+  return null;
+}
+
+/** v20: NBA and tennis, with the v19 rule: an ESPN postponed / cancelled status is a status, never a verdict.
+ *  Order: the leg's own ESPN event (NBA summary; tennis scoreboard of its day and the next), then the same sides under
+ *  another ESPN event (listed day and the days either side, any time), LiveScore (basketball / tennis feed, same
+ *  window), then Polymarket's resolution of the game's moneyline (the leg's event ids, else found by both names and
+ *  the date). Any final wins. A retirement / walkover settles as the market defines (tennisRule; Polymarket's own
+ *  resolution first when there is one); a Polymarket fair-price resolution is void. A cancelled listing alone returns
+ *  {cancelled}: gradeDay voids it only when nothing has a final CANCEL_WAIT_MS after the listed start. */
+export async function otherFinal(leg, src, keys = leg ? [leg.key] : []) {
+  let err = null;
+  const tryIt = async (fn) => { try { return await fn(); } catch (e) { err = e; return null; } };
+  const tennis = leg.sport === 'tennis';
+  const path = leg.path || (tennis ? 'tennis/atp' : 'basketball/nba');
+  const ko = leg.kickoff;
+  const done = (r) => r?.ft && !r.ret;
+  let r = null, listed = false;
+  if (tennis) {
+    if (src.sport) r = await tryIt(async () => {
+      const ev = await src.sport(path, [ymd(ko), ymd(ko + 86400e3)]);
+      listed = tennisComps(ev).some((c) => String(c.id) === String(leg.espnId));
+      return tennisFinal(ev, leg.espnId);
+    });
+  } else if (src.sportSummary) r = await tryIt(async () => { const x = nbaFinal(await src.sportSummary(path, leg.espnId)); listed = true; return x; });
+  if (done(r)) return r;
+  let cancelled = r?.cancelled ? r : null;
+  let special = r?.ret || r?.walkover ? r : null; // retirement / walkover: the market's rule decides
+  // still listed as scheduled / in play: look only near the listed start (the same sides can meet again a day apart);
+  // listed as cancelled / postponed, or not listed at all: the same or adjacent day, any time (a moved start)
+  const gap = cancelled || !listed ? MOVED_GAP_MS : NEAR_GAP_MS;
+  const days = Number.isFinite(ko) ? [ymd(ko - 86400e3), ymd(ko), ymd(ko + 86400e3)] : [];
+  if (!special && gap === MOVED_GAP_MS && src.sport && days.length) {
+    const m = await tryIt(async () => espnOtherMoved(await src.sport(path, days), leg, MOVED_GAP_MS));
+    if (done(m)) return m;
+    if (m?.ret || m?.walkover) special = m;
+  }
+  if (!special && src.liveScore && days.length) {
+    const evs = (await Promise.all(days.map((d) => tryIt(() => src.liveScore(tennis ? 'tennis' : 'basketball', d))))).flatMap((x) => x || []);
+    const l = evs.length ? lsOther(evs, leg, lsTime, gap) : null;
+    if (done(l)) return l;
+    if (l?.ret || l?.walkover) special = l;
+    else if (l?.cancelled && !cancelled) cancelled = l;
+  }
+  if (src.pmEvent) {
+    const p = await tryIt(() => pmOtherFinal(leg, src, keys, gap));
+    if (p) return p;
+  }
+  if (special) return tennisRule(special, leg);
+  if (cancelled) return cancelled;
+  if (err && !src.liveScore && !src.pmEvent) throw err; // nothing else to try
+  return null;
+}
+
+/** v20: an NBA game's / tennis match's Polymarket event ids: the leg's own, else found by searching both names
+ *  (last names / nicknames first, then full names) within MOVED_GAP_MS of the listed start. */
+export async function pmOtherIds(leg, src, gap = MOVED_GAP_MS) {
+  if (leg?.pmEvents?.length) return leg.pmEvents;
+  if (!src.pmSearch || !leg?.home || !leg?.away) return [];
+  const last = (n) => String(n).trim().split(/\s+/).slice(-1)[0];
+  for (const q of [...new Set([`${last(leg.home)} ${last(leg.away)}`, `${leg.home} ${leg.away}`])]) {
+    const ids = pmOtherEvents(await src.pmSearch(q), leg, gap);
+    if (ids.length) return ids;
+  }
+  return [];
+}
+
+/** v20: the leg from Polymarket's resolution of its moneyline: {void} (fair price), tennis {ft 1-0 to the winner},
+ *  NBA {results} (no score: Polymarket has none), or null. */
+export async function pmOtherFinal(leg, src, keys = [leg.key], gap = MOVED_GAP_MS) {
+  for (const id of await pmOtherIds(leg, src, gap)) {
+    const ev = await src.pmEvent(id);
+    const r = pmOtherResult((ev?.markets || []).map(slimPmRes), leg);
+    if (!r) continue;
+    if (r.void || leg.sport === 'tennis') return r;
+    const results = {};
+    for (const k of keys) { const g = gradeLeg(k, r.ft, null); if (g) results[k] = g; }
+    return Object.keys(results).length ? { results, src: 'Polymarket' } : null;
+  }
   return null;
 }
 
@@ -175,12 +252,12 @@ export function assertResultsOnly(before, after, { allowVoidFix = false } = {}) 
   }
 }
 
-/** v19: re-check void football legs (kick-off within RECHECK_DAYS of now, or all with maxAgeMs Infinity) against every
+/** v19: re-check void legs (football; v20 NBA and tennis too) (kick-off within RECHECK_DAYS of now, or all with maxAgeMs Infinity) against every
  *  source; a leg any source shows was played gets its real result and score. Nothing else changes. */
 export async function recheckVoids(day, src, now, { maxAgeMs = RECHECK_DAYS * 86400e3 } = {}) {
   const due = new Map();
   for (const t of day.tiers) for (const l of t.legs) {
-    if (l.result !== 'void' || l.sport === 'basketball' || l.sport === 'tennis' || now - l.kickoff > maxAgeMs) continue;
+    if (l.result !== 'void' || now - l.kickoff > maxAgeMs) continue; // every sport (v20: NBA and tennis too)
     const id = String(l.matchId);
     if (!due.has(id)) due.set(id, new Set());
     due.get(id).add(l.key);

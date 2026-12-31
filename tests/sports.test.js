@@ -231,7 +231,7 @@ test('v11 gatherOther marks NBA doubt from ESPN injuries and leaders', async () 
 
 /* ---------- grading and void rules ---------- */
 
-test('gradeLeg settles BML and TML; nbaFinal counts overtime; tennis retirement and walkover are void', () => {
+test('gradeLeg settles BML and TML; nbaFinal counts overtime; v20: postponed is a status, retirement / walkover go to tennisRule', () => {
   assert.equal(L.gradeLeg('BML:H', { h: 110, a: 108 }), 'won');
   assert.equal(L.gradeLeg('BML:A', { h: 110, a: 108 }), 'lost');
   assert.equal(L.gradeLeg('TML:A', { h: 0, a: 1 }), 'won');
@@ -239,7 +239,7 @@ test('gradeLeg settles BML and TML; nbaFinal counts overtime; tennis retirement 
   const fin = nbaEvent('401', 'A', 'B', '2026-12-29T01:00Z', { state: 'post', name: 'STATUS_FINAL', hs: '121', as: '118' });
   assert.deepEqual(S.nbaFinal(fin), { ft: { h: 121, a: 118 } });
   assert.deepEqual(S.nbaFinal({ header: fin }), { ft: { h: 121, a: 118 } });
-  assert.deepEqual(S.nbaFinal(nbaEvent('402', 'A', 'B', 'x', { name: 'STATUS_POSTPONED' })), { void: true });
+  assert.deepEqual(S.nbaFinal(nbaEvent('402', 'A', 'B', 'x', { name: 'STATUS_POSTPONED' })), { cancelled: true, src: 'ESPN' });
   assert.equal(S.nbaFinal(nbaEvent('403', 'A', 'B', 'x')), null);
   const ev = tEvent([
     tComp('1', 'Jannik Sinner', 'Alex Michelsen', '2026-12-28T12:00Z', { done: true, winner: 'Alex Michelsen', note: 'Michelsen bt Sinner 7-6 6-4' }),
@@ -248,8 +248,12 @@ test('gradeLeg settles BML and TML; nbaFinal counts overtime; tennis retirement 
     tComp('4', 'Holger Rune', 'Jack Draper', '2026-12-28T10:00Z'),
   ]);
   assert.deepEqual(S.tennisFinal(ev, '1'), { ft: { h: 0, a: 1 } });
-  assert.deepEqual(S.tennisFinal(ev, '2'), { void: true });
-  assert.deepEqual(S.tennisFinal(ev, '3'), { void: true });
+  assert.deepEqual(S.tennisFinal(ev, '2'), { ret: true, ft: { h: 1, a: 0 }, src: 'ESPN' });
+  assert.deepEqual(S.tennisFinal(ev, '3'), { walkover: true, src: 'ESPN' });
+  // Polymarket rules: retirement -> official winner, walkover -> last fair price (void); any other basis: void
+  assert.deepEqual(S.tennisRule(S.tennisFinal(ev, '2'), { basis: 'Polymarket' }), { ft: { h: 1, a: 0 }, src: 'ESPN' });
+  assert.deepEqual(S.tennisRule(S.tennisFinal(ev, '2'), { src: 'DraftKings' }), { void: true, src: 'ESPN' });
+  assert.deepEqual(S.tennisRule(S.tennisFinal(ev, '3'), { basis: 'Polymarket' }), { void: true, src: 'ESPN' });
   assert.equal(S.tennisFinal(ev, '4'), null);
   assert.equal(S.tennisFinal(ev, '99'), null);
 });

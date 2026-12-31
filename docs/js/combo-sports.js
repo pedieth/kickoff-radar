@@ -199,32 +199,176 @@ export function otherReason(l, a) {
 
 /* ---------- grading ---------- */
 
-/** NBA final from an ESPN summary or scoreboard event: {ft:{h,a}} (overtime counts, as moneyline settles), {void}, or null. */
+/** NBA final from an ESPN summary or scoreboard event: {ft:{h,a}} (overtime counts, as moneyline settles), null, or
+ *  v20 {cancelled} for a postponed / cancelled / abandoned / forfeited listing: a status only, never a verdict (the
+ *  grader cross-checks other sources, as v19 does for football after ESPN marked a played match canceled). */
 export function nbaFinal(d) {
   const c = d?.header?.competitions?.[0] || d?.competitions?.[0];
   const t = c?.status?.type || {};
-  if (/POSTPONED|CANCELED|CANCELLED|ABANDONED|FORFEIT/.test(t.name || '')) return { void: true };
+  if (/POSTPONED|CANCELED|CANCELLED|ABANDONED|FORFEIT|SUSPENDED/.test(t.name || '')) return { cancelled: true, src: 'ESPN' };
   if (!t.completed) return null;
   const s = (h) => Number((c.competitors || []).find((x) => x.homeAway === h)?.score);
   const ft = { h: s('home'), a: s('away') };
   return Number.isFinite(ft.h) && Number.isFinite(ft.a) && ft.h !== ft.a ? { ft } : null;
 }
 
-/** Tennis result of one ESPN competition id from scoreboard events: {ft:{h,a}} (1-0 to the winner), {void} for a retirement or walkover, or null. */
+/** Tennis result of one ESPN competition: {ft:{h,a}} (1-0 to the winner), v20 {ret, ft} for a retirement or
+ *  disqualification during the match (ft = the official winner when ESPN marks one), {walkover} for a walkover /
+ *  withdrawal before it starts, {cancelled} for a cancelled / postponed / suspended listing (a status, not a verdict),
+ *  or null. What a retirement or walkover settles to is the market's rule (tennisRule). */
+export function tennisComp(c) {
+  const t = c?.status?.type || {};
+  if (/CANCELED|CANCELLED|POSTPONED|ABANDONED|SUSPENDED/.test(t.name || '')) return { cancelled: true, src: 'ESPN' };
+  if (!t.completed) return null;
+  const note = `${(c.notes || []).map((n) => n.text).join(' ')} ${t.detail || ''} ${t.name || ''}`;
+  const cs = c.competitors || [];
+  const H = cs.find((x) => x.homeAway === 'home') || cs[0], A = cs.find((x) => x !== H);
+  const ft = H && A && (H.winner != null || A.winner != null) && !!H.winner !== !!A.winner ? { h: H.winner ? 1 : 0, a: A.winner ? 1 : 0 } : null;
+  if (/w\/o|walkover|withdr/i.test(note)) return { walkover: true, src: 'ESPN' };
+  if (/\bret\b|retired|default|disqualif|\bdq\b/i.test(note)) return { ret: true, ...(ft ? { ft } : {}), src: 'ESPN' };
+  return ft ? { ft } : null;
+}
+
+/** Tennis result of one ESPN competition id from scoreboard events (tennisComp), or null when it isn't listed. */
 export function tennisFinal(events, espnId) {
-  for (const e of events || []) for (const g of e.groupings || [{ competitions: e.competitions || [] }]) for (const c of g.competitions || []) {
-    if (String(c.id) !== String(espnId)) continue;
-    const t = c.status?.type || {};
-    if (/CANCELED|CANCELLED|POSTPONED|ABANDONED/.test(t.name || '')) return { void: true };
-    if (!t.completed) return null;
-    const note = `${(c.notes || []).map((n) => n.text).join(' ')} ${t.detail || ''} ${t.name || ''}`;
-    if (/\bret\b|retired|w\/o|walkover|default/i.test(note)) return { void: true };
-    const cs = c.competitors || [];
-    const H = cs.find((x) => x.homeAway === 'home') || cs[0], A = cs.find((x) => x !== H);
-    if (!H || !A || (H.winner == null && A.winner == null)) return null;
-    return { ft: { h: H.winner ? 1 : 0, a: A.winner ? 1 : 0 } };
+  for (const c of tennisComps(events)) if (String(c.id) === String(espnId)) return tennisComp(c);
+  return null;
+}
+/** Singles competitions of tennis scoreboard events. */
+export function tennisComps(events) {
+  const out = [];
+  for (const e of events || []) for (const g of e.groupings || [{ competitions: e.competitions || [] }]) {
+    if (g.grouping && !/singles/i.test(g.grouping.displayName || g.grouping.slug || '')) continue;
+    for (const c of g.competitions || []) out.push(c);
+  }
+  return out;
+}
+
+/** v20: does the leg's price follow Polymarket's rules (every tennis leg is priced there; see gatherOther). */
+export const pmRules = (leg) => leg?.basis === 'Polymarket' || leg?.src === 'Polymarket';
+/** v20: what a tennis retirement / walkover settles to under the leg's market. Polymarket's tennis rules: "If a player
+ *  retires or is disqualified during the match, this market will resolve to the official winner"; "If the match does
+ *  not begin due to a walkover, withdrawal, or cancellation, this market will resolve to the last fair market price"
+ *  (= void). Any other basis keeps the old rule (void). Other results pass through. */
+export function tennisRule(r, leg) {
+  if (r?.walkover) return { void: true, src: r.src };
+  if (r?.ret) return pmRules(leg) && r.ft ? { ft: r.ft, src: r.src } : { void: true, src: r.src };
+  return r;
+}
+
+const norm = (n) => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s-]/g, ' ').trim();
+/** v20: NBA team names agree by nickname (last word): "Lakers" = "Los Angeles Lakers", never "Los Angeles Clippers". */
+export function sameNba(a, b) {
+  const A = norm(a).split(/\s+/).slice(-1)[0], B = norm(b).split(/\s+/).slice(-1)[0];
+  return !!A && A === B;
+}
+/** v20: tennis names agree: sameplayer, or the same last name when one side gives only a last name ("Alcaraz"). */
+export function samePlayerLoose(a, b) {
+  if (sameplayer(a, b)) return true;
+  const A = norm(a).split(/\s+/), B = norm(b).split(/\s+/);
+  return (A.length === 1 || B.length === 1) && !!A[A.length - 1] && A[A.length - 1] === B[B.length - 1];
+}
+/** Name matcher for a leg's sport. */
+export const simFor = (leg) => (leg?.sport === 'tennis' ? samePlayerLoose : sameNba);
+
+/** v20: the two sides of a Polymarket NBA / tennis event title ("Cavaliers vs. Celtics", "Six Kings Slam: Carlos
+ *  Alcaraz vs. Alexander Zverev", "ATP Cincinnati - Zverev vs. Alcaraz"), or null. */
+export function otherTitle(title) {
+  const t = String(title || '').replace(/^.*:\s+/, '').replace(/^.*\s+-\s+(?=.*\svs\.?\s)/i, '');
+  const p = t.split(/\s+vs\.?\s+/i);
+  return p.length === 2 ? p.map((x) => x.trim()) : null;
+}
+
+/** v20: Polymarket events that are this NBA game / tennis match: both sides agree (either order) and the event starts
+ *  within gapMs of the listed start. */
+export function pmOtherEvents(events, leg, gapMs) {
+  const sim = simFor(leg), out = [];
+  for (const e of events || []) {
+    const n = otherTitle(e.title);
+    if (!n) continue;
+    if (!((sim(n[0], leg.home) && sim(n[1], leg.away)) || (sim(n[0], leg.away) && sim(n[1], leg.home)))) continue;
+    const t = Date.parse(e.startTime || e.gameStartTime || e.endDate || '');
+    if (!Number.isFinite(t) || !Number.isFinite(leg.kickoff) || Math.abs(t - leg.kickoff) > gapMs) continue;
+    out.push(String(e.id));
+  }
+  return [...new Set(out)];
+}
+
+/** v20: the leg's result from the resolved Polymarket moneyline of its game / match (slimPmRes markets): {ft 1-0 to
+ *  the winner} for a yes / no resolution, {void} for a fair-price resolution (Polymarket's own void: NBA "canceled ...
+ *  resolve 50-50", tennis walkover "last fair market price"), or null while unresolved or not found. */
+export function pmOtherResult(markets, leg) {
+  const sim = simFor(leg);
+  for (const m of markets || []) {
+    if (m.type !== 'moneyline' || !m.res) continue;
+    let oc = m.outcomes;
+    if (typeof oc === 'string') { try { oc = JSON.parse(oc); } catch { oc = null; } }
+    if (!Array.isArray(oc) || oc.length !== 2) continue;
+    const first = sim(oc[0], leg.home) ? 'H' : sim(oc[0], leg.away) ? 'A' : null;
+    const second = sim(oc[1], leg.home) ? 'H' : sim(oc[1], leg.away) ? 'A' : null;
+    if (!first || !second || first === second) continue;
+    if (m.res === 'void') return { void: true, src: 'Polymarket' };
+    const w = m.res === 'yes' ? first : second;
+    return { ft: { h: w === 'H' ? 1 : 0, a: w === 'A' ? 1 : 0 }, src: 'Polymarket' };
   }
   return null;
+}
+
+/** v20: NBA / tennis result from LiveScore's free date feed (basketball / tennis), the same shapes as nbaFinal /
+ *  tennisComp. Both sides must agree (singles only for tennis), start within gapMs; a final beats a cancelled listing. */
+export function lsOther(events, leg, lsTime, gapMs) {
+  const sim = simFor(leg), cands = [];
+  for (const e of events || []) {
+    if (leg.sport === 'tennis' && ((e.T1 || []).length !== 1 || (e.T2 || []).length !== 1)) continue;
+    const h = e.T1?.[0]?.Nm || '', a = e.T2?.[0]?.Nm || '';
+    const s = sim(h, leg.home) && sim(a, leg.away), sw = sim(h, leg.away) && sim(a, leg.home);
+    if (!s && !sw) continue;
+    const t = lsTime(e.Esd);
+    if (t == null || !Number.isFinite(leg.kickoff) || Math.abs(t - leg.kickoff) > gapMs) continue;
+    cands.push({ e, swap: !s, gap: Math.abs(t - leg.kickoff) });
+  }
+  const read = ({ e, swap }) => {
+    const st = String(e.Eps || '');
+    if (/^(postp|canc|abd|aband|susp|int)/i.test(st)) return { cancelled: true, src: 'LiveScore' };
+    const fl = (x) => (swap ? { h: x.a, a: x.h } : x);
+    if (leg.sport === 'tennis') {
+      const w = Number(e.Ewt), ft = w === 1 || w === 2 ? fl({ h: w === 1 ? 1 : 0, a: w === 2 ? 1 : 0 }) : null;
+      if (/^w\.?\s*o/i.test(st)) return { walkover: true, src: 'LiveScore' };
+      if (/^(ret|def|dsq|disq)/i.test(st)) return { ret: true, ...(ft ? { ft } : {}), src: 'LiveScore' };
+      return st === 'FT' && ft ? { ft, src: 'LiveScore' } : null;
+    }
+    if (!/^(FT|OT|AOT)$/i.test(st)) return null;
+    const ft = { h: Number(e.Tr1), a: Number(e.Tr2) };
+    return Number.isFinite(ft.h) && Number.isFinite(ft.a) && e.Tr1 !== '' && e.Tr2 !== '' && ft.h !== ft.a ? { ft: fl(ft), src: 'LiveScore' } : null;
+  };
+  const got = cands.sort((x, y) => x.gap - y.gap).map(read);
+  return got.find((r) => r?.ft && !r.ret) || got.find((r) => r?.ret || r?.walkover) || got.find((r) => r?.cancelled) || null;
+}
+
+/** v20: final of the same NBA game / tennis match under another ESPN event (moved start): same sides on the listed day
+ *  or the days either side, from ESPN scoreboard events of that sport. The leg's own id is skipped (already read). */
+export function espnOtherMoved(events, leg, gapMs) {
+  const sim = simFor(leg);
+  const comps = leg.sport === 'tennis' ? tennisComps(events) : (events || []).map((e) => ({ ...(e.competitions?.[0] || {}), date: e.competitions?.[0]?.date || e.date, _id: e.id }));
+  let best = null;
+  for (const c of comps) {
+    const id = String(c._id ?? c.id);
+    if (id === String(leg.espnId)) continue;
+    const t = Date.parse(c.date || c.startDate || '');
+    if (!Number.isFinite(t) || Math.abs(t - leg.kickoff) > gapMs) continue;
+    const side = (h) => (c.competitors || []).find((x) => x.homeAway === h) || {};
+    const nm = (x) => x.athlete?.displayName || x.team?.displayName || '';
+    const cs = c.competitors || [];
+    const H = leg.sport === 'tennis' ? (cs.find((x) => x.homeAway === 'home') || cs[0] || {}) : side('home');
+    const A = leg.sport === 'tennis' ? (cs.find((x) => x !== H) || {}) : side('away');
+    const s = sim(nm(H), leg.home) && sim(nm(A), leg.away), sw = sim(nm(H), leg.away) && sim(nm(A), leg.home);
+    if (!s && !sw) continue;
+    const r = leg.sport === 'tennis' ? tennisComp(c) : nbaFinal({ competitions: [c] });
+    if (!r || r.cancelled) continue;
+    const out = sw && !s && r.ft ? { ...r, ft: { h: r.ft.a, a: r.ft.h } } : r;
+    if (!best || Math.abs(t - leg.kickoff) < best.gap) best = { out: { ...out, src: 'ESPN' }, gap: Math.abs(t - leg.kickoff) };
+  }
+  return best?.out || null;
 }
 
 export { SPORT_TIERS, sportOf, sportAllowed };

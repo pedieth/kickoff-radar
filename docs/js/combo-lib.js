@@ -628,7 +628,7 @@ export function pmLeague(m) {
 export function pmResolution(m) {
   if (!m || !m.closed) return null;
   const st = String(m.umaResolutionStatus || m.resolutionStatus || '').toLowerCase();
-  const sts = (() => { try { return JSON.parse(m.umaResolutionStatuses || '[]'); } catch { return []; } })();
+  const sts = (() => { const v = m.umaResolutionStatuses; if (Array.isArray(v)) return v; try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })();
   if (st !== 'resolved' && !sts.includes('resolved')) return null;
   let op = m.outcomePrices;
   if (typeof op === 'string') { try { op = JSON.parse(op); } catch { return null; } }
