@@ -1,0 +1,371 @@
+{
+ "v": 1,
+ "date": "2026-12-31",
+ "publishedAt": 1798709400000,
+ "window": [
+  1798709400000,
+  1798795800000
+ ],
+ "tiers": [
+  {
+   "id": "banker",
+   "name": "Double",
+   "lo": 1.9,
+   "hi": 2.2,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401892109",
+     "league": "A-League",
+     "home": "Auckland FC",
+     "away": "Adelaide United FC",
+     "homeShort": "Auckland",
+     "awayShort": "Adelaide United FC",
+     "kickoff": 1798776000000,
+     "key": "AH:1.5:A",
+     "market": "Handicap",
+     "pick": "Adelaide United FC +1.5 (handicap)",
+     "odds": 1.33,
+     "src": "Polymarket",
+     "prob": 0.76,
+     "ev": 0.013,
+     "reason": "Adelaide United FC 1W 1D 3L in last 5 · 7th v 11th in the table · line moving our way · market 74%, model 85% · relaxed: smaller league",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.742,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.017,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1583899",
+      "1587738"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401892108",
+     "league": "A-League",
+     "home": "Western Sydney Wanderers FC",
+     "away": "Macarthur FC",
+     "homeShort": "Western Sydney",
+     "awayShort": "Macarthur",
+     "kickoff": 1798790400000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.61,
+     "src": "Polymarket",
+     "prob": 0.644,
+     "ev": 0.039,
+     "reason": "Both scored in 3/5 Western Sydney and 3/5 Macarthur games · market 64%, model 62% · relaxed: model 1.7 pts under the market, smaller league",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.642,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.002,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1583900",
+      "1587714"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 2.14,
+   "prob": 0.489,
+   "short": 0,
+   "quality": 4,
+   "fill": "E",
+   "relaxed": "Relaxed: price up to 3% under fair, stats model within 2 pts of the market",
+   "result": "pending"
+  },
+  {
+   "id": "value",
+   "name": "Medium",
+   "lo": 2.6,
+   "hi": 3.5,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401900844",
+     "league": "Saudi Pro League",
+     "home": "Al Ettifaq",
+     "away": "Al Fayha",
+     "homeShort": "Al Ettifaq",
+     "awayShort": "Al Fayha",
+     "kickoff": 1798722600000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.69,
+     "src": "Polymarket",
+     "prob": 0.611,
+     "ev": 0.035,
+     "reason": "Both scored in 4/5 Al Ettifaq and 4/5 Al Fayha games · line moving our way · market 61%, model 63%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.606,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.005,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1625700",
+      "1628401"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401900842",
+     "league": "Saudi Pro League",
+     "home": "Al Kholood",
+     "away": "Al Hazem",
+     "homeShort": "Al Kholood",
+     "awayShort": "Al Hazem",
+     "kickoff": 1798729800000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.64,
+     "src": "Polymarket",
+     "prob": 0.628,
+     "ev": 0.03,
+     "reason": "Both scored in 5/5 Al Kholood and 4/5 Al Hazem games · market 62%, model 67%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.625,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.003,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1626118",
+      "1628400"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 2.77,
+   "prob": 0.384,
+   "short": 0,
+   "quality": 2,
+   "fill": "A",
+   "result": "pending"
+  },
+  {
+   "id": "bold",
+   "name": "Hard",
+   "lo": 4,
+   "hi": 6,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401900844",
+     "league": "Saudi Pro League",
+     "home": "Al Ettifaq",
+     "away": "Al Fayha",
+     "homeShort": "Al Ettifaq",
+     "awayShort": "Al Fayha",
+     "kickoff": 1798722600000,
+     "key": "OU:2.5:O",
+     "market": "Total goals",
+     "pick": "Over 2.5 goals",
+     "odds": 1.63,
+     "src": "DraftKings",
+     "prob": 0.595,
+     "ev": -0.033,
+     "reason": "Over 2.5 in 3/5 Al Ettifaq and 3/5 Al Fayha games · line moving our way · market 59%, model 60% · relaxed: price 3.3% under fair, smaller league · thin day: shared match, different market",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.586,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.01,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1625700",
+      "1628401"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401900843",
+     "league": "Saudi Pro League",
+     "home": "Al Ittihad",
+     "away": "Al Taawoun",
+     "homeShort": "Al Ittihad",
+     "awayShort": "Al Taawoun",
+     "kickoff": 1798736400000,
+     "key": "H1OU:1.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 1.5 goals",
+     "odds": 2.47,
+     "src": "Polymarket",
+     "prob": 0.405,
+     "ev": 0,
+     "reason": "Al Ittihad games avg 4.4 goals, Al Taawoun 2.6 · market 43%, model 44% · relaxed: smaller league",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.432,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.001,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1626642",
+      "1628368"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 4.03,
+   "prob": 0.241,
+   "short": 0,
+   "quality": 8,
+   "fill": "G",
+   "relaxed": "Thin day: too few matches, a match is shared with a different market",
+   "result": "pending"
+  },
+  {
+   "id": "wild",
+   "name": "Extreme",
+   "lo": 7,
+   "hi": 10,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401900843",
+     "league": "Saudi Pro League",
+     "home": "Al Ittihad",
+     "away": "Al Taawoun",
+     "homeShort": "Al Ittihad",
+     "awayShort": "Al Taawoun",
+     "kickoff": 1798736400000,
+     "key": "OU:2.5:O",
+     "market": "Total goals",
+     "pick": "Over 2.5 goals",
+     "odds": 1.57,
+     "src": "DraftKings",
+     "prob": 0.614,
+     "ev": -0.036,
+     "reason": "Over 2.5 in 3/5 Al Ittihad and 3/5 Al Taawoun games · market 62%, model 62% · relaxed: price 3.6% under fair, chance just under the market, smaller league · thin day: shared match, different market",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.616,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.002,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1626642",
+      "1628368"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401892108",
+     "league": "A-League",
+     "home": "Western Sydney Wanderers FC",
+     "away": "Macarthur FC",
+     "homeShort": "Western Sydney",
+     "awayShort": "Macarthur",
+     "kickoff": 1798790400000,
+     "key": "1X2:D",
+     "market": "Match result",
+     "pick": "Draw",
+     "odds": 4.5,
+     "src": "DraftKings",
+     "prob": 0.216,
+     "ev": -0.026,
+     "reason": "2nd v 4th in the table · 2 draws in last 5 recent meetings · market 22%, model 24% · relaxed: price 2.6% under fair, chance just under the market, smaller league · thin day: shared match, different market",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.218,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.002,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1583900",
+      "1587714"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 7.07,
+   "prob": 0.133,
+   "short": 0,
+   "quality": 8,
+   "fill": "G",
+   "relaxed": "Thin day: too few matches, a match is shared with a different market",
+   "result": "pending"
+  }
+ ],
+ "stats": {
+  "matches": 11,
+  "analysed": 6,
+  "universe": "polymarket",
+  "pmFixtures": 6,
+  "pmOnly": 0,
+  "pmOnlyListed": 0,
+  "sharp": 0,
+  "polymarket": 6,
+  "injuries": true,
+  "absences": 0,
+  "weather": 5,
+  "clubElo": false,
+  "learned": 0,
+  "basketball": 9,
+  "tennis": 0,
+  "counts": {
+   "banker": 2,
+   "value": 2,
+   "bold": 2,
+   "wild": 2
+  },
+  "quality": {
+   "banker": 4,
+   "value": 2,
+   "bold": 8,
+   "wild": 8
+  },
+  "candidates": {
+   "banker": {
+    "legs": 16,
+    "matches": 6,
+    "reliable": 0
+   },
+   "value": {
+    "legs": 16,
+    "matches": 7,
+    "reliable": 1
+   },
+   "bold": {
+    "legs": 13,
+    "matches": 9,
+    "reliable": 3
+   },
+   "wild": {
+    "legs": 10,
+    "matches": 6,
+    "reliable": 0
+   }
+  },
+  "widened": {
+   "from": 1798770600000,
+   "to": 1798795800000,
+   "why": "too few usable matches before 02:30 UTC"
+  }
+ },
+ "label": "Thu 31 Dec 2026"
+}
