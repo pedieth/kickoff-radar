@@ -209,7 +209,7 @@ export function pairFd(matches, rows) {
  * Deterministic for the same data: ties break on a hash seeded by the combo day.
  * opts: { now, maxSummaries (80; 40 before v17), concurrency (6), learned (loadLearned() result; missing = no adjustment) }
  */
-export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, concurrency = 6, learned = null, tiers: tierDefs = TIERS, widen = true, until = null, universe = 'polymarket' } = {}) {
+export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, concurrency = 6, learned = null, tiers: tierDefs = TIERS, widen = false, until = null, universe = 'polymarket' } = {}) {
   const cd = comboDay(now);
   const { id: day, start } = cd;
   const end = until || cd.picksEnd;
@@ -290,6 +290,7 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, co
     const rel = all.filter((a) => isReliable(a.match.league, a.sport || 'football')).map((a) => fit(a).length);
     return [t.id, { legs: ok.reduce((s, x) => s + x, 0), matches: ok.filter(Boolean).length, reliable: rel.reduce((s, x) => s + x, 0) }];
   }));
+  // v21 (owner 2026-12-31): picks end at 06:00 Tehran (02:30 UTC), firm; production never widens (widen defaults to false).
   // v14 (owner 2026-12-29): no tier may be empty. When even the fallback levels leave a tier short, the day has too few
   // usable matches before 02:30 UTC: widen once to every kick-off before the next combo day's 09:30 UTC start
   // (those matches can never be in the next day's combo, which starts after them).

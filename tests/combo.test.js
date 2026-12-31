@@ -1199,14 +1199,18 @@ test('v14 gatherCombo: a day with too few matches before 06:00 Iran widens once 
   const now = KO0 + 60e3;
   const narrow = await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS, widen: false });
   assert.ok(narrow.tiers.every((t) => t.short === 2), 'one match: nothing can be paired');
-  const w = await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS });
+  // v21 (owner 2026-12-31): by default nothing after 06:00 Tehran is ever picked
+  const def = await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS });
+  assert.equal(def.stats.widened, undefined);
+  for (const l of def.tiers.flatMap((t) => t.legs)) assert.ok(l.kickoff < KO0 + 17 * 3600e3, 'no leg after 02:30 UTC');
+  const w = await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS, widen: true });
   assert.deepEqual(w.window, [KO0, KO0 + 24 * 3600e3]);
   assert.ok(w.stats.widened && w.stats.widened.to === KO0 + 24 * 3600e3);
   assert.deepEqual(w.tiers.map((t) => t.legs.length), [2, 2, 2, 2]);
   for (const l of w.tiers.flatMap((t) => t.legs)) assert.ok(l.kickoff < KO0 + 24 * 3600e3);
   // a full day never widens
   globalThis.fetch = upstream();
-  assert.equal((await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS })).stats.widened, undefined);
+  assert.equal((await gatherCombo(serverSources(), { now, tiers: L.LEGACY_TIERS, widen: true })).stats.widened, undefined);
 });
 
 /* ---------- v15 (2026-12-30, Pedi): never lock onto one market; BTTS picked more precisely ---------- */
