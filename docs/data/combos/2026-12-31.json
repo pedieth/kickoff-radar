@@ -150,7 +150,9 @@
       "1626118",
       "1628400"
      ],
-     "result": "pending"
+     "result": "won",
+     "score": "1-3",
+     "ht": "0-1"
     }
    ],
    "total": 2.77,
@@ -158,7 +160,7 @@
    "short": 0,
    "quality": 2,
    "fill": "A",
-   "result": "pending"
+   "result": "won"
   },
   {
    "id": "bold",
