@@ -600,3 +600,94 @@ are never changed (2027-01-01 and before keep 2 legs; only its grading moved).
 - Dry run 2027-01-02 (prices of 2027-01-01 ~20:10 UTC, 96 analysed): Double DC 1X + AH +1.5 + Over 1.5 = 1.90; Medium
   Over 1.5 + DC 1X + AH +2.5 = 2.70; Hard DC 12 + AH +1.5 + BTTS yes = 4.23; Extreme 1st half over 1.5 + away win +
   Over 2.5 = 8.60. Families: DC 3, AH 3, OU 3, BTTS 1, H1OU 1, 1X2 1.
+
+## v24 ablation: what lowers and what raises the hit rate (2027-01-02, Pedi: "remove whatever makes accuracy low")
+`v24.mjs` runs the v23 production selection (3 legs a tier, market mix, BTTS slot in Hard, 1X2 / DC at Polymarket)
+on the same wide pool and splits, changing ONE thing per variant (or two, named "A + B"). train = 2023-24 + 2024-25
+(519 combo days), held = 2025-07..2026-08 + Aug-Dec 2026 real Polymarket prices (380 days). Cells: combo hit % (filled
+tickets), change vs v23 in points. SE of one tier's rate is about +-2.5 pts (Double / Medium) and +-2 pts (Hard / Extreme),
+so a change under about 3 pts is noise unless train and held agree. Reproduce: `wide/altsrc.py` (de-vigged prices
+from the CSVs, alt.json), `wide/altpool.mjs` (alt-basis pools), then `node scripts/backtest/v24.mjs "<variant>"`.
+Alt-basis pools keep every offered price (Bet365, real and synthetic Polymarket) tied to the Betfair grid (`p0` in
+`wide/sim.mjs`), so only "our chance" changes.
+
+### 1. Price sources as a probability (log loss, lower = sharper; 9,358 matches that carry all five)
+| 1X2 source | train 23-25 (6,724) | held 25-27 (2,634) | OU 2.5 train (6,421) | OU 2.5 held (2,550) |
+|---|---|---|---|---|
+| Pinnacle pre-close (PS) | **0.99373** | **1.00406** | **0.67614** | 0.68233 |
+| market average | 0.99427 | 1.00442 | 0.67613 | **0.68223** |
+| Bet365 | 0.99519 | 1.00430 | 0.67644 | 0.68262 |
+| goal grid (production) | 0.99843 | 1.00712 | 0.67680 | 0.68264 |
+| Betfair Exchange (production basis) | 1.00048 | 1.00735 | 0.67692 | 0.68273 |
+Betfair Exchange, the basis production fits the grid to, is the least sharp 1X2 / OU 2.5 price in both splits, and
+Pinnacle the sharpest. BUT the live football-data `fixtures.csv` carries no Pinnacle columns (checked 2027-01-01:
+PSH absent, BFE in 130 / 132 rows, Avg in 132 / 132), so only the market average could be switched in live.
+
+### 2. Ablation table (combo hit %, tickets, change vs v23)
+| variant | train Double | Medium | Hard | Extreme | held Double | Medium | Hard | Extreme |
+|---|---|---|---|---|---|---|---|---|
+| **v23 (production before)** | 51.8 (371) | 37.2 (444) | 24.9 (445) | 14.2 (438) | 52.6 (234) | 42.1 (304) | 24.0 (312) | 14.2 (303) |
+| basis Pinnacle (grid) | +2.1 | +1.2 | +0.3 | -0.8 | -0.1 | -5.3 | -5.3 | -1.7 |
+| basis market average (grid) | +3.7 | +0.2 | -2.4 | -0.9 | -1.6 | -4.9 | -1.0 | -0.7 |
+| basis Pinnacle, direct de-vig 1X2/DC/OU2.5 | +2.5 | +6.0 | -0.1 | -0.1 | +1.5 | -3.0 | +0.5 | -0.7 |
+| basis average, direct de-vig | +3.4 | +1.7 | -1.3 | -3.6 | +2.9 | -4.2 | -1.6 | -2.3 |
+| basis Betfair, direct de-vig | +5.8 | -0.6 | -0.9 | -1.1 | -1.7 | -5.1 | +1.3 | -1.6 |
+| no Polymarket at all (Bet365 only) | Double empty | -2.4 | -5.0 | -2.5 | Double empty | -11.3 | -4.7 | -2.2 |
+| no Polymarket 1X2/DC price (Bet365 margin) | -1.0 | +2.0 | -2.8 | -0.8 | +1.4 | -5.1 | -3.8 | -0.1 |
+| no Hard fairPm (grid chance in Hard) | 0 | -0.2 | -2.0 | +0.5 | 0 | -0.7 | +0.6 | +1.0 |
+| no EV gate (price ignored) | +1.2 | -1.4 | -0.3 | +3.2 | -1.0 | -1.5 | +0.9 | -4.7 |
+| EV >= 0 on every leg (no negative-EV fallback) | -0.1 | -0.2 | -4.2 | +2.3 | +0.5 | -1.2 | -7.0 | -0.4 |
+| no relaxed fallbacks (tiers may stay empty) | -0.1 (364) | -0.4 (378) | -0.8 (336) | +0.3 (166) | +0.5 (232) | -0.6 (246) | +1.8 (232) | +0.3 (117) |
+| reliable leagues only (no smaller-league steps) | +0.1 | +1.1 | -4.0 | -0.8 | -0.6 | -0.8 | +1.3 | -2.6 |
+| form gate, production legSupport on last 5 | -1.1 | +2.8 | +0.1 | -1.6 | 0 | -1.5 | +1.2 | 0 |
+| form as contrary check only | 0 | -0.8 | -0.4 | +0.9 | 0 | +0.1 | +0.6 | -1.0 |
+| learn-style calibration (10 buckets, cap 3, train-fitted) | -2.2 | +4.2 | +1.0 | -1.6 | -3.4 | -0.4 | +1.2 | -4.3 |
+| full calibration (20 buckets, every key) | -0.2 | +6.9 | -0.7 | -0.5 | -0.5 | -0.1 | -0.3 | -4.7 |
+| calibrate 1X2 only (favourite-longshot) | -1.8 | +4.0 | -1.5 | -0.2 | +2.1 | -3.5 | -0.4 | -0.7 |
+| calibrate 1X2 + DC | -0.7 | +5.0 | +1.1 | -0.9 | +1.5 | +0.2 | -0.3 | -1.7 |
+| drop OU 1.5 over | -0.3 | +1.0 | -5.1 | -3.2 | -1.6 | -11.8 | -4.5 | -3.3 |
+| drop 1st half over 1.5 | +0.8 | +0.2 | -0.9 | -0.2 | -1.3 | -1.2 | +0.6 | -0.7 |
+| drop league D2 | -0.4 | +0.4 | +1.7 | -0.2 | +2.8 | -1.0 | +0.7 | -1.3 |
+| drop leagues D2 + E1 | -1.0 | 0 | +1.6 | -0.1 | +1.1 | -0.1 | -1.2 | -0.8 |
+| drop the draw | 0 | 0 | -0.1 | +1.4 | 0 | +0.2 | +0.5 | +0.2 |
+| **calibrate the draw only (shipped, DRAW_CAL)** | 51.8 (371) 0 | 37.2 (444) 0 | 25.1 (443) +0.1 | 14.4 (439) +0.2 | 52.6 (234) 0 | 42.3 (305) +0.2 | 24.4 (311) +0.4 | 14.6 (301) +0.4 |
+| draw calibration + form gate vs form gate alone | 0 | 0 | +0.1 | -0.1 | 0 | +0.2 | +0.1 | +0.1 |
+
+### 3. Calibration (is "our chance" right?)
+- Picked tickets hit at (or a bit above) their stated chance: v23 held predicted -> actual Double 52.3 -> 52.6, Medium
+  36.9 -> 42.1, Hard 22.6 -> 24.0, Extreme 13.2 -> 14.2 (train 52.0 -> 51.8, 36.9 -> 37.2, 22.9 -> 24.9, 13.2 -> 14.2).
+  Picked legs by chance bucket (held): 0.5-0.6 55.0 -> 57.5 (644), 0.6-0.7 65.8 -> 67.8 (769), 0.7-0.8 74.6 -> 74.9
+  (1,030), 0.8-0.9 83.3 -> 82.7 (520). Nothing is systematically over-stated.
+- Pool (all legs with chance 0.35-0.90, train / held, hit minus predicted): grid over-rates over 1.5 goals
+  (-1.1 / -1.0, n 13.5k / 9.6k) and 1st half over 1.5 (-1.0 / -2.1), under-rates 1st half over 0.5 (+1.6 / +1.4) and home /
+  away wins (+1.0 / +0.9, +1.6 / +0.6: the proportional de-vig under-rates favourites) and over-rates the draw (26.8% vs
+  26.2% drawn, n 13,649; held 26.6 vs 26.2, n 9,742). Correcting all of them (full calibration) still cost Extreme 4.7
+  pts held: the "safest set" then chases the corrected legs inside the same band.
+- Leagues, picked legs, hit minus predicted, train / held: 2. Bundesliga (D2) -3.4 (263) / -3.0 (181), Championship (E1)
+  -1.8 (497) / -2.3 (335), League Two (E3) -1.3 / -6.2 (208 / 130); everything else mixed or positive. Dropping them did
+  not keep every tier (table), so no league is excluded.
+- Fill rung: no relaxed rung is below its chance in both splits across tiers; Hard rung C (shared match) 18.9% (37) /
+  19.0% (21) vs 22.1 / 21.0 predicted is the one to watch (too few tickets to act).
+
+### 4. Verdict
+- Shipped (combo-lib `DRAW_CAL`, `drawCal`, applied to the draw leg's market AND final chance on a Betfair / average
+  basis; tests/v24.test.js): the only variant with every tier at or above v23 held out AND on train. Held Double 52.6 =
+  52.6, Medium 42.1 -> 42.3, Hard 24.0 -> 24.4, Extreme 14.2 -> 14.6; train 51.8 = , 37.2 = , 24.9 -> 25.1, 14.2 -> 14.4.
+  Honest size: 1 ticket per tier; it fixes a real bias (draw over-rated in both splits) but is not a visible lift.
+- Kept because removing them hurt: Polymarket prices (Bet365-only: Medium -11.3 held, Double never fills), Polymarket
+  1X2 / DC price (Medium -5.1, Hard -3.8 held), over 1.5 goals (Medium -11.8 held), relaxed levels and smaller leagues
+  (removing them: Hard -4.0 / Extreme -2.6 or empty tiers), negative-EV fallbacks (EV >= 0 everywhere: Hard -7.0 held),
+  Hard fairPm (Hard -2.0 train), the EV gate (Extreme -4.7 held without it), Betfair basis (no alternative kept every tier;
+  Pinnacle is not in the live feed).
+- Not adopted: every calibration wider than the draw (learn-style cap 3 costs Double -3.4 and Extreme -4.3 held, so the
+  weekly learn loop's neutral learned.json is right), league / market exclusions, form-gate changes (mixed both ways;
+  the owner's v13 form rule stays).
+- Not testable on history (no record in the pool): FPL injury nudge, Open-Meteo weather nudge (cap 1.5 pts), DraftKings
+  line nudge (cap 2 pts), stats-model gate. Own graded legs so far (learn-log, 2027-01-01): line nudge n = 17, log loss
+  0.5365 with vs 0.5370 without; weather n = 1; injury n = 0. Kept; re-judge at 200+ own legs.
+- Why "accuracy" stays where it is: a 3-leg ticket at total odds T wins about 1 / T when the price is fair (Double
+  1.90-2.20 -> ~50%, Medium ~36%, Hard ~22%, Extreme ~12.5%). v23 already sits at or above that ceiling on held out; no
+  signal in this pool beats the sharp market by enough to lift it further. Four lost days in a row happen by chance for
+  Hard about a third of the time (0.76^4).
+- learn.yml: `evaluate` (scripts/learn/learn-lib.mjs) now scores with the production format (comboFormat(THREE_FROM):
+  3-leg tiers + v23 mix) instead of the 2-leg tiers.

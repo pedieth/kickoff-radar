@@ -91,15 +91,17 @@ test('learning: own graded legs are read without the learned nudge; reports and 
   assert.equal(s.injury.n, 0);
 });
 
-test('learning: evaluate runs the production selection over combo days', () => {
+test('learning: evaluate runs the production selection over combo days (3-leg tiers since v24)', () => {
   const t0 = Date.UTC(2026, 11, 20, 15, 0);
-  const m = (i, won) => ({ id: `m${i}`, lg: ['E0', 'SP1', 'I1', 'D1'][i % 4], t: t0 + i * 600e3, home: `H${i}`, away: `A${i}`, legs: [{ key: '1X2:H', odds: 1.42, p: 0.74 - i * 0.01, won }, { key: 'OU:2.5:O', odds: 1.2, p: 0.83, won }] });
+  const m = (i, won) => ({ id: `m${i}`, lg: ['E0', 'SP1', 'I1', 'D1'][i % 4], t: t0 + i * 600e3, home: `H${i}`, away: `A${i}`, legs: [{ key: '1X2:H', odds: 1.28, p: 0.82 - i * 0.01, won }] });
   const r = evaluate([m(0, 1), m(1, 1), m(2, 1), m(3, 0)], null);
   assert.equal(r.days, 1);
-  assert.equal(r.tiers.banker.legs, 2);
+  assert.equal(r.tiers.banker.legs, 3);
   assert.equal(r.tiers.banker.combos, 1);
-  assert.equal(r.tiers.banker.combosWon, 1, 'the two most likely Easy legs (m0, m1) both won');
+  assert.equal(r.tiers.banker.combosWon, 1, 'the three most likely Double legs (m0, m1, m2) all won');
   assert.ok(r.logLoss > 0);
+  const old = evaluate([m(0, 1), m(1, 1), m(2, 1), m(3, 0)], null, { tiers: L.TIERS, perTier: 2 });
+  assert.ok(old.tiers.banker, '2-leg format still scorable');
 });
 
 test('Combo tab: the learning line is one short line, and absent for a bad file', () => {

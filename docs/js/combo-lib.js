@@ -1083,6 +1083,19 @@ export function fitXg(x12, over25, totalHint = 2.6) {
 
 /* ---------- one match -> priced candidate legs ---------- */
 
+/** v24 (2027-01-02, owner: remove what lowers accuracy, raise what helps; README "v24 ablation"): the goal grid
+ *  fitted to the sharp price over-rates the draw (football-data 2023-25: grid 26.8% vs 26.2% drawn, 13,649 matches;
+ *  held out 2025-27: 26.6% vs 26.2%, 9,742). Shift per 5-pt bucket of the grid's draw chance (bucket = floor(p x 20)),
+ *  fitted on 2023-25 only (residual / (n + 300), n >= 150), applied to the market chance of a draw leg on a
+ *  football-data basis. Of 24 ablation variants it was the only one with every tier at or above v23 held out AND on
+ *  train (held Double 52.6 = , Medium 42.1 -> 42.3, Hard 24.0 -> 24.4, Extreme 14.2 -> 14.6). */
+export const DRAW_CAL = { 2: -0.020, 3: -0.013, 4: -0.004, 5: -0.007, 6: 0.002 };
+export const DRAW_CAL_SRC = new Set(['Betfair Exchange', 'market average']);
+export function drawCal(key, p, src) {
+  if (key !== '1X2:D' || !DRAW_CAL_SRC.has(src) || !Number.isFinite(p)) return p;
+  return p + (DRAW_CAL[Math.min(19, Math.floor(p * 20))] || 0);
+}
+
 /**
  * Every leg of one match with an offered price, each with its final probability.
  * ctx: { match, summary, sharp ({x12, over25, src}), pm ({offers, x12, over25}), fpl, elo (ClubElo list),
@@ -1134,7 +1147,7 @@ export function analyseMatch(ctx) {
   for (const [key, off] of offers) {
     if (!marketAllowed(key)) continue;
     if (key.startsWith('H2OU:') && !h2Ok(ctx.h2)) continue;
-    const pM = legProb(key, mkt);
+    const pM = drawCal(key, legProb(key, mkt), src); // v24: draw calibration (market and final chance both)
     if (pM == null) continue;
     const pS = model ? legProb(key, model) : null;
     const pS0 = modelNoInj ? legProb(key, modelNoInj) : null;

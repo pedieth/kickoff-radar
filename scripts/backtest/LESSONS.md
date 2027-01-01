@@ -39,3 +39,14 @@ Day 1 (12-29): legs 3/8, combos 1/4. Double 1/2 (H1 over 0.5 x2), Medium 0/2 BTT
 - 12-30 Hard Aberdeen-Motherwell BTTS no @2.44, ours 41%, 1-1: BTTS no again, no edge
 - 12-30 Extreme Kilmarnock-Falkirk BTTS no @2.53, ours 39%, 2-1: same match as Medium, correlated (fixed by v17)
 - 12-30 Extreme Dundee United-Celtic Under 2.5 @3.28, ours 31%, 1-2: Celtic away, under against the favourite attack
+
+## v24 ablation lessons (2027-01-02)
+- Betfair Exchange (our basis) is the least sharp 1X2 / OU 2.5 price in football-data (log loss 1.0074 held vs Pinnacle
+  1.0041, average 1.0044), but swapping the basis lowered held Medium / Hard 1-5 pts; Pinnacle is not in the live feed.
+- Polymarket prices are the biggest single help (Bet365-only: held Medium -11.3, Double cannot fill). Never drop them.
+- Over 1.5 goals is a load-bearing market (dropping it: held Medium -11.8).
+- Forcing EV >= 0 on every leg (no relaxed fallback) cost Hard 7 pts held; wider calibrations cost Extreme 4-5 pts.
+- The grid over-rates the draw by ~0.5 pt: shipped DRAW_CAL (train-fitted, tiny, every tier >= v23 both splits).
+- Picked tickets hit at their stated chance; tier hit rates sit at the fair ceiling ~1 / total odds. A losing streak of
+  4 days is normal variance (Hard ~1/3 of the time), not a broken signal. Judge changes on 300+ tickets, not days.
+- Watch list (too few to act): 2. Bundesliga legs -3 pts vs chance in both splits; Hard shared-match rung C ~3 pts under.

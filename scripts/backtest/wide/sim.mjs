@@ -26,12 +26,12 @@ export function analyses(ms, opts) {
       // are offered at a Polymarket price too (no history kept: modelled at the de-vigged chance, 0.5c ticks) and that
       // price wins over Bet365 (combo-lib PM_FIRST)
       if (opts.pmMl && /^(1X2|DC):/.test(key) && (realEra ? Object.values(m.legs).some((x) => x.pm) : synthOk)) {
-        const q = Math.round(l.p * 200) / 200;
+        const q = Math.round((l.p0 ?? l.p) * 200) / 200; // p0: the Betfair-basis grid of an alt pool (v24), prices stay tied to it
         if (q > 0.01 && q < 0.99) { offers.length = 0; offers.push({ odds: 1 / q, src: 'Polymarket' }); }
       }
       if (opts.pm !== 'none' && PM_KEYS.test(key)) {
         if (l.pm) offers.push({ odds: l.pm, src: 'Polymarket' });
-        else if (opts.pm === 'synth' && synthOk) { const q = Math.round((l.p + (opts.pmCal ? (opts.pmCal[`${key}|${Math.min(9, Math.floor(l.p * 10))}`] || 0) : (PM_SHIFT[key] || 0))) * 200) / 200; if (q > 0.01 && q < 0.99) offers.push({ odds: 1 / q, src: 'Polymarket' }); }
+        else if (opts.pm === 'synth' && synthOk) { const q = Math.round(((l.p0 ?? l.p) + (opts.pmCal ? (opts.pmCal[`${key}|${Math.min(9, Math.floor(l.p * 10))}`] || 0) : (PM_SHIFT[key] || 0))) * 200) / 200; if (q > 0.01 && q < 0.99) offers.push({ odds: 1 / q, src: 'Polymarket' }); }
       }
       if (!offers.length) continue;
       const off = offers.reduce((a, b) => (b.odds < a.odds ? b : a));

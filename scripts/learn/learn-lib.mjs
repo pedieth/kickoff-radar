@@ -4,7 +4,7 @@
 // A new adjustment is adopted only if it beats the current one on the most recent held-out window.
 import {
   TIERS, LEARN_BANDS, LEGS_PER_TIER, MIN_EV, LEARN_CAP, learnCell, loadLearned, learnedAdj, devig, sharpFromFd, fitXg,
-  londonToUtc, comboDay, selectCombo,
+  londonToUtc, comboDay, selectCombo, comboFormat, THREE_FROM,
   sportOf,
 } from '../../docs/js/combo-lib.js';
 import { marketsFromXg } from '../../docs/js/model.js';
@@ -91,8 +91,10 @@ const ll = (p, y) => { const q = Math.max(1e-6, Math.min(1 - 1e-6, p)); return -
 /**
  * Score a learned adjustment (loadLearned() result or null) on matches: combo hit per tier with the production
  * selectCombo (one combo day = 09:30 UTC to 02:30 UTC next day), and log loss / Brier over every in-band leg.
+ * v24: scored with the format production ships now (comboFormat(THREE_FROM): 3-leg tiers, v23 market mix), not the
+ * 2-leg tiers of the past days in the window; `fmt` overrides it (tests).
  */
-export function evaluate(matches, learned) {
+export function evaluate(matches, learned, fmt = comboFormat(THREE_FROM)) {
   const days = new Map();
   for (const m of matches) {
     const cd = comboDay(m.t);
@@ -100,7 +102,8 @@ export function evaluate(matches, learned) {
     if (!days.has(cd.id)) days.set(cd.id, []);
     days.get(cd.id).push(m);
   }
-  const tiers = Object.fromEntries(TIERS.map((t) => [t.id, { name: t.name, legs: 0, legsWon: 0, combos: 0, combosWon: 0 }]));
+  const TT = fmt.tiers;
+  const tiers = Object.fromEntries(TT.map((t) => [t.id, { name: t.name, legs: 0, legsWon: 0, combos: 0, combosWon: 0 }]));
   let lls = 0, br = 0, n = 0;
   for (const [id, ms] of [...days].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const analyses = ms.map((m) => ({
@@ -113,14 +116,14 @@ export function evaluate(matches, learned) {
       }),
     }));
     const won = new Map(ms.flatMap((m) => m.legs.map((l) => [`${m.id}|${l.key}`, l.won])));
-    const out = selectCombo(analyses, { seed: id, support: () => true }); // history has no form data (v13 support gate untestable)
-    TIERS.forEach((t, i) => {
+    const out = selectCombo(analyses, { seed: id, support: () => true, tiers: TT, perTier: fmt.perTier, famCaps: fmt.famCaps, mixNeed: fmt.mixNeed, famTiers: fmt.famTiers }); // history has no form data (v13 support gate untestable)
+    TT.forEach((t, i) => {
       const legs = out[i].legs;
       if (!legs.length) return;
       const a = tiers[t.id];
       const w = legs.map((l) => won.get(`${l.matchId}|${l.key}`));
       a.legs += legs.length; a.legsWon += w.filter(Boolean).length;
-      if (legs.length === LEGS_PER_TIER) { a.combos++; if (w.every(Boolean)) a.combosWon++; }
+      if (legs.length === fmt.perTier) { a.combos++; if (w.every(Boolean)) a.combosWon++; }
     });
   }
   for (const a of Object.values(tiers)) { a.legRate = a.legs ? r4(a.legsWon / a.legs) : null; a.comboRate = a.combos ? r4(a.combosWon / a.combos) : null; }
