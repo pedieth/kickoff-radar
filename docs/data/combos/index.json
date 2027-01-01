@@ -1,23 +1,23 @@
 {
  "v": 1,
- "updatedAt": 1798798500610,
+ "updatedAt": 1798821053983,
  "record": {
   "last30": {
-   "days": 3,
-   "legs": 24,
-   "legsWon": 11,
+   "days": 4,
+   "legs": 25,
+   "legsWon": 12,
    "combos": 12,
    "combosWon": 3,
-   "legRate": 0.4583333333333333,
+   "legRate": 0.48,
    "comboRate": 0.25
   },
   "all": {
-   "days": 3,
-   "legs": 24,
-   "legsWon": 11,
+   "days": 4,
+   "legs": 25,
+   "legsWon": 12,
    "combos": 12,
    "combosWon": 3,
-   "legRate": 0.4583333333333333,
+   "legRate": 0.48,
    "comboRate": 0.25
   }
  },
@@ -50,7 +50,7 @@
      "name": "Hard",
      "total": 5.32,
      "legs": 2,
-     "won": 0,
+     "won": 1,
      "lost": 0,
      "result": "pending"
     },
