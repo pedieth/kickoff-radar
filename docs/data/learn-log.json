@@ -2,6 +2,131 @@
  "v": 1,
  "runs": [
   {
+   "date": "2027-01-01",
+   "adopted": false,
+   "why": "Double combo hit fell (46.7% vs 66.7%)",
+   "n": 221850,
+   "own": 24,
+   "heldOut": {
+    "from": "2026-09-01",
+    "to": "2026-12-30",
+    "before": {
+     "days": 100,
+     "legs": 11221,
+     "logLoss": 0.6311899999999999,
+     "brier": 0.2206,
+     "tiers": {
+      "banker": {
+       "name": "Double",
+       "legs": 12,
+       "legsWon": 9,
+       "combos": 6,
+       "combosWon": 4,
+       "legRate": 0.75,
+       "comboRate": 0.6667
+      },
+      "value": {
+       "name": "Medium",
+       "legs": 170,
+       "legsWon": 94,
+       "combos": 85,
+       "combosWon": 25,
+       "legRate": 0.5529,
+       "comboRate": 0.2941
+      },
+      "bold": {
+       "name": "Hard",
+       "legs": 170,
+       "legsWon": 75,
+       "combos": 85,
+       "combosWon": 11,
+       "legRate": 0.4412,
+       "comboRate": 0.1294
+      },
+      "wild": {
+       "name": "Extreme",
+       "legs": 154,
+       "legsWon": 69,
+       "combos": 77,
+       "combosWon": 17,
+       "legRate": 0.4481,
+       "comboRate": 0.2208
+      }
+     }
+    },
+    "after": {
+     "days": 100,
+     "legs": 11221,
+     "logLoss": 0.6310800000000001,
+     "brier": 0.2206,
+     "tiers": {
+      "banker": {
+       "name": "Double",
+       "legs": 60,
+       "legsWon": 42,
+       "combos": 30,
+       "combosWon": 14,
+       "legRate": 0.7,
+       "comboRate": 0.4667
+      },
+      "value": {
+       "name": "Medium",
+       "legs": 172,
+       "legsWon": 96,
+       "combos": 86,
+       "combosWon": 28,
+       "legRate": 0.5581,
+       "comboRate": 0.3256
+      },
+      "bold": {
+       "name": "Hard",
+       "legs": 166,
+       "legsWon": 83,
+       "combos": 83,
+       "combosWon": 19,
+       "legRate": 0.5,
+       "comboRate": 0.2289
+      },
+      "wild": {
+       "name": "Extreme",
+       "legs": 162,
+       "legsWon": 60,
+       "combos": 81,
+       "combosWon": 10,
+       "legRate": 0.3704,
+       "comboRate": 0.1235
+      }
+     }
+    }
+   },
+   "candidate": {
+    "1X2:A|banker": 0.0244,
+    "1X2:A|bold": 0.0246,
+    "1X2:A|value": 0.0164,
+    "1X2:A|wild": 0.0153,
+    "1X2:H|banker": 0.03,
+    "1X2:H|bold": 0.0158,
+    "1X2:H|value": 0.0157,
+    "1X2:H|wild": 0.0093,
+    "DC:12|banker": 0.01,
+    "DC:12|value": -0.0115,
+    "DC:1X|banker": 0.0098,
+    "DC:1X|bold": -0.0041,
+    "DC:1X|value": -0.0076,
+    "DC:1X|wild": -0.03,
+    "DC:X2|banker": 0.0148,
+    "DC:X2|bold": -0.0061,
+    "DC:X2|value": 0.0027,
+    "DC:X2|wild": -0.027,
+    "OU:2.5:O|banker": 0.0038,
+    "OU:2.5:O|bold": 0.0075,
+    "OU:2.5:O|value": 0.0194,
+    "OU:2.5:O|wild": -0.0037,
+    "OU:2.5:U|value": 0.0106,
+    "OU:2.5:U|wild": -0.0119
+   }
+  },
+  {
    "date": "2026-12-28",
    "adopted": false,
    "why": "Easy combo hit fell (59.1% vs 65.1%)",
@@ -255,89 +380,113 @@
   }
  ],
  "report": {
-  "date": "2026-12-28",
+  "date": "2027-01-01",
   "byMarket": {
    "DC": {
-    "n": 59647,
+    "n": 59954,
     "hit": 0.6836,
     "predicted": 0.6815,
     "gap": 0.0021
    },
    "OU:2.5:O": {
-    "n": 22744,
+    "n": 22846,
     "hit": 0.5155,
-    "predicted": 0.5119,
-    "gap": 0.0036
+    "predicted": 0.512,
+    "gap": 0.0035
    },
    "OU:2.5:U": {
-    "n": 20891,
+    "n": 20990,
     "hit": 0.4933,
-    "predicted": 0.4971,
-    "gap": -0.0039
+    "predicted": 0.4969,
+    "gap": -0.0037
    },
    "1X2:H": {
-    "n": 14860,
-    "hit": 0.5299,
-    "predicted": 0.5128,
-    "gap": 0.0171
+    "n": 14919,
+    "hit": 0.5298,
+    "predicted": 0.5129,
+    "gap": 0.0169
    },
    "1X2:A": {
-    "n": 6216,
-    "hit": 0.5124,
+    "n": 6251,
+    "hit": 0.5119,
     "predicted": 0.4867,
-    "gap": 0.0257
+    "gap": 0.0252
+   },
+   "BTTS:Y": {
+    "n": 3,
+    "hit": 0.3333,
+    "predicted": 0.5747,
+    "gap": -0.2413
    },
    "1X2:D": {
     "n": 2,
     "hit": 0.5,
     "predicted": 0.3277,
     "gap": 0.1723
+   },
+   "H1OU:0.5:O": {
+    "n": 1,
+    "hit": 1,
+    "predicted": 0.667,
+    "gap": 0.333
+   },
+   "BTTS:N": {
+    "n": 1,
+    "hit": 0,
+    "predicted": 0.465,
+    "gap": -0.465
+   },
+   "H1OU:1.5:O": {
+    "n": 1,
+    "hit": 0,
+    "predicted": 0.426,
+    "gap": -0.426
    }
   },
   "byTier": {
    "banker": {
-    "n": 37351,
-    "hit": 0.7733,
+    "n": 37555,
+    "hit": 0.7732,
     "predicted": 0.7605,
-    "gap": 0.0128
+    "gap": 0.0127
    },
    "wild": {
-    "n": 37338,
-    "hit": 0.4299,
+    "n": 37508,
+    "hit": 0.4298,
     "predicted": 0.4354,
-    "gap": -0.0055
+    "gap": -0.0056
    },
    "bold": {
-    "n": 26048,
+    "n": 26181,
     "hit": 0.5337,
     "predicted": 0.5287,
     "gap": 0.005
    },
    "value": {
-    "n": 23623,
-    "hit": 0.6363,
+    "n": 23724,
+    "hit": 0.6361,
     "predicted": 0.6303,
-    "gap": 0.006
+    "gap": 0.0058
    }
   },
   "byLeague": {
-   "E2": {
-    "n": 10573,
-    "hit": 0.588,
-    "predicted": 0.5821,
-    "gap": 0.0059
-   },
    "E3": {
-    "n": 10569,
-    "hit": 0.5769,
-    "predicted": 0.5774,
-    "gap": -0.0005
+    "n": 10691,
+    "hit": 0.5768,
+    "predicted": 0.5775,
+    "gap": -0.0007
+   },
+   "E2": {
+    "n": 10687,
+    "hit": 0.5883,
+    "predicted": 0.5822,
+    "gap": 0.0061
    },
    "E1": {
-    "n": 10227,
-    "hit": 0.5793,
-    "predicted": 0.5791,
-    "gap": 0.0002
+    "n": 10328,
+    "hit": 0.5791,
+    "predicted": 0.5792,
+    "gap": -0.0001
    },
    "SP2": {
     "n": 8116,
@@ -346,16 +495,16 @@
     "gap": 0.0079
    },
    "I2": {
-    "n": 6875,
-    "hit": 0.5692,
-    "predicted": 0.5685,
-    "gap": 0.0006
+    "n": 6918,
+    "hit": 0.5687,
+    "predicted": 0.5686,
+    "gap": 0.0001
    },
    "E0": {
-    "n": 6794,
-    "hit": 0.601,
+    "n": 6883,
+    "hit": 0.6015,
     "predicted": 0.6083,
-    "gap": -0.0074
+    "gap": -0.0068
    },
    "I1": {
     "n": 6515,
@@ -388,10 +537,10 @@
     "gap": 0.0103
    },
    "B1": {
-    "n": 6099,
-    "hit": 0.6004,
+    "n": 6140,
+    "hit": 0.6002,
     "predicted": 0.5925,
-    "gap": 0.0079
+    "gap": 0.0076
    },
    "F1": {
     "n": 5749,
@@ -412,16 +561,16 @@
     "gap": 0.0064
    },
    "P1": {
-    "n": 5124,
-    "hit": 0.6089,
+    "n": 5153,
+    "hit": 0.609,
     "predicted": 0.5921,
-    "gap": 0.0168
+    "gap": 0.0169
    },
    "SC0": {
-    "n": 3960,
+    "n": 4008,
     "hit": 0.6018,
-    "predicted": 0.5995,
-    "gap": 0.0023
+    "predicted": 0.5997,
+    "gap": 0.0021
    },
    "G1": {
     "n": 3890,
@@ -430,25 +579,117 @@
     "gap": 0.0102
    },
    "SC1": {
-    "n": 3755,
-    "hit": 0.5816,
-    "predicted": 0.5837,
-    "gap": -0.002
+    "n": 3767,
+    "hit": 0.5819,
+    "predicted": 0.5838,
+    "gap": -0.0019
+   },
+   "Scottish Premiership": {
+    "n": 3,
+    "hit": 0,
+    "predicted": 0.55,
+    "gap": -0.55
+   },
+   "Premier League": {
+    "n": 2,
+    "hit": 0.5,
+    "predicted": 0.627,
+    "gap": -0.127
+   },
+   "Championship": {
+    "n": 2,
+    "hit": 0,
+    "predicted": 0.515,
+    "gap": -0.515
+   },
+   "Club Friendly": {
+    "n": 1,
+    "hit": 1,
+    "predicted": 0.572,
+    "gap": 0.428
+   },
+   "Saudi Pro League": {
+    "n": 1,
+    "hit": 1,
+    "predicted": 0.614,
+    "gap": 0.386
    }
   },
   "own": {
-   "legs": 0,
-   "byMarket": {},
-   "bySport": {},
+   "legs": 24,
+   "byMarket": {
+    "BTTS:Y": {
+     "n": 3,
+     "hit": 0.3333,
+     "predicted": 0.5747,
+     "gap": -0.2413
+    },
+    "OU:2.5:O": {
+     "n": 2,
+     "hit": 0.5,
+     "predicted": 0.629,
+     "gap": -0.129
+    },
+    "H1OU:0.5:O": {
+     "n": 1,
+     "hit": 1,
+     "predicted": 0.667,
+     "gap": 0.333
+    },
+    "BTTS:N": {
+     "n": 1,
+     "hit": 0,
+     "predicted": 0.465,
+     "gap": -0.465
+    },
+    "DC": {
+     "n": 1,
+     "hit": 0,
+     "predicted": 0.58,
+     "gap": -0.58
+    },
+    "H1OU:1.5:O": {
+     "n": 1,
+     "hit": 0,
+     "predicted": 0.426,
+     "gap": -0.426
+    }
+   },
+   "bySport": {
+    "football|bold": {
+     "n": 4,
+     "hit": 0.25,
+     "predicted": 0.576,
+     "gap": -0.326
+    },
+    "football|value": {
+     "n": 3,
+     "hit": 0.6667,
+     "predicted": 0.6417,
+     "gap": 0.025
+    },
+    "football|wild": {
+     "n": 2,
+     "hit": 0,
+     "predicted": 0.4455,
+     "gap": -0.4455
+    }
+   },
    "signals": {
     "weather": {
-     "n": 0
+     "n": 1,
+     "logLossWith": 0.6255,
+     "logLossWithout": 0.618,
+     "helped": false
     },
     "injury": {
      "n": 0
     },
     "line": {
-     "n": 0
+     "n": 17,
+     "logLossWith": 0.5365,
+     "logLossWithout": 0.537,
+     "helped": true
     }
    }
   }
