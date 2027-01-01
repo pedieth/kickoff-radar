@@ -78,7 +78,7 @@ test('a cancelled status with no final anywhere stays pending, is retried, and i
   const calls = [];
   const src = { summary: async () => { calls.push('espn'); return CANCELED; }, liveScore: async () => [lsEv('Tijuana', 'FC Juarez', KO, 'Canc.')], scoreboard: async () => [], pmSearch: async () => [], pmEvent: async () => ({ markets: [] }) };
   const day = { date: '2026-12-30', tiers: [{ id: 'value', legs: [leg(), { ...leg(), matchId: '2', home: 'Kilmarnock', away: 'Falkirk', key: 'DC:X2', result: 'lost', score: '2-1' }], result: 'lost' }] };
-  assert.deepEqual(await legFinal(leg(), src), { cancelled: true, src: 'ESPN' });
+  assert.deepEqual(await legFinal(leg(), src), { cancelled: true, src: 'ESPN', reason: 'cancelled', srcs: ['ESPN', 'LiveScore'], postponedBy: [] });
   for (const t of [3 * H, 9 * H, 24 * H, 35 * H]) assert.equal((await gradeDay(day, src, KO + t)).tiers[0].legs[0].result, 'pending', `still pending ${t / H}h after kick-off`);
   const late = await gradeDay(day, src, KO + 36 * H);
   assertResultsOnly(day, late);

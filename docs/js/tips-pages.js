@@ -1,7 +1,7 @@
 // Crawlable /tips pages, rendered by the Pages worker (docs/_worker.js) from the published combo files.
 // Pure string templates: no fetching here, no combo building. The worker fetches at most two small JSON
 // files per request (the day and index.json) and caches the HTML at the edge.
-import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=22';
+import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=23';
 // v2 (2026-12-28): the record starts at Day 1 (FIRST_DAY); days before it are never listed; leg reason and odds source
 
 export const HOST = 'https://kickoff-radar.pages.dev';
@@ -35,8 +35,8 @@ export const GUIDES = [
     title: 'How we pick daily accumulator tips (and why market odds beat models)',
     desc: 'How Kickoff Radar builds four daily accumulators from sharp market prices, why we trust the market over our own model, and how every pick is graded in public.',
     match: () => true,
-    body: `<p>Every day at 09:30 UTC a script publishes four accumulators: Double, Medium, Hard and Extreme. Each tier is exactly two legs from two different matches, with total odds of about 1.90 to 2.20 for Double, 2.60 to 3.50 for Medium, 4 to 6 for Hard and 7 to 10 for Extreme. Bigger leagues with deep markets are used first.</p>
-<p>No market is forced. Picks priced at or above their fair chance, with the stats model and recent form agreeing, always come first; both Extreme picks are priced 2.40 to 3.40. When no pair passes every check, the tier takes the best-supported pair left (for example a price within the normal bookmaker margin) and says it relaxed; a pick with clear evidence against it is never used.</p>
+    body: `<p>Every day at 09:30 UTC a script publishes four accumulators: Double, Medium, Hard and Extreme. From 2 January 2027 each tier is exactly three legs from three different matches (two legs before), with total odds of about 1.90 to 2.20 for Double, 2.60 to 3.50 for Medium, 4 to 6 for Hard and 7 to 10 for Extreme. Bigger leagues with deep markets are used first.</p>
+<p>Picks are mixed across markets: at most one both-teams-to-score leg a day, no market type on more than 3 of the 12 legs, and at least one match-result or double-chance leg whenever one qualifies. Picks priced at or above their fair chance, with the stats model and recent form agreeing, always come first. A postponed match is void and the rest of the accumulator stands. When no set passes every check, the tier takes the best-supported picks left (for example a price within the normal bookmaker margin) and says it relaxed; a pick with clear evidence against it is never used.</p>
 <h2>Where the chance of each pick comes from</h2>
 <p>The chance we show is the price of a sharp market with the bookmaker margin taken out: Betfair Exchange or the average of many bookmakers where we have it, else Polymarket, Bet365 or DraftKings. Small nudges are added for Premier League injuries, line moves and weather. We then pick the most likely pair that lands in each tier's range, one pick per match.</p>
 <h2>Why market odds beat our model</h2>
@@ -136,7 +136,7 @@ const nonEmpty = (day) => (day?.tiers || []).filter((t) => t.legs?.length);
 function legLi(l, graded) {
   const r = graded ? (l.result || 'pending') : 'pending';
   const sp = sportOfLeg(l);
-  const res = r !== 'pending' ? `<span class="cb-st r-${r}">${MARK[r]} ${WORD[r]}</span>` : `<time class="cb-ko" datetime="${new Date(l.kickoff).toISOString()}">${esc(koUtc(l.kickoff))}</time>`;
+  const res = r !== 'pending' ? `<span class="cb-st r-${r}">${MARK[r]} ${WORD[r]}${r === 'void' && l.voidReason ? ` · ${esc(l.voidReason)}` : ''}</span>` : `<time class="cb-ko" datetime="${new Date(l.kickoff).toISOString()}">${esc(koUtc(l.kickoff))}</time>`;
   return `<li class="cb-leg r-${esc(r)}">
 <div class="cb-lmain"><span class="cb-meta"><span>${SPORT[sp]}</span>${l.league ? `<span class="cb-lg">${esc(l.league)}</span>` : ''}${l.score ? `<span class="cb-ft">FT ${esc(l.score)}</span>` : ''}</span>
 <span class="cb-match">${esc(l.home)} <i>v</i> ${esc(l.away)}</span>
@@ -158,7 +158,7 @@ function tierSection(t, graded) {
   const res = graded ? (t.result || tierResult(t.legs)) : 'pending';
   const chance = t.prob > 0 && t.prob <= 1 ? `<span class="cb-chance"><small>Chance</small><b>${pct(t.prob)}</b></span>` : '';
   const head = `<h2 class="tp-th">${esc(t.name)} accumulator${t.legs.length ? `: odds ${fx(t.total)}` : ''}</h2>`;
-  if (!t.legs.length) return `<section class="cb-panel tp-tier t-${esc(t.id)}">${head}${t.revised ? `<p class="cb-rev muted small">${esc(t.revised)}</p>` : ''}<p class="cb-none">No pair passed the checks that day.</p></section>`;
+  if (!t.legs.length) return `<section class="cb-panel tp-tier t-${esc(t.id)}">${head}${t.revised ? `<p class="cb-rev muted small">${esc(t.revised)}</p>` : ''}<p class="cb-none">No picks passed the checks that day.</p></section>`;
   return `<section class="cb-panel tp-tier t-${esc(t.id)}">${head}
 <div class="cb-sum"><span class="cb-total"><small>Total odds</small><b>${fx(t.total)}</b></span>${chance}${res !== 'pending' ? `<span class="cb-tres r-${res}">${MARK[res]} ${WORD[res]}</span>` : ''}</div>
 <p class="cb-range"><span>${esc(t.range === 'total' ? rangeText(t, fx, ' to ') : `${rangeText(t, fx, ' to ')}, ${t.legs.length} pick${t.legs.length === 1 ? '' : 's'}`)}</span></p>
@@ -290,7 +290,7 @@ export function renderRecord(index, now = Date.now()) {
   const desc = all?.legs
     ? `Public record of every Kickoff Radar accumulator: ${pct(all.legRate)} of legs and ${pct(all.comboRate)} of combos hit over ${all.days} days. Graded automatically, nothing deleted.`
     : 'Public record of every Kickoff Radar accumulator, graded automatically from final scores. Nothing deleted, losing days included.';
-  const rows = tr.map((t) => `<tr class="t-${t.id}"><th scope="row"><span class="tp-dot"></span>${esc(t.name)}<small>2 legs, total ${fx(t.lo)} to ${fx(t.hi)}</small></th><td>${t.combos ? `${pct(t.comboRate)} <small>(${t.combosWon}/${t.combos})</small>` : 'n/a'}</td><td>${t.legs ? `${pct(t.legRate)} <small>(${t.legsWon}/${t.legs})</small>` : 'n/a'}</td></tr>`).join('');
+  const rows = tr.map((t) => `<tr class="t-${t.id}"><th scope="row"><span class="tp-dot"></span>${esc(t.name)}<small>3 legs (2 before 2 Jan 2027), total ${fx(t.lo)} to ${fx(t.hi)}</small></th><td>${t.combos ? `${pct(t.comboRate)} <small>(${t.combosWon}/${t.combos})</small>` : 'n/a'}</td><td>${t.legs ? `${pct(t.legRate)} <small>(${t.legsWon}/${t.legs})</small>` : 'n/a'}</td></tr>`).join('');
   const list = days.map((d) => `<li><a href="/tips/${d.date}">${esc(dayTitleLabel(d.date, d.label))}</a><span class="cb-chips tp-chips">${(d.tiers || []).map((t) => { const r = t.result || 'pending'; return `<span class="cb-chip t-${esc(t.id)} r-${esc(r)}"><span><i></i>${esc(t.name)}</span> <b>${t.legs ? (r === 'pending' ? fx(t.total) : MARK[r]) : '–'}</b></span>`; }).join('')}</span></li>`).join('');
   const ld = { '@context': 'https://schema.org', '@type': 'WebPage', url: `${HOST}/tips/record`, name: title, description: desc, dateModified: new Date(index?.updatedAt || now).toISOString(), isPartOf: { '@type': 'WebSite', name: 'Kickoff Radar', url: `${HOST}/` } };
   const body = `<h1 class="tp-h1">Track record</h1>

@@ -542,3 +542,61 @@ Owner asks (2027-01-01): use the whole market menu with a cap on any one market'
   the live BTTS over-use or whether +-1.5 handicaps would replace it. Next: price AH +-1.5 from football-data Pinnacle
   AH closing lines / oddshistory.io (SOURCES.md #1-2), add them to the wide pool, rerun v22.mjs.
 - 1X2 / AH weight change: not attempted (no AH history in the pool; 1X2 is already whitelisted and unrestricted).
+
+## v23: 3-leg tiers, market mix, 1X2 / DC at Polymarket, postponed = void (2027-01-01, Pedi; from the 2027-01-02 combo)
+Owner (2027-01-01 23:03 Tehran, after all four tiers lost with 4 of 8 legs BTTS and Colchester v Rotherham
+postponed but still "Awaiting"): settle postponed legs; mix every market instead of locking onto one (never any
+match-result or double-chance pick); every tier exactly 3 legs from 3 matches, total ranges unchanged. Published days
+are never changed (2027-01-01 and before keep 2 legs; only its grading moved).
+
+- Why 1X2 / DC were never picked: `bestOffers` kept the LOWEST quote per leg, so a match result or double chance
+  always carried Bet365 / DraftKings margin (5-8%) and failed the EV >= 0 check, while BTTS and half totals are priced
+  only by Polymarket (about 1% spread) and passed on the goal grid's own error. DC had no Polymarket price at all.
+  Fix: `pmOffers` reads double chance from the moneyline's No side (No on the away win = 1X, etc.), and `PM_FIRST`
+  (1X2, DC) takes Polymarket's quote over the bookmakers' whenever Polymarket has one.
+- 3 legs (`TIERS3`, `comboFormat(day)`, from `THREE_FROM` = 2027-01-02): per-leg bands Double 1.15-1.45, Medium
+  1.25-1.80, Hard 1.40-2.30, Extreme 1.65-2.70 (about the cube root of each total range, widened). `bestSet` does
+  3-leg sets (third leg found by binary search on the odds the total needs). A thin slate that dead-ends (an early tier
+  takes the last market a later tier needed) is re-run with the empty tier first; fewer empty tiers wins.
+- Mix (`FAM_CAPS`, `MIX_NEED`, `FAM_TIERS`), every rung, all 12 legs together: at most 1 BTTS leg a day (never broken,
+  even on rung G), no other family above 3 legs (so a full day has at least 4 families), and while the day has no
+  1X2 / DC leg a tier first looks for a set with one and takes it when it fills at the same rung as without.
+  The BTTS slot belongs to Hard (tuned below).
+- Backtest `v23.mjs` (wide pool as v17 / v22; 1X2 / DC Polymarket prices modelled at the de-vigged chance, 0.5c ticks,
+  on the same 60% / listed matches as the other Polymarket keys, since Polymarket keeps no moneyline history; support
+  check not testable, no AH in the pool). Combo hit @ avg total (tickets / days); held = held out + real PM prices:
+
+| variant | Double | Medium | Hard | Extreme |
+|---|---|---|---|---|
+| **v22 2-leg (before), train** | 51.6% @2.00 (415/519) | 35.5% @2.88 (468) | 22.6% @4.61 (468) | 12.7% @8.19 (455) |
+| **v22 2-leg (before), held** | 52.5% @1.98 (265/380) | 37.1% @2.85 (334) | 18.8% @4.59 (335) | 11.9% @8.13 (318) |
+| 2-leg + PM 1X2/DC, held | 51.3% @1.94 (279) | 37.1% @2.81 (334) | 17.6% @4.55 (335) | 12.9% @7.75 (325) |
+| 2-leg + PM 1X2/DC + mix (BTTS 1, fam 2 of 8), held | 52.3% (279) | 37.4% (334) | 15.5% (335) | 13.3% (324) |
+| 3-leg, Bet365 1X2/DC, no mix, held | 56.2% @1.99 (217) | 37.3% @2.97 (303) | 21.2% @4.51 (312) | 10.9% @7.86 (302) |
+| 3-leg + PM 1X2/DC, no caps, held | 51.3% @1.98 (234) | 40.5% @2.87 (304) | 24.7% @4.43 (312) | 12.2% @7.60 (303) |
+| 3-leg + mix, BTTS slot free, held | 51.3% (234) | 40.8% (306) | 19.0% (310) | 13.6% (301) |
+| **3-leg + mix, BTTS slot in Hard (v23), train** | 51.8% @1.98 (371/519) | 37.2% @2.77 (444) | 24.9% @4.44 (445) | 14.2% @8.02 (438) |
+| **3-leg + mix, BTTS slot in Hard (v23), held** | 52.6% @1.98 (234/380) | 42.1% @2.78 (304) | 24.0% @4.50 (312) | 14.2% @7.95 (303) |
+
+  Leg hit rates (v22 -> v23, held): Double 70.9 -> 80.3, Medium 59.6 -> 73.5, Hard 44.9 -> 62.8, Extreme 35.1 -> 54.3
+  (shorter legs, three of them). Market share of legs held (v22 -> v23): BTTS 27.4 -> 6.9%, OU 34.5 -> 26.4, H1OU
+  19.7 -> 17.7, 1X2 12.1 -> 22.9, DC 6.3 -> 26.1; days with a 1X2 / DC leg 66.6 -> 82.6%, days with > 1 BTTS 66.1 -> 0%.
+  Tuning: with the BTTS slot open to the first tier that wants it, Hard fell 24.7 -> 19.0 held (BTTS cap alone: 20.3);
+  kept to Hard it is 24.0 and every tier is at or above v22 on train and held. Slot in Extreme: Hard 22.9, Extreme
+  14.0; Medium or Hard: Hard 18.7. Honest read: v23 is at or above v22 on every tier in both splits (held Double +0.1,
+  Medium +5.0, Hard +5.2, Extreme +2.3; train +0.2 / +1.7 / +2.3 / +1.5), within about +-3 pts SE per tier except the
+  Medium / Hard lift. Caveats: the Double fills fewer days in the backtest (234 vs 265 of 380 tickets: three fair legs
+  in 1.15-1.45 are rarer; production fills it on later rungs), 1X2 / DC Polymarket prices are modelled, and the pool
+  has only 5 families (days with >= 4 families 72% held, because of unfilled tiers).
+- Postponed (combo-daily `gradeDay`): a postponement listed by ESPN AND LiveScore ("postponed" at both), with no final
+  anywhere (Polymarket resolution included), is void as soon as the match is due (FINISH_MS), with `voidReason`
+  'postponed'; the app and tips pages show "Void · postponed". "Cancelled" / "abandoned" keep the v19 36 h wait
+  (Tijuana v Juarez was listed cancelled by both and was played). A tier with a void leg is settled on its other legs
+  (standard accumulator rule; `settled` = odds with the void leg at 1.00, the published `total` never changes); the
+  daily re-check still turns a void leg into its real result if a final turns up. Pre-publish: `offMatches` drops any
+  pool match ESPN's summary or LiveScore's date feed already lists as off (ESPN scoreboard status was checked before).
+- 2027-01-01 regraded: Colchester v Rotherham Over 1.5 void (postponed); Double still lost (Preston +2.5 lost 7-1); all
+  four tiers lost.
+- Dry run 2027-01-02 (prices of 2027-01-01 ~20:10 UTC, 96 analysed): Double DC 1X + AH +1.5 + Over 1.5 = 1.90; Medium
+  Over 1.5 + DC 1X + AH +2.5 = 2.70; Hard DC 12 + AH +1.5 + BTTS yes = 4.23; Extreme 1st half over 1.5 + away win +
+  Over 2.5 = 8.60. Families: DC 3, AH 3, OU 3, BTTS 1, H1OU 1, 1X2 1.

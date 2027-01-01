@@ -9,6 +9,8 @@ v22 (2027-01-01): pick window 13:00-06:00 Tehran now enforced inside selectCombo
 # Combo lessons (mistake review)
 
 ## Cause tally (update daily)
+- BTTS over-use (grid vs Polymarket-only price, no bookmaker margin to beat): 2027-01-01 3 of 4 lost legs (fixed v23 market mix)
+- Postponed match left pending: 1 (2027-01-01, fixed v23)
 - BTTS yes leg on form-only edge, model far above market (model 61-67% vs market 52-59%): 3 losses (12-29)
 - BTTS no leg lost, 2-2 (market-neutral, no edge): 1
 - Same match in two tiers (Everton-Man City in Double and Medium): 1 leg lost twice (0-0)
@@ -21,6 +23,9 @@ v22 (2027-01-01): pick window 13:00-06:00 Tehran now enforced inside selectCombo
 Day 1 (12-29): legs 3/8, combos 1/4. Double 1/2 (H1 over 0.5 x2), Medium 0/2 BTTS, Hard 0/2 BTTS, Extreme 2/2 H1 goals (won).
 
 ## Lost legs
+- 2027-01-01 all four lost; 4 of 8 legs BTTS, 3 of the 4 losing legs BTTS (Watford-QPR yes 0-1, Port Vale-Fleetwood yes 0-1, Blackpool-Doncaster no 2-2). Cause: BTTS was priced only by Polymarket while 1X2 / DC carried bookmaker margin, so the EV gate favoured BTTS. Fix v23: at most 1 BTTS a day (Hard only), no family above 3 of 12, 1X2 / DC at Polymarket price, a 1X2 / DC leg when one qualifies.
+- 2027-01-01 Double Colchester-Rotherham Over 1.5 @1.36: match postponed, leg stayed "Awaiting". Fix v23: void as soon as ESPN + LiveScore both list it postponed; pre-publish skip of matches already listed off.
+- 2027-01-01 Double Middlesbrough-Preston, Preston +2.5 @1.44, 7-1: 1st v 24th, the underdog handicap against a top side in form; plain variance at 69%, but a big-gap mismatch.
 - 12-29 Double Everton-Man City, H1 over 0.5 goals, 1.33, ours 75% vs market 75%, 0-0: high-probability leg, plain variance
 - 12-29 Medium Watford-Wolves BTTS yes 1.77, ours 67% vs market 56%, 0-0: model overrates form, ev ~0 so edge was only the model
 - 12-29 Medium Everton-Man City BTTS yes 1.71, ours 62% vs market 59%, 0-0: same match as Double, correlated with it

@@ -17,8 +17,8 @@ import { parseEspnEvent, espnDates, splitTitle } from './today-lib.js?v=2';
 import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
   findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inLegBand, MIN_EV, sportLegOk, isReliable,
-  finalScore, h2EventIds, halfSplit,
-} from './combo-lib.js?v=22';
+  finalScore, h2EventIds, halfSplit, comboFormat, lsFinal,
+} from './combo-lib.js?v=23';
 import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther, nbaDoubt } from './combo-sports.js?v=7';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score', 'spreads', 'second_half_totals'];
@@ -209,9 +209,12 @@ export function pairFd(matches, rows) {
  * Deterministic for the same data: ties break on a hash seeded by the combo day.
  * opts: { now, maxSummaries (80; 40 before v17), concurrency (6), learned (loadLearned() result; missing = no adjustment) }
  */
-export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, concurrency = 6, learned = null, tiers: tierDefs = TIERS, widen = false, until = null, universe = 'polymarket' } = {}) {
+export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, concurrency = 6, learned = null, tiers: tierIn = null, widen = false, until = null, universe = 'polymarket' } = {}) {
   const cd = comboDay(now);
   const { id: day, start } = cd;
+  // v23: the day's format (3-leg tiers + market mix from 2027-01-02; 2-leg v22 rules before it)
+  const fmt = comboFormat(day);
+  const tierDefs = tierIn || fmt.tiers;
   const end = until || cd.picksEnd;
   const raw = await src.scoreboard(espnDates(now, end));
   const seen = new Set();
@@ -275,12 +278,16 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, co
     return a ? { ...a, pmOnly: true } : null;
   }).filter(Boolean);
   analyses.push(...pmAnalyses);
+  // v23 pre-publish check (owner 2027-01-01, Colchester v Rotherham was picked and then postponed): a match ESPN's
+  // summary or LiveScore's date feed already lists as postponed / cancelled / abandoned is never picked
+  const skipped = await settle(offMatches(src, analyses, sums, cands, now, end)) || new Set();
+  if (skipped.size) for (let i = analyses.length - 1; i >= 0; i--) if (skipped.has(String(analyses[i].match.id))) analyses.splice(i, 1);
 
   const absTeams = src.absences ? await settle(addAbsences(analyses, src.absences, concurrency)) : 0;
 
   const other = await settle(gatherOther(src, { now, end, learned, universe })) || [];
   const all = [...analyses, ...other];
-  const tiers = selectCombo(all, { seed: day, tiers: tierDefs, window: until ? null : day }); // v22: picks only 13:00-06:00 Tehran
+  const tiers = selectCombo(all, { seed: day, tiers: tierDefs, perTier: fmt.perTier, famCaps: fmt.famCaps, mixNeed: fmt.mixNeed, famTiers: fmt.famTiers, window: until ? null : day }); // v22: picks only 13:00-06:00 Tehran
   // how many priced legs (and matches) each tier could choose from: thin days show up here
   // (legs in the tier's per-leg band, or of its pattern keys for Extreme, with EV >= MIN_EV; `reliable` = of those,
   // from a reliable competition)
@@ -298,7 +305,7 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, co
   // market): a wider pool is tried before weaker legs are kept, and taken when it leaves fewer such tiers.
   const weak = (list) => list.filter((t) => t.short || /^[EFGH]/.test(String(t.fill || ''))).length;
   if (widen && !until && weak(tiers) && cd.end > end) {
-    const wide = await gatherCombo(src, { now, maxSummaries, concurrency, learned, tiers: tierDefs, widen: false, until: cd.end, universe });
+    const wide = await gatherCombo(src, { now, maxSummaries, concurrency, learned, tiers: tierIn, widen: false, until: cd.end, universe });
     const short = (list) => list.filter((t) => t.short).length;
     if (short(wide.tiers) < short(tiers) || (short(wide.tiers) === short(tiers) && weak(wide.tiers) < weak(tiers))) {
       return { ...wide, stats: { ...wide.stats, widened: { from: end, to: cd.end, why: 'too few usable matches before 02:30 UTC' } } };
@@ -319,7 +326,7 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, co
       basketball: other.filter((a) => a.sport === 'basketball').length, tennis: other.filter((a) => a.sport === 'tennis').length,
       counts: Object.fromEntries(tiers.map((t) => [t.id, t.legs.length])),
       quality: Object.fromEntries(tiers.map((t) => [t.id, t.quality])),
-      candidates,
+      candidates, ...(skipped.size ? { offSkipped: skipped.size } : {}),
     },
   };
 }
@@ -363,4 +370,19 @@ export async function addAbsences(analyses, get, concurrency = 4) {
   return got.filter(Boolean).length;
 }
 
+/** v23: ids of pool matches already listed as off (postponed, cancelled, abandoned) by ESPN's summary or LiveScore. */
+export async function offMatches(src, analyses, sums, cands, now, end) {
+  const off = new Set();
+  cands.forEach((m, i) => { if (finalScore(sums[i])?.cancelled) off.add(String(m.id)); });
+  if (src.liveScore && analyses.length) {
+    const ymd = (ms) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
+    const days = [...new Set([ymd(now), ymd(end)])];
+    const evs = (await Promise.all(days.map((d) => src.liveScore('soccer', d).catch(() => null)))).flatMap((x) => x || []);
+    if (evs.length) for (const a of analyses) {
+      if ((a.sport || 'football') !== 'football') continue;
+      if (lsFinal(evs, a.match.home.name, a.match.away.name, a.match.kickoff)?.cancelled) off.add(String(a.match.id));
+    }
+  }
+  return off;
+}
 export { TIERS };

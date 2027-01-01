@@ -42,7 +42,8 @@
       "1616630",
       "1620363"
      ],
-     "result": "pending"
+     "result": "void",
+     "voidReason": "postponed"
     },
     {
      "matchId": "401879661",

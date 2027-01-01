@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gatherCombo } from '../docs/js/combo-data.js';
 import { serverSources, fetchWeather, bbsAbsences } from '../docs/js/combo-sources.js';
-import { comboDay, applyGrades, tierResult, trackRecord, finalScore, dayLabel, loadLearned, isLive, lsFinal, lsTime, slimPmRes, pmLegResult, pmScore, pmMatchEvents, gradeLeg } from '../docs/js/combo-lib.js';
+import { comboDay, applyGrades, tierResult, withSettled, trackRecord, finalScore, dayLabel, loadLearned, isLive, lsFinal, lsTime, slimPmRes, pmLegResult, pmScore, pmMatchEvents, gradeLeg } from '../docs/js/combo-lib.js';
 import { teamSim } from '../docs/js/today-lib.js';
 import { nbaFinal, tennisFinal, tennisComps, tennisRule, espnOtherMoved, lsOther, pmOtherEvents, pmOtherResult } from '../docs/js/combo-sports.js';
 
@@ -20,6 +20,12 @@ const GIVE_UP_MS = 4 * 86400e3;        // a match with no result four days after
 // v19: a listing marked cancelled / postponed is void only once every source still has no final this long after the
 // listed kick-off (a rescheduled match is played the same or the next day; Polymarket resolves within hours)
 export const CANCEL_WAIT_MS = 36 * 3600e3;
+// v23 (owner 2027-01-01, Colchester v Rotherham postponed and still "Awaiting"): a POSTPONEMENT listed by two
+// independent sources (ESPN and LiveScore both say postponed) with no final anywhere, Polymarket included, is void as
+// soon as the match is due (FINISH_MS). "Cancelled" / "abandoned" listings keep the v19 wait (Tijuana v Juarez was
+// listed cancelled by both and was played, 2-2). The daily re-check (RECHECK_DAYS) still turns a void leg into its
+// real result if a final turns up later.
+export const CONFIRM_SOURCES = 2;
 // a rescheduled match is looked for on the listed day and the days either side, at any time
 export const MOVED_GAP_MS = 36 * 3600e3;
 // v20 (NBA / tennis): while the leg's own ESPN event is still listed as scheduled or in play, other sources are matched
@@ -48,7 +54,14 @@ export async function legFinal(leg, src, keys = leg ? [leg.key] : []) {
   let err = null;
   const tryIt = async (fn) => { try { return await fn(); } catch (e) { err = e; return null; } };
   let cancelled = null;
-  const note = (r) => { if (r?.cancelled && !cancelled) cancelled = r; return final(r) ? r : null; };
+  const note = (r) => {
+    if (r?.cancelled) {
+      if (!cancelled) cancelled = { ...r, srcs: [], postponedBy: [] };
+      if (r.src && !cancelled.srcs.includes(r.src)) cancelled.srcs.push(r.src);
+      if (r.src && r.reason === 'postponed' && !cancelled.postponedBy.includes(r.src)) cancelled.postponedBy.push(r.src);
+    }
+    return final(r) ? r : null;
+  };
   const ko = leg?.kickoff;
   if (leg?.source !== 'polymarket') {
     const r = note(await tryIt(async () => finalScore(await src.summary(String(leg?.matchId)))));
@@ -227,8 +240,11 @@ export async function gradeDay(day, src, now) {
     try { s = await legFinal(leg, src, [...keys]); } catch { /* try again next run */ }
     const ko = leg?.kickoff;
     // a cancelled / postponed status alone is not a verdict: void only once nothing has a final CANCEL_WAIT_MS later
-    if (s?.cancelled) s = now - ko >= CANCEL_WAIT_MS ? { void: true } : null;
-    if (!s && now - ko >= GIVE_UP_MS) s = { void: true };
+    if (s?.cancelled) {
+      const confirmed = (s.postponedBy?.length || 0) >= CONFIRM_SOURCES;
+      s = (confirmed && now - ko >= FINISH_MS) || now - ko >= CANCEL_WAIT_MS ? { void: true, reason: confirmed ? 'postponed' : s.reason || 'cancelled' } : null;
+    }
+    if (!s && now - ko >= GIVE_UP_MS) s = { void: true, reason: 'no result' };
     // partly resolved on Polymarket after four days: the markets still open are void
     if (s?.results && now - ko >= GIVE_UP_MS) for (const k of keys) s.results[k] ||= 'void';
     if (s) scores.set(id, s);
@@ -240,7 +256,7 @@ export async function gradeDay(day, src, now) {
  *  grading must never change a published pick, its odds, its order or the set of tiers and legs. A settled leg never
  *  changes, except (allowVoidFix, v19 re-check) a void leg that a final score later shows was played -> won / lost. */
 export function assertResultsOnly(before, after, { allowVoidFix = false } = {}) {
-  const strip = (d) => JSON.stringify({ ...d, tiers: d.tiers.map(({ result, ...t }) => ({ ...t, legs: t.legs.map(({ result: r, score, ht, ...l }) => l) })) });
+  const strip = (d) => JSON.stringify({ ...d, tiers: d.tiers.map(({ result, settled, ...t }) => ({ ...t, legs: t.legs.map(({ result: r, score, ht, voidReason, ...l }) => l) })) });
   if (strip(before) !== strip(after)) throw new Error(`grading would change published picks of ${before.date}`);
   for (const t of before.tiers) for (const l of t.legs) {
     if (l.result && l.result !== 'pending') {
@@ -278,8 +294,8 @@ export async function recheckVoids(day, src, now, { maxAgeMs = RECHECK_DAYS * 86
   }
   if (!fixes.size) return day;
   const tiers = day.tiers.map((t) => {
-    const legs = t.legs.map((l) => (l.result === 'void' && fixes.get(String(l.matchId))?.[l.key] ? { ...l, ...fixes.get(String(l.matchId))[l.key] } : l));
-    return { ...t, legs, result: tierResult(legs) };
+    const legs = t.legs.map((l) => { if (!(l.result === 'void' && fixes.get(String(l.matchId))?.[l.key])) return l; const { voidReason, ...rest } = l; return { ...rest, ...fixes.get(String(l.matchId))[l.key] }; });
+    return withSettled({ ...t, legs, result: tierResult(legs) });
   });
   return { ...day, tiers };
 }

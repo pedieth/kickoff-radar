@@ -1,6 +1,6 @@
 // Server-side data adapter for the Daily Combo (Pages worker and the daily GitHub Action).
 // Plain fetch, no CORS concerns. Browsers use their own adapter in combo.js.
-import { slimFpl, wxAt, parseBbsAbsences } from './combo-lib.js?v=22';
+import { slimFpl, wxAt, parseBbsAbsences } from './combo-lib.js?v=23';
 
 export const GAMMA = 'https://gamma-api.polymarket.com';
 // site.api first: site.web.api answered 403 to the Pages worker on 2026-12-05

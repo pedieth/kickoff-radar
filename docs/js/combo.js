@@ -1,7 +1,7 @@
 // Combo tab: today's Daily Combo (published once a day at 09:30 UTC) and every past combo, graded.
 // The daily GitHub Action commits each day to docs/data/combos/; this tab reads those files from GitHub
 // (no deploy needed) and only asks the worker when today's file isn't there yet.
-import { comboDay, dayLabel, tierResult, isLive, dayNumber, notPublished, rangeText, expectedLegs } from './combo-lib.js?v=22';
+import { comboDay, dayLabel, tierResult, isLive, dayNumber, notPublished, rangeText, expectedLegs } from './combo-lib.js?v=23';
 // v7 (2026-12-27): sport mark per pick (football, basketball, tennis)
 // v8 (2026-12-27): "Open page" link to the day's crawlable /tips/YYYY-MM-DD page (rich link previews when shared)
 // v9 (2026-12-28): the record starts at Day 1 (FIRST_DAY); each day row shows its day number; no days before it
@@ -76,7 +76,7 @@ export function sportMark(sport) {
 /** Status on the right of a leg: graded result, a pulsing Live badge, or the kickoff time. */
 function legStatus(l, graded, now = Date.now()) {
   const r = l.result || 'pending';
-  if (graded && r !== 'pending') return `<span class="cb-st r-${r}">${MARK[r]} ${WORD[r]}</span>`;
+  if (graded && r !== 'pending') return `<span class="cb-st r-${r}">${MARK[r]} ${WORD[r]}${r === 'void' && l.voidReason ? ` · ${esc(l.voidReason)}` : ''}</span>`;
   if (l.kickoff <= now && now - l.kickoff < LIVE_MS) return '<span class="cb-st r-live"><i></i>Live</span>';
   if (l.kickoff <= now) return '<span class="cb-st">Awaiting</span>';
   return `<span class="cb-ko">${esc(when(l.kickoff))}</span>`;
@@ -105,7 +105,7 @@ function tierBody(t, date, { graded = false, past = false } = {}) {
   const res = graded ? (t.result || tierResult(t.legs)) : null;
   const n = t.legs.length;
   const rev = (t.revised ? `<p class="cb-rev muted small">${esc(t.revised)}</p>` : '') + (t.relaxed ? `<p class="cb-rev cb-relaxed muted small">${esc(t.relaxed)}</p>` : '');
-  if (!n) return `${rev}<p class="cb-none">No pair passed the checks ${past ? 'that day' : 'today'}.</p>`;
+  if (!n) return `${rev}<p class="cb-none">No picks passed the checks ${past ? 'that day' : 'today'}.</p>`;
   const copied = st.copied === `${date}|${t.id}`;
   const chance = t.prob > 0 && t.prob <= 1 ? `<span class="cb-chance"><small>Chance</small><b>${pct(t.prob)}</b></span>` : '';
   return `<div class="cb-sum">
@@ -114,7 +114,7 @@ function tierBody(t, date, { graded = false, past = false } = {}) {
 
       <button type="button" class="cb-copy${copied ? ' done' : ''}" data-tier="${esc(t.id)}" aria-label="${copied ? 'Copied' : `Copy ${esc(t.name)} picks`}" title="Copy picks">${copied ? OK_ICON : COPY_ICON}</button>
     </div>
-    <p class="cb-range"><span>${esc(rangeText(t, fx))}${n < expectedLegs(t) ? ` · only ${n} pick${n === 1 ? '' : 's'}` : ''}</span>${res && res !== 'pending' ? `<span class="cb-tres r-${res}">${MARK[res]} ${WORD[res]}</span>` : ''}</p>
+    <p class="cb-range"><span>${esc(rangeText(t, fx))}${n < expectedLegs(t) ? ` · only ${n} pick${n === 1 ? '' : 's'}` : ''}</span>${res && res !== 'pending' ? `<span class="cb-tres r-${res}">${MARK[res]} ${WORD[res]}${res === 'won' && t.settled && t.settled !== t.total ? ` @ ${fx(t.settled)}` : ''}</span>` : ''}</p>
     ${rev}<ol class="cb-legs">${byTime(t.legs).map((l) => legRow(l, graded)).join('')}</ol>`;
 }
 

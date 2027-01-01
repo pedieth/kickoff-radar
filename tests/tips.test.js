@@ -274,7 +274,7 @@ test('existing routes are unchanged: static assets and /api/combo still work', a
 test('renderDay never throws on an empty tier', () => {
   const day = { ...DAY, tiers: DAY.tiers.map((t, i) => (i === 3 ? { ...t, legs: [], total: 1 } : t)) };
   const h = renderDay(day, null);
-  assert.match(h, /No pair passed the checks that day/);
+  assert.match(h, /No picks passed the checks that day/);
   assert.match(h, /3 combos, odds 1\.43 to 6\.40/);
 });
 

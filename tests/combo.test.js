@@ -433,7 +433,7 @@ test('grading every market from the final and half-time score', () => {
 test('final score from an ESPN summary; postponed is only a status (v19, not void), unfinished is unknown', () => {
   const s = (type, hs, as, lines) => ({ header: { competitions: [{ status: { type }, competitors: [{ homeAway: 'home', score: hs, linescores: lines?.[0] }, { homeAway: 'away', score: as, linescores: lines?.[1] }] }] } });
   assert.deepEqual(L.finalScore(s({ name: 'STATUS_FULL_TIME', completed: true }, '1', '0', [[{ displayValue: '0' }, { displayValue: '1' }], [{ displayValue: '0' }, { displayValue: '0' }]])), { ft: { h: 1, a: 0 }, ht: { h: 0, a: 0 } });
-  assert.deepEqual(L.finalScore(s({ name: 'STATUS_POSTPONED' }, '0', '0')), { cancelled: true, src: 'ESPN' });
+  assert.deepEqual(L.finalScore(s({ name: 'STATUS_POSTPONED' }, '0', '0')), { cancelled: true, src: 'ESPN', reason: 'postponed' });
   assert.equal(L.finalScore(s({ name: 'STATUS_SCHEDULED', completed: false }, '0', '0')), null);
 });
 
@@ -670,7 +670,7 @@ test('Combo tab polish: chance, aria tabs, league badge, live badge, copy button
   assert.match(root.querySelector('#combo-status').textContent, /Double picks copied/);
   // empty tier: friendly line, no chance or copy
   await tap('.cb-tab', el({ dataset: { tier: 'value' }, closest: (s) => (s === '.cb-hday' ? tday : null) }));
-  assert.match(list.innerHTML, /No pair passed the checks today\./);
+  assert.match(list.innerHTML, /No picks passed the checks today\./);
   assert.doesNotMatch(list.innerHTML, /cb-copy/);
   assert.equal(mod.comboText({ name: 'Hard', total: 3.2, legs: [] }, ''), 'Kickoff Radar Hard combo\nTotal odds 3.20');
 });

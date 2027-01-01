@@ -56,6 +56,31 @@ export function fitsPattern(legs, pattern) {
   return a.length === b.length && a.every((k, i) => k === b[i]);
 }
 export const LEGS_PER_TIER = 2;
+// combo-lib v23 (owner 2027-01-01 23:03 Tehran, from the 2027-01-02 combo; published days never change):
+// every tier is EXACTLY 3 legs from 3 different matches, tier TOTAL ranges unchanged, per-leg bands re-derived for
+// 3 legs (about the cube root of the total range, widened so a short leg can sit next to a longer one).
+// README "v23".
+export const THREE_FROM = '2027-01-02';
+export const TIERS3 = [
+  { id: 'banker', name: 'Double', lo: 1.90, hi: 2.20, legLo: 1.15, legHi: 1.45, strict: true, fairFloor: true },
+  { id: 'value', name: 'Medium', lo: 2.60, hi: 3.50, legLo: 1.25, legHi: 1.80, strict: true },
+  { id: 'bold', name: 'Hard', lo: 4.00, hi: 6.00, legLo: 1.40, legHi: 2.30, fairPm: 1, strict: true },
+  { id: 'wild', name: 'Extreme', lo: 7.00, hi: 10.00, legLo: 1.65, legHi: 2.70, strict: true },
+];
+/** v23 market mix (owner 2027-01-01, firm, overrides the v22 "cap off" verdict): across the day's legs at most
+ *  FAM_CAPS[family] legs of one market family (BTTS: 1, every other family: 3 of 12), and at least one match-result
+ *  (1X2) or double-chance leg when any qualifies (MIX_NEED). With every tier full the family cap alone forces at
+ *  least 4 families (12 legs / 3). */
+export const FAM_CAPS = { BTTS: 1, '*': 3 };
+export const MIX_NEED = ['1X2', 'DC'];
+/** v23 tuning: the day's single BTTS slot is the Hard tier's (held out, BTTS free for the first tier that wanted it
+ *  cost Hard 24.8 -> 20.3; kept to Hard it is 24.2 and no tier is below the 2-leg v22 numbers; README "v23"). */
+export const FAM_TIERS = { BTTS: ['bold'] };
+/** Selection format of a combo day: 3-leg tiers + the v23 mix from THREE_FROM, else the 2-leg v22 rules. */
+export function comboFormat(day) {
+  if (String(day || '') >= THREE_FROM) return { tiers: TIERS3, perTier: 3, famCaps: FAM_CAPS, mixNeed: MIX_NEED, famTiers: FAM_TIERS };
+  return { tiers: TIERS, perTier: LEGS_PER_TIER, famCaps: null, mixNeed: null, famTiers: null };
+}
 /** The tiers without the v12/v13 strict checks (relaxing quality steps, no EV / form gate). Not used in production;
  *  tests of data plumbing and selection mechanics use them with fixtures that carry no form data. */
 export const LEGACY_TIERS = TIERS.map((t) => ({ ...t, strict: false, fairFloor: false }));
@@ -296,7 +321,7 @@ export const sportAllowed = (sport, bandId) => !SPORT_TIERS[sport] || SPORT_TIER
 export const bandOf = (odds) => { let b = null; for (const x of LEARN_BANDS) if (odds >= x.lo - 1e-9) b = x.id; return b; };
 export const sportLegOk = (sport, odds) => !SPORT_TIERS[sport] || sportAllowed(sport, bandOf(odds));
 /** Legs a published tier should have: 2 for v7 days (range 'total'); before that 3, Extreme 2. */
-export const expectedLegs = (t) => (t?.range === 'total' ? LEGS_PER_TIER : t?.id === 'wild' ? 2 : 3);
+export const expectedLegs = (t) => (Number.isInteger(t?.n) && t.n > 0 ? t.n : t?.range === 'total' ? LEGS_PER_TIER : t?.id === 'wild' ? 2 : 3);
 /** The range line of a published tier, true to the rules of its own day: "total odds 1.90-2.20, 2 legs" (v7) or
  *  "each leg 1.10-1.30" (days before). `sep` joins the numbers ('–' in the app, ' to ' on tips pages). */
 export function rangeText(t, fx = (x) => Number(x).toFixed(2), sep = '–') {
@@ -750,17 +775,28 @@ export function pmOffers(markets, home, away) {
       add('BTTS:Y', m.price); add('BTTS:N', 1 - m.price);
     }
   }
+  // v23: double chance from the moneyline's "No" side (No on the away win = home or draw, 1X), the same way the
+  // handicap +1.5 comes from a spread's No side; before v23 DC was only ever priced by Bet365 (with its margin)
+  const addNo = (key, p) => { if (p != null && p > 0 && p < 1) { const d = priceToDec(1 - p); if (d) out.push({ key, odds: d, src: 'Polymarket' }); } };
+  addNo('DC:1X', ml.A); addNo('DC:X2', ml.H); addNo('DC:12', ml.D);
   const s = ml.H != null && ml.D != null && ml.A != null ? ml.H + ml.D + ml.A : 0;
   return { offers: out, x12: s > 0 ? [ml.H / s, ml.D / s, ml.A / s] : null, over25 };
 }
 
-/** Lowest offered price per leg (the most conservative quote) -> Map(key -> {odds, src}). */
+/** v23: markets read at Polymarket's price whenever Polymarket quotes them. Before v23 the lowest quote won, so a
+ *  match result or double chance always carried Bet365 / DraftKings margin (5-8%) and failed the EV >= 0 check, while
+ *  BTTS and half totals (Polymarket-only) did not: the main reason 1X2 / DC legs were never picked (README "v23"). */
+export const PM_FIRST = /^(1X2|DC):/;
+/** Lowest offered price per leg (the most conservative quote) -> Map(key -> {odds, src}); PM_FIRST keys take the
+ *  Polymarket quote when there is one. */
 export function bestOffers(list) {
   const m = new Map();
   for (const o of list) {
     if (!(o.odds > 1)) continue;
     const c = m.get(o.key);
-    if (!c || o.odds < c.odds) m.set(o.key, { odds: o.odds, src: o.src });
+    const pmFirst = PM_FIRST.test(o.key);
+    if (c && pmFirst && c.src === 'Polymarket' && o.src !== 'Polymarket') continue;
+    if (!c || (pmFirst && o.src === 'Polymarket' && c.src !== 'Polymarket') || o.odds < c.odds) m.set(o.key, { odds: o.odds, src: o.src });
   }
   return m;
 }
@@ -1261,7 +1297,23 @@ export const FILL_TEXT = {
 };
 export const SHARED_NOTE = 'shared match, different low-correlation market';
 export const SHARED_G_NOTE = 'thin day: shared match, different market';
-export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS, support = legSupport, relax = true, oneMatch = ONE_TIER_PER_MATCH, leagueCap = MAX_LEAGUE_LEGS, markets = ALLOWED_MARKETS, legacy = false, marketCap = MARKET_CAP, capSkip = MARKET_CAP_SKIP, capFams = null, window = null } = {}) {
+/** v23: selectCombo = one greedy pass over the tiers (selectOnce); with 3-leg tiers a thin slate can dead-end (an early
+ *  tier takes the last market a later tier needed), so when a tier comes out empty the pass is re-run with that tier
+ *  first, and the result with fewer empty tiers is kept (ties keep the normal order). Output is always in tier order. */
+export function selectCombo(analyses, opts = {}) {
+  const out = selectOnce(analyses, opts);
+  if (opts.legacy || opts.relax === false || (opts.perTier ?? LEGS_PER_TIER) < 3) return out;
+  const tiers = opts.tiers || TIERS;
+  const emptyOf = (r) => r.filter((t) => !t.legs.length).length;
+  let best = out;
+  for (const id of out.filter((t) => !t.legs.length).map((t) => t.id)) {
+    const order = [tiers.find((t) => t.id === id), ...tiers.filter((t) => t.id !== id)];
+    const r = selectOnce(analyses, { ...opts, tiers: order });
+    if (emptyOf(r) < emptyOf(best)) best = tiers.map((t) => r.find((x) => x.id === t.id));
+  }
+  return best;
+}
+function selectOnce(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS, support = legSupport, relax = true, oneMatch = ONE_TIER_PER_MATCH, leagueCap = MAX_LEAGUE_LEGS, markets = ALLOWED_MARKETS, legacy = false, marketCap = MARKET_CAP, capSkip = MARKET_CAP_SKIP, capFams = null, window = null, famCaps = null, mixNeed = null, mixTier = null, famTiers = null } = {}) {
   const all = [], others = [];
   for (const a of analyses) {
     if (!a) continue;
@@ -1284,7 +1336,18 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
   const usedKeys = new Map(), usedFam = new Set(), usedLeg = new Set(), lgCount = new Map(), famCount = new Map();
   // v22: no market family above marketCap legs across the day's tiers (every rung)
   let curTier = null;
+  // v23: per-family caps across the whole day (BTTS 1, others 3), every rung; the BTTS cap is never broken
+  const capOf = (f) => (famCaps ? (famCaps[f] ?? famCaps['*'] ?? Infinity) : Infinity);
+  const famCapOk = (legs, only = null) => {
+    if (!famCaps) return true;
+    const c = new Map();
+    for (const l of legs) c.set(fam(l.key), (c.get(fam(l.key)) || 0) + 1);
+    for (const [k, v] of c) if ((!only || only.includes(k)) && (famCount.get(k) || 0) + v > capOf(k)) return false;
+    return true;
+  };
+  const hardOk = famCaps ? (legs) => famCapOk(legs, ['BTTS']) : null;
   const famOk = (legs) => {
+    if (!famCapOk(legs)) return false;
     if (!marketCap || (curTier && capSkip.includes(curTier))) return true;
     const c = new Map();
     for (const l of legs) if (!capFams || capFams.includes(fam(l.key))) c.set(fam(l.key), (c.get(fam(l.key)) || 0) + 1);
@@ -1307,14 +1370,22 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     curTier = t.id;
     const n = Math.max(1, perTier);
     const floor = (l) => !t.fairFloor || (Number.isFinite(l.ev) && l.ev >= -1e-9);
-    const avail = allLegs.filter((l) => !usedLeg.has(legId(l)));
+    // v23: a family may be kept to some tiers (FAM_TIERS: the day's one BTTS slot belongs to the tier it helps most)
+    const famHere = (l) => !famTiers || !famTiers[fam(l.key)] || famTiers[fam(l.key)].includes(t.id);
+    const avail = allLegs.filter((l) => !usedLeg.has(legId(l)) && famHere(l));
     const tierLegs = t.fairPm ? fairPmLegs(avail, t.fairPm, seed) : avail;
     const strictPool = (step) => tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && legPasses(l, step, maxEv) && inLegBand(l.odds, t) && (!t.strict || strictLegOk(l, t, support)) && floor(l));
     // modes: fresh + cap (A), shared + cap (C), shared, no cap (D)
     const MODES = [{ f: oneMatch ? fresh : shareable, cap: true, id: 'A' }, { f: shareable, cap: true, id: 'C' }, { f: shareable, cap: false, id: 'D' }];
+    // v23: while the day has no match-result / double-chance leg yet, first look for a set that holds one
+    const hasMix = !!mixNeed && [...famCount.keys()].some((f) => mixNeed.includes(f));
+    const wantMix = !!mixNeed && !hasMix && (!mixTier || mixTier.includes(t.id));
+    const mixFn = (legs) => legs.some((l) => mixNeed.includes(fam(l.key)));
+    const cascade = (needMix) => {
+    const andMix = (need) => (needMix ? (legs) => mixFn(legs) && (!need || need(legs)) : need);
     const pick = (pool, mode, need = null) => {
       const p = pool.filter(mode.f);
-      return bestSet(p, t, n, seed, false, by, null, need, usedFam, mode.cap ? capOk : famOk);
+      return bestSet(p, t, n, seed, false, by, null, andMix(need), usedFam, mode.cap ? capOk : famOk);
     };
     let got = null;
     const tryRung = (pools, modes, rung, q) => {
@@ -1330,7 +1401,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     // A: strict, fresh matches, league cap
     tryRung(strictSteps, [MODES[0]], 'A');
     // B: strict + a backtested tennis leg (fresh, cap)
-    const sports = n === 2 ? otherSports(day, t.id, { from: otherFrom, tiers: otherTiers }) : [];
+    const sports = n >= 2 ? otherSports(day, t.id, { from: otherFrom, tiers: otherTiers }) : [];
     let mixed = false;
     if (!got && sports.length) {
       const ok = otherLegs.filter((l) => !usedLeg.has(legId(l)) && sports.includes(l.sport) && otherLegOk(l, t) && floor(l));
@@ -1360,12 +1431,20 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
       const other = (l) => !usedKeys.has(l.matchId) || (l.sport === 'football' && usedKeys.get(l.matchId).every((k) => fam(k) !== fam(l.key)));
       const base = tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && l.ev <= maxEv && noContrary(l) && floor(l));
       // the market cap holds here too; only a slate with no capped pair at all may break it (no tier is ever empty, v14)
-      const m = bestSet(base.filter(other), t, n, seed, false, by, null, null, usedFam, famOk) || bestSet(base.filter(other), t, n, seed, false, by, null, null, usedFam, null);
+      const m = bestSet(base.filter(other), t, n, seed, false, by, null, andMix(null), usedFam, famOk) || bestSet(base.filter(other), t, n, seed, false, by, null, andMix(null), usedFam, hardOk);
       if (m) got = { ...m, step: 8, fill: 'G' };
       // H: no pair reaches the tier's range at all: the pair whose total is nearest to it (marked)
-      const h = got || t.strict ? null : bestSet(base.filter(other), t, n, seed, true, by, null, null, usedFam, famOk);
+      const h = got || t.strict ? null : bestSet(base.filter(other), t, n, seed, true, by, null, andMix(null), usedFam, famOk);
       if (h) got = { ...h, step: 9, fill: 'H' };
     }
+    return { got, mixed };
+    };
+    // the mix set is taken when it fills the tier at a rung no weaker than the plain cascade (else the plain one)
+    const RANK = (g) => (!g ? 99 : 'ABCDEFGH'.indexOf(String(g.fill).slice(0, 1)));
+    const plain = cascade(false);
+    const withMix = wantMix ? cascade(true) : null;
+    const chosen = withMix?.got && RANK(withMix.got) <= RANK(plain.got) ? withMix : plain;
+    const { got, mixed } = chosen;
     const picks = got ? got.legs : [];
     const sharedIds = new Set(picks.filter((l) => usedKeys.has(l.matchId)).map((l) => l.matchId));
     for (const l of picks) {
@@ -1383,7 +1462,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     const fillText = got ? (FILL_TEXT[String(got.fill).slice(-1)] || '') : '';
     const relaxedText = [relaxed && step < 8 ? RELAX_TEXT[step] : '', fillText].filter(Boolean).join(' · ');
     return {
-      id: t.id, name: t.name, lo: t.lo, hi: t.hi, range: 'total', legs,
+      id: t.id, name: t.name, lo: t.lo, hi: t.hi, range: 'total', ...(n !== LEGS_PER_TIER ? { n, legLo: t.legLo, legHi: t.legHi } : {}), legs,
       total: legs.length ? r2(total) : null, prob: legs.length ? Math.round(prob * 1000) / 1000 : null,
       short: legs.length < n ? n - legs.length : 0, quality: step, ...(got ? { fill: got.fill } : {}),
       ...(relaxedText ? { relaxed: relaxedText } : {}), ...(mixed ? { mixed: true } : {}),
@@ -1468,7 +1547,7 @@ export function fairPmLegs(all, w, seed) {
   }).sort(legOrder(seed));
 }
 
-/** Best set of n legs from n different matches (n = 1 or 2): highest joint probability with the total in range;
+/** Best set of n legs from n different matches (n = 1, 2 or 3): highest joint probability with the total in range;
  *  `nearest` = ignore the range and take the set whose total is closest to it. Null when none. */
 function bestSet(pool, t, n, seed, nearest, by, pattern = null, need = null, usedFam = NO_FAM, capOk = null) {
   const cand = pool.slice(0, POOL_CAP);
@@ -1489,7 +1568,23 @@ function bestSet(pool, t, n, seed, nearest, by, pattern = null, need = null, use
     if (!best || better(s, best, by)) best = s;
   };
   if (n === 1) for (const l of cand) consider([l]);
-  else {
+  else if (n === 3) {
+    // v23: three legs from three matches; the third leg's odds must bring the total into range (sorted, so pruned)
+    const by3 = cand.map((l, i) => ({ l, i })).sort((x, y) => x.l.odds - y.l.odds);
+    const odds = by3.map((x) => x.l.odds);
+    const lower = (v) => { let a = 0, b = odds.length; while (a < b) { const m = (a + b) >> 1; if (odds[m] < v) a = m + 1; else b = m; } return a; };
+    for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) {
+      const A = cand[i], B = cand[j];
+      if (A.matchId === B.matchId) continue;
+      const ab = A.odds * B.odds;
+      const from = nearest ? 0 : lower(t.lo / ab - 0.006), to = nearest ? odds.length : lower(t.hi / ab + 0.006 + 1e-12);
+      for (let q = from; q < to; q++) {
+        const { l: C, i: k } = by3[q];
+        if (k <= j || C.matchId === A.matchId || C.matchId === B.matchId) continue;
+        consider([A, B, C]);
+      }
+    }
+  } else {
     for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) {
       if (cand[i].matchId === cand[j].matchId) continue;
       consider([cand[i], cand[j]]);
@@ -1594,6 +1689,12 @@ export function tierResult(legs) {
   return r.every((x) => x === 'void') ? 'void' : 'won';
 }
 
+/** v23: a tier with a void leg carries `settled` (its odds with that leg at 1.00) once it is won; none otherwise. */
+export function withSettled(t) {
+  const { settled, ...rest } = t;
+  const v = t.legs?.some((l) => l.result === 'void') ? settledOdds(t.legs) : null;
+  return v ? { ...rest, settled: v } : rest;
+}
 /** Copy of a published day with each leg's result from scores: Map(matchId -> finalScore() result). */
 export function applyGrades(day, scores) {
   const tiers = day.tiers.map((t) => {
@@ -1602,9 +1703,11 @@ export function applyGrades(day, scores) {
       const s = scores.get(String(l.matchId));
       // s.results (v18): per-market results from Polymarket's resolution when no score source has a final
       const result = !s ? 'pending' : s.void ? 'void' : s.results ? (s.results[l.key] || 'pending') : (gradeLeg(l.key, s.ft, s.ht) || 'pending');
-      return { ...l, result, ...(s?.ft ? { score: `${s.ft.h}-${s.ft.a}`, ...(s.ht ? { ht: `${s.ht.h}-${s.ht.a}` } : {}) } : {}) };
+      // v23: a void leg says why (postponed / cancelled / abandoned ...), shown as "Void · postponed"
+      const why = result === 'void' && s?.reason ? { voidReason: s.reason } : {};
+      return { ...l, result, ...why, ...(s?.ft ? { score: `${s.ft.h}-${s.ft.a}`, ...(s.ht ? { ht: `${s.ht.h}-${s.ht.a}` } : {}) } : {}) };
     });
-    return { ...t, legs, result: tierResult(legs) };
+    return withSettled({ ...t, legs, result: tierResult(legs) });
   });
   return { ...day, tiers };
 }
@@ -1624,6 +1727,22 @@ export function trackRecord(days) {
   return { days: nDays, legs, legsWon, combos, combosWon, legRate: legs ? legsWon / legs : null, comboRate: combos ? combosWon / combos : null };
 }
 
+/** v23: why a listing is off, in one word for the "Void · postponed" label: postponed | cancelled | abandoned | awarded. */
+export function cancelReason(status) {
+  const s = String(status || '');
+  if (/postp/i.test(s)) return 'postponed';
+  if (/canc/i.test(s)) return 'cancelled';
+  if (/abd|aband/i.test(s)) return 'abandoned';
+  if (/awarded|awd|w\.?o/i.test(s)) return 'awarded';
+  return 'cancelled';
+}
+/** Settled odds of a tier (standard accumulator rule): the product of its won legs' odds, a void leg counting 1.00;
+ *  null until the tier is won, or when every leg is void. */
+export function settledOdds(legs) {
+  if (tierResult(legs) !== 'won') return null;
+  const live = legs.filter((l) => l.result !== 'void');
+  return live.length ? Math.round(live.reduce((p, l) => p * l.odds, 1) * 100) / 100 : null;
+}
 export const LS_GAP_MS = 90 * 60e3;
 const youth = (s) => /\b(women|womens|ladies|fem|femenino|feminine|w|u\d{2}|youth|reserves?|ii)\b/i.test(String(s));
 /** v18: LiveScore event start "20261230193000" (date feed requested with offset 0 = UTC) -> ms. */
@@ -1653,7 +1772,7 @@ export function lsFinal(events, home, away, kickoff, { gapMs = LS_GAP_MS } = {})
   const top = Math.max(...cands.map((c) => c.score));
   const read = ({ e, swap }) => {
     const st = String(e.Eps || '');
-    if (/^(postp|canc|abd|aband|awarded|awd|w\.?o)/i.test(st)) return { cancelled: true, src: 'LiveScore' };
+    if (/^(postp|canc|abd|aband|awarded|awd|w\.?o)/i.test(st)) return { cancelled: true, src: 'LiveScore', reason: cancelReason(st) };
     if (/^(AET|AP|Pen)/i.test(st)) return { void: true };
     if (st !== 'FT') return null;
     const n = (x) => (x === '' || x == null ? NaN : Number(x));
@@ -1673,7 +1792,7 @@ export function lsFinal(events, home, away, kickoff, { gapMs = LS_GAP_MS } = {})
 export function finalScore(summary) {
   const c = summary?.header?.competitions?.[0];
   const t = c?.status?.type || {};
-  if (/POSTPONED|CANCELED|CANCELLED|ABANDONED/.test(t.name || '')) return { cancelled: true, src: 'ESPN' };
+  if (/POSTPONED|CANCELED|CANCELLED|ABANDONED/.test(t.name || '')) return { cancelled: true, src: 'ESPN', reason: cancelReason(t.name) };
   if (!t.completed) return null;
   const side = (h) => (c.competitors || []).find((x) => x.homeAway === h) || {};
   const H = side('home'), A = side('away');
