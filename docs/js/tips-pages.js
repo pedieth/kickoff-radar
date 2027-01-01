@@ -198,7 +198,7 @@ function matchEvents(day) {
     const k = String(l.matchId || `${l.home}|${l.away}`);
     if (seen.has(k) || !l.home || !l.away || !Number.isFinite(l.kickoff)) continue;
     const sp = sportOfLeg(l);
-    const ev = { '@type': 'SportsEvent', name: `${l.home} v ${l.away}`, startDate: new Date(l.kickoff).toISOString(), sport: SPORT[sp], eventStatus: 'https://schema.org/EventScheduled' };
+    const ev = { '@type': 'SportsEvent', name: `${l.home} v ${l.away}`, startDate: new Date(l.kickoff).toISOString(), sport: SPORT[sp], eventStatus: `https://schema.org/${l.voidReason === 'postponed' ? 'EventPostponed' : l.voidReason === 'cancelled' ? 'EventCancelled' : 'EventScheduled'}` };
     if (sp === 'tennis') ev.competitor = [{ '@type': 'Person', name: l.home }, { '@type': 'Person', name: l.away }];
     else { ev.homeTeam = { '@type': 'SportsTeam', name: l.home }; ev.awayTeam = { '@type': 'SportsTeam', name: l.away }; }
     if (l.league) ev.superEvent = { '@type': 'SportsEvent', name: l.league };
