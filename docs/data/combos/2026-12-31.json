@@ -74,7 +74,9 @@
       "1583900",
       "1587714"
      ],
-     "result": "pending"
+     "result": "won",
+     "score": "3-1",
+     "ht": "2-1"
     }
    ],
    "total": 2.14,
@@ -83,7 +85,7 @@
    "quality": 4,
    "fill": "E",
    "relaxed": "Relaxed: price up to 3% under fair, stats model within 2 pts of the market",
-   "result": "pending"
+   "result": "won"
   },
   {
    "id": "value",
@@ -311,7 +313,9 @@
       "1583900",
       "1587714"
      ],
-     "result": "pending"
+     "result": "lost",
+     "score": "3-1",
+     "ht": "2-1"
     }
    ],
    "total": 7.07,
@@ -320,7 +324,7 @@
    "quality": 8,
    "fill": "G",
    "relaxed": "Thin day: too few matches, a match is shared with a different market",
-   "result": "pending"
+   "result": "lost"
   }
  ],
  "stats": {

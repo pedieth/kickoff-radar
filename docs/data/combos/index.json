@@ -1,24 +1,24 @@
 {
  "v": 1,
- "updatedAt": 1798793441159,
+ "updatedAt": 1798798500610,
  "record": {
   "last30": {
    "days": 3,
-   "legs": 22,
-   "legsWon": 10,
-   "combos": 10,
-   "combosWon": 2,
-   "legRate": 0.45454545454545453,
-   "comboRate": 0.2
+   "legs": 24,
+   "legsWon": 11,
+   "combos": 12,
+   "combosWon": 3,
+   "legRate": 0.4583333333333333,
+   "comboRate": 0.25
   },
   "all": {
    "days": 3,
-   "legs": 22,
-   "legsWon": 10,
-   "combos": 10,
-   "combosWon": 2,
-   "legRate": 0.45454545454545453,
-   "comboRate": 0.2
+   "legs": 24,
+   "legsWon": 11,
+   "combos": 12,
+   "combosWon": 3,
+   "legRate": 0.4583333333333333,
+   "comboRate": 0.25
   }
  },
  "days": [
@@ -75,9 +75,9 @@
      "name": "Double",
      "total": 2.14,
      "legs": 2,
-     "won": 1,
+     "won": 2,
      "lost": 0,
-     "result": "pending"
+     "result": "won"
     },
     {
      "id": "value",
@@ -103,8 +103,8 @@
      "total": 7.07,
      "legs": 2,
      "won": 1,
-     "lost": 0,
-     "result": "pending"
+     "lost": 1,
+     "result": "lost"
     }
    ]
   },
