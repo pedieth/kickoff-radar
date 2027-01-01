@@ -1,0 +1,364 @@
+{
+ "v": 1,
+ "date": "2027-01-01",
+ "publishedAt": 1798795800000,
+ "window": [
+  1798795800000,
+  1798857000000
+ ],
+ "tiers": [
+  {
+   "id": "banker",
+   "name": "Double",
+   "lo": 1.9,
+   "hi": 2.2,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401880675",
+     "league": "English League Two",
+     "home": "Colchester United",
+     "away": "Rotherham United",
+     "homeShort": "Colchester",
+     "awayShort": "Rotherham",
+     "kickoff": 1798815600000,
+     "key": "OU:1.5:O",
+     "market": "Total goals",
+     "pick": "Over 1.5 goals",
+     "odds": 1.36,
+     "src": "Polymarket",
+     "prob": 0.754,
+     "ev": 0.026,
+     "reason": "Over 1.5 in 3/5 Colchester and 5/5 Rotherham games · market 75%, model 81%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.751,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.004,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1616630",
+      "1620363"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401879661",
+     "league": "Championship",
+     "home": "Middlesbrough",
+     "away": "Preston North End",
+     "homeShort": "Middlesbrough",
+     "awayShort": "Preston",
+     "kickoff": 1798815600000,
+     "key": "AH:2.5:A",
+     "market": "Handicap",
+     "pick": "Preston +2.5 (handicap)",
+     "odds": 1.44,
+     "src": "Polymarket",
+     "prob": 0.696,
+     "ev": 0.002,
+     "reason": "Preston 1W 2D 2L in last 5 · 1st v 24th in the table · line moving our way · market 69%, model 86%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.691,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.005,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1631328",
+      "1646865"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 1.96,
+   "prob": 0.525,
+   "short": 0,
+   "quality": 2,
+   "fill": "A",
+   "result": "pending"
+  },
+  {
+   "id": "value",
+   "name": "Medium",
+   "lo": 2.6,
+   "hi": 3.5,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401880562",
+     "league": "Championship",
+     "home": "Watford",
+     "away": "Queens Park Rangers",
+     "homeShort": "Watford",
+     "awayShort": "QPR",
+     "kickoff": 1798815600000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.68,
+     "src": "Polymarket",
+     "prob": 0.605,
+     "ev": 0.016,
+     "reason": "Both scored in 4/5 Watford and 4/5 QPR games · line moving our way · market 60%, model 67%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.599,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.006,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1631327",
+      "1646866"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401880017",
+     "league": "English League One",
+     "home": "Sheffield Wednesday",
+     "away": "Huddersfield Town",
+     "homeShort": "Sheffield Wed",
+     "awayShort": "Huddersfield",
+     "kickoff": 1798815600000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.68,
+     "src": "Polymarket",
+     "prob": 0.597,
+     "ev": 0.004,
+     "reason": "Both scored in 3/5 Sheffield Wed and 3/5 Huddersfield games · market 60%, model 60%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.597,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1616571",
+      "1620198"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 2.82,
+   "prob": 0.361,
+   "short": 0,
+   "quality": 2,
+   "fill": "A",
+   "result": "pending"
+  },
+  {
+   "id": "bold",
+   "name": "Hard",
+   "lo": 4,
+   "hi": 6,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401900838",
+     "league": "Saudi Pro League",
+     "home": "Neom SC",
+     "away": "Al Ahli",
+     "homeShort": "Neom SC",
+     "awayShort": "Al Ahli",
+     "kickoff": 1798812000000,
+     "key": "H1OU:1.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 1.5 goals",
+     "odds": 2.74,
+     "src": "Polymarket",
+     "prob": 0.365,
+     "ev": 0,
+     "reason": "Neom SC games avg 2.8 goals, Al Ahli 3.4 · market 39%, model 40%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.391,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1631097",
+      "1633733"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401880669",
+     "league": "English League Two",
+     "home": "Port Vale",
+     "away": "Fleetwood Town",
+     "homeShort": "Port Vale",
+     "awayShort": "Fleetwood Town",
+     "kickoff": 1798815600000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 1.94,
+     "src": "Polymarket",
+     "prob": 0.515,
+     "ev": 0,
+     "reason": "Both scored in 4/5 Port Vale and 2/5 Fleetwood Town games · market 51%, model 59%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.513,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1616622",
+      "1620371"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 5.32,
+   "prob": 0.188,
+   "short": 0,
+   "quality": 2,
+   "fill": "A",
+   "result": "pending"
+  },
+  {
+   "id": "wild",
+   "name": "Extreme",
+   "lo": 7,
+   "hi": 10,
+   "range": "total",
+   "legs": [
+    {
+     "matchId": "401880014",
+     "league": "English League One",
+     "home": "Wycombe Wanderers",
+     "away": "Leicester City",
+     "homeShort": "Wycombe",
+     "awayShort": "Leicester",
+     "kickoff": 1798815600000,
+     "key": "OU:2.5:U",
+     "market": "Total goals",
+     "pick": "Under 2.5 goals",
+     "odds": 2.9,
+     "src": "Polymarket",
+     "prob": 0.408,
+     "ev": 0.182,
+     "reason": "Under 2.5 in 2/5 Wycombe and 2/5 Leicester games · market 41%, model 43% · relaxed: smaller league",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.408,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1616570",
+      "1620199"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401880023",
+     "league": "English League One",
+     "home": "Blackpool",
+     "away": "Doncaster Rovers",
+     "homeShort": "Blackpool",
+     "awayShort": "Doncaster",
+     "kickoff": 1798815600000,
+     "key": "BTTS:N",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: no",
+     "odds": 2.44,
+     "src": "Polymarket",
+     "prob": 0.408,
+     "ev": -0.006,
+     "reason": "A clean sheet in 2/5 Blackpool and 4/5 Doncaster games · market 41%, model 48% · relaxed: price 0.6% under fair, smaller league",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.408,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1616568",
+      "1620201"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 7.08,
+   "prob": 0.166,
+   "short": 0,
+   "quality": 3,
+   "fill": "ED",
+   "relaxed": "Relaxed: price up to 3% under the fair chance (normal bookmaker margin) · Shared match (low-correlation market), league limit lifted",
+   "result": "pending"
+  }
+ ],
+ "stats": {
+  "matches": 35,
+  "analysed": 35,
+  "universe": "polymarket",
+  "pmFixtures": 35,
+  "pmOnly": 0,
+  "pmOnlyListed": 0,
+  "sharp": 31,
+  "polymarket": 35,
+  "injuries": true,
+  "absences": 0,
+  "weather": 34,
+  "clubElo": false,
+  "learned": 0,
+  "basketball": 5,
+  "tennis": 0,
+  "counts": {
+   "banker": 2,
+   "value": 2,
+   "bold": 2,
+   "wild": 2
+  },
+  "quality": {
+   "banker": 2,
+   "value": 2,
+   "bold": 2,
+   "wild": 3
+  },
+  "candidates": {
+   "banker": {
+    "legs": 72,
+    "matches": 34,
+    "reliable": 34
+   },
+   "value": {
+    "legs": 105,
+    "matches": 34,
+    "reliable": 52
+   },
+   "bold": {
+    "legs": 87,
+    "matches": 35,
+    "reliable": 34
+   },
+   "wild": {
+    "legs": 67,
+    "matches": 33,
+    "reliable": 18
+   }
+  }
+ },
+ "label": "Fri 1 Jan 2027"
+}
