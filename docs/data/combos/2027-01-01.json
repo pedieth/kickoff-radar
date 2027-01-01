@@ -72,7 +72,9 @@
       "1631328",
       "1646865"
      ],
-     "result": "pending"
+     "result": "lost",
+     "score": "7-1",
+     "ht": "4-0"
     }
    ],
    "total": 1.96,
@@ -80,7 +82,7 @@
    "short": 0,
    "quality": 2,
    "fill": "A",
-   "result": "pending"
+   "result": "lost"
   },
   {
    "id": "value",
@@ -117,7 +119,9 @@
       "1631327",
       "1646866"
      ],
-     "result": "pending"
+     "result": "lost",
+     "score": "0-1",
+     "ht": "0-1"
     },
     {
      "matchId": "401880017",
@@ -147,7 +151,9 @@
       "1616571",
       "1620198"
      ],
-     "result": "pending"
+     "result": "won",
+     "score": "1-1",
+     "ht": "0-0"
     }
    ],
    "total": 2.82,
@@ -155,7 +161,7 @@
    "short": 0,
    "quality": 2,
    "fill": "A",
-   "result": "pending"
+   "result": "lost"
   },
   {
    "id": "bold",
@@ -224,7 +230,9 @@
       "1616622",
       "1620371"
      ],
-     "result": "pending"
+     "result": "lost",
+     "score": "0-1",
+     "ht": "0-1"
     }
    ],
    "total": 5.32,
@@ -232,7 +240,7 @@
    "short": 0,
    "quality": 2,
    "fill": "A",
-   "result": "pending"
+   "result": "lost"
   },
   {
    "id": "wild",
@@ -269,7 +277,9 @@
       "1616570",
       "1620199"
      ],
-     "result": "pending"
+     "result": "won",
+     "score": "0-2",
+     "ht": "0-1"
     },
     {
      "matchId": "401880023",
@@ -299,7 +309,9 @@
       "1616568",
       "1620201"
      ],
-     "result": "pending"
+     "result": "lost",
+     "score": "2-2",
+     "ht": "2-1"
     }
    ],
    "total": 7.08,
@@ -308,7 +320,7 @@
    "quality": 3,
    "fill": "ED",
    "relaxed": "Relaxed: price up to 3% under the fair chance (normal bookmaker margin) · Shared match (low-correlation market), league limit lifted",
-   "result": "pending"
+   "result": "lost"
   }
  ],
  "stats": {
