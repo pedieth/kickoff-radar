@@ -1,23 +1,23 @@
 {
  "v": 1,
- "updatedAt": 1798744503143,
+ "updatedAt": 1798784100980,
  "record": {
   "last30": {
    "days": 3,
-   "legs": 21,
-   "legsWon": 9,
+   "legs": 22,
+   "legsWon": 10,
    "combos": 10,
    "combosWon": 2,
-   "legRate": 0.42857142857142855,
+   "legRate": 0.45454545454545453,
    "comboRate": 0.2
   },
   "all": {
    "days": 3,
-   "legs": 21,
-   "legsWon": 9,
+   "legs": 22,
+   "legsWon": 10,
    "combos": 10,
    "combosWon": 2,
-   "legRate": 0.42857142857142855,
+   "legRate": 0.45454545454545453,
    "comboRate": 0.2
   }
  },
@@ -32,7 +32,7 @@
      "name": "Double",
      "total": 2.14,
      "legs": 2,
-     "won": 0,
+     "won": 1,
      "lost": 0,
      "result": "pending"
     },
