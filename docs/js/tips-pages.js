@@ -1,7 +1,7 @@
 // Crawlable /tips pages, rendered by the Pages worker (docs/_worker.js) from the published combo files.
 // Pure string templates: no fetching here, no combo building. The worker fetches at most two small JSON
 // files per request (the day and index.json) and caches the HTML at the edge.
-import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=21';
+import { comboDay, dayLabel, tierResult, TIERS, FIRST_DAY, isLive, dayTitleLabel, rangeText } from './combo-lib.js?v=22';
 // v2 (2026-12-28): the record starts at Day 1 (FIRST_DAY); days before it are never listed; leg reason and odds source
 
 export const HOST = 'https://kickoff-radar.pages.dev';

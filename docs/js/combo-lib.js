@@ -1232,6 +1232,22 @@ const RELAX_NOTE = ['', 'thin day: price or line check relaxed', 'thin day: smal
 // Grading ESPN -> LiveScore -> Polymarket resolution (scripts/combo-daily.mjs legFinal). README "v18".
 export const ONE_TIER_PER_MATCH = true;
 export const MAX_LEAGUE_LEGS = 2;
+/** v22 (owner 2027-01-01: use the whole market menu, BTTS was 11 of 24 legs Dec 29-31): selectCombo({ marketCap: n })
+ *  allows at most n of the day's legs (all tiers together) from one market family (BTTS, OU, H1OU, 1X2, DC, AH ...),
+ *  on every rung (G may break it only when nothing else fills the tier); capSkip = tier ids it ignores, capFams = only
+ *  these families. OFF in production (MARKET_CAP = 0): no variant in scripts/backtest/v22.mjs kept every tier's hit rate
+ *  on train and held out (README "v22"). Turn on only when a backtest passes. */
+export const MAX_MARKET_LEGS = 2;
+export const MARKET_CAP = 0;
+export const MARKET_CAP_SKIP = [];
+/** v22 (owner): a combo day's picks kick off in [09:30 UTC, 02:30 UTC next day] = 13:00 to 06:00 Tehran. selectCombo
+ *  drops any match outside it, whatever pool it is handed (the 2026-12-31 combo had 09:30 / 13:30 Tehran legs). */
+export function pickWindow(id) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(id || ''))) return null;
+  const [y, m, d] = String(id).split('-').map(Number);
+  return { start: Date.UTC(y, m - 1, d, PUBLISH_UTC.h, PUBLISH_UTC.m), end: Date.UTC(y, m - 1, d + 1, PICKS_END_UTC.h, PICKS_END_UTC.m) };
+}
+export const inPickWindow = (kickoff, id) => { const w = pickWindow(id); return !w || !Number.isFinite(kickoff) || (kickoff >= w.start && kickoff <= w.end); };
 export const REUSE_MAX_CORR = 0.10;
 /** Market pairs whose outcomes on the same match are nearly independent (|phi| <= REUSE_MAX_CORR over football-data
  *  2023-24 to 2026-27, 23,386 matches; scripts/backtest/v17.mjs). Only these may share a match across two tiers. */
@@ -1245,10 +1261,11 @@ export const FILL_TEXT = {
 };
 export const SHARED_NOTE = 'shared match, different low-correlation market';
 export const SHARED_G_NOTE = 'thin day: shared match, different market';
-export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS, support = legSupport, relax = true, oneMatch = ONE_TIER_PER_MATCH, leagueCap = MAX_LEAGUE_LEGS, markets = ALLOWED_MARKETS, legacy = false } = {}) {
+export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_TIER, by = PAIR_BY, maxEv = MAX_EV, day = seed, otherFrom = OTHER_FROM, otherTiers = OTHER_TIERS, support = legSupport, relax = true, oneMatch = ONE_TIER_PER_MATCH, leagueCap = MAX_LEAGUE_LEGS, markets = ALLOWED_MARKETS, legacy = false, marketCap = MARKET_CAP, capSkip = MARKET_CAP_SKIP, capFams = null, window = null } = {}) {
   const all = [], others = [];
   for (const a of analyses) {
     if (!a) continue;
+    if (window && !inPickWindow(a.match?.kickoff, window)) continue; // v22: 13:00-06:00 Tehran only, firm (window = combo day id)
     const sport = a.sport || 'football';
     const reliable = isReliable(a.match.league, sport);
     for (const l of a.legs) {
@@ -1264,12 +1281,22 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
   others.sort(legOrder(seed));
   if (legacy) return selectLegacy(all, others, { seed, tiers, perTier, by, maxEv, day, otherFrom, otherTiers, support, relax });
   const allLegs = all, otherLegs = others;
-  const usedKeys = new Map(), usedFam = new Set(), usedLeg = new Set(), lgCount = new Map();
+  const usedKeys = new Map(), usedFam = new Set(), usedLeg = new Set(), lgCount = new Map(), famCount = new Map();
+  // v22: no market family above marketCap legs across the day's tiers (every rung)
+  let curTier = null;
+  const famOk = (legs) => {
+    if (!marketCap || (curTier && capSkip.includes(curTier))) return true;
+    const c = new Map();
+    for (const l of legs) if (!capFams || capFams.includes(fam(l.key))) c.set(fam(l.key), (c.get(fam(l.key)) || 0) + 1);
+    for (const [k, v] of c) if ((famCount.get(k) || 0) + v > marketCap) return false;
+    return true;
+  };
   const legId = (l) => `${l.matchId}|${l.key}`;
   const fresh = (l) => !usedKeys.has(l.matchId);
   // C/D: a used match only with a market of low correlation to every pick already on it
   const shareable = (l) => !usedKeys.has(l.matchId) || (l.sport === 'football' && usedKeys.get(l.matchId).every((k) => lowCorr(k, l.key)));
   const capOk = (legs) => {
+    if (!famOk(legs)) return false;
     if (!leagueCap) return true;
     const c = new Map();
     for (const l of legs) c.set(l.leagueKey, (c.get(l.leagueKey) || 0) + 1);
@@ -1277,6 +1304,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     return true;
   };
   return tiers.map((t) => {
+    curTier = t.id;
     const n = Math.max(1, perTier);
     const floor = (l) => !t.fairFloor || (Number.isFinite(l.ev) && l.ev >= -1e-9);
     const avail = allLegs.filter((l) => !usedLeg.has(legId(l)));
@@ -1286,7 +1314,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     const MODES = [{ f: oneMatch ? fresh : shareable, cap: true, id: 'A' }, { f: shareable, cap: true, id: 'C' }, { f: shareable, cap: false, id: 'D' }];
     const pick = (pool, mode, need = null) => {
       const p = pool.filter(mode.f);
-      return bestSet(p, t, n, seed, false, by, null, need, usedFam, mode.cap ? capOk : null);
+      return bestSet(p, t, n, seed, false, by, null, need, usedFam, mode.cap ? capOk : famOk);
     };
     let got = null;
     const tryRung = (pools, modes, rung, q) => {
@@ -1331,10 +1359,11 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     if (!got && relax) {
       const other = (l) => !usedKeys.has(l.matchId) || (l.sport === 'football' && usedKeys.get(l.matchId).every((k) => fam(k) !== fam(l.key)));
       const base = tierLegs.filter((l) => sportLegOk(l.sport, l.odds) && l.ev <= maxEv && noContrary(l) && floor(l));
-      const m = bestSet(base.filter(other), t, n, seed, false, by, null, null, usedFam, null);
+      // the market cap holds here too; only a slate with no capped pair at all may break it (no tier is ever empty, v14)
+      const m = bestSet(base.filter(other), t, n, seed, false, by, null, null, usedFam, famOk) || bestSet(base.filter(other), t, n, seed, false, by, null, null, usedFam, null);
       if (m) got = { ...m, step: 8, fill: 'G' };
       // H: no pair reaches the tier's range at all: the pair whose total is nearest to it (marked)
-      const h = got || t.strict ? null : bestSet(base.filter(other), t, n, seed, true, by, null, null, usedFam, null);
+      const h = got || t.strict ? null : bestSet(base.filter(other), t, n, seed, true, by, null, null, usedFam, famOk);
       if (h) got = { ...h, step: 9, fill: 'H' };
     }
     const picks = got ? got.legs : [];
@@ -1342,7 +1371,7 @@ export function selectCombo(analyses, { seed, tiers = TIERS, perTier = LEGS_PER_
     for (const l of picks) {
       if (!usedKeys.has(l.matchId)) usedKeys.set(l.matchId, []);
       usedKeys.get(l.matchId).push(l.key);
-      usedFam.add(fam(l.key)); usedLeg.add(legId(l)); lgCount.set(l.leagueKey, (lgCount.get(l.leagueKey) || 0) + 1);
+      usedFam.add(fam(l.key)); famCount.set(fam(l.key), (famCount.get(fam(l.key)) || 0) + 1); usedLeg.add(legId(l)); lgCount.set(l.leagueKey, (lgCount.get(l.leagueKey) || 0) + 1);
     }
     const step = got ? got.step : null;
     const relaxed = t.strict && step >= 3;

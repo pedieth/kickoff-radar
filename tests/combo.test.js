@@ -1110,7 +1110,7 @@ const ST2 = { home: SCORES, away: { ...SCORES, rank: 6 }, h2h: { n: 0, draws: 0 
 
 test('v14: all 4 tiers are filled on a normal day (2 legs, 2 matches, total in range, Extreme legs 2.40-3.40)', () => {
   // v17: the Double never goes below fair, so this slate gives two matches a fair price (d3, d6); the rest are 1-2% under
-  const out = L.selectCombo(daySlate({ st: ST2, under: (i) => (i === 3 || i === 6 ? -0.002 : 0.01 + (i % 2) / 100) }), { seed: '2027-01-05' });
+  const out = L.selectCombo(daySlate({ st: ST2, under: (i) => (i === 3 || i === 6 ? -0.002 : 0.01 + (i % 2) / 100) }), { seed: '2027-01-05', marketCap: 0 }); // 8-key book: cap tested in v22.test.js
   assert.deepEqual(out.map((t) => t.legs.length), [2, 2, 2, 2]);
   assert.ok(out[0].legs.every((l) => l.ev >= 0), 'Double at or above fair');
   for (const t of out.slice(1)) {

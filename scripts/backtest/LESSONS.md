@@ -4,6 +4,8 @@ Also (Pedi 2027-01-01): tennis and basketball (NBA, Polymarket-listed) may be ad
 Pedi: do not limit picks to 2-3 market types. Use the whole menu (1X2, double chance, DNB, handicaps, totals, half totals, BTTS, team totals, etc.) and let evidence decide; cap any single market's share of a day's 8 legs.
 New sources ranked in scripts/backtest/SOURCES.md (2027-01-01): try Pinnacle closing AH/OU lines already in football-data.co.uk to price 1X2 and +/-1.5 handicap legs, then oddshistory.io, penaltyblog. CLUBELO_URL in combo-sources.js is unused (api.clubelo.com is down); remove or replace, model uses its own rating.
 
+v22 (2027-01-01): pick window 13:00-06:00 Tehran now enforced inside selectCombo (2026-12-31 had A-League legs at 04:00 / 08:00 UTC 1 Jan). Market-family cap (max 2 legs per market across the day) built but OFF: on the wide backtest every cap variant lowered a tier (cap 2: held Extreme 11.9 -> 9.1, Medium 37.1 -> 35.9; cap 3 Extreme-exempt: Medium 37.1 -> 36.8). Pool lacks AH prices and BTTS form filter, so the live BTTS over-use is not reproduced; add Pinnacle AH +-1.5 to the pool, then re-run scripts/backtest/v22.mjs.
+
 # Combo lessons (mistake review)
 
 ## Cause tally (update daily)

@@ -7,7 +7,7 @@
 // v11 (2026-12-29): the v10 whitelist dropped both; they come back from 2026-12-30 only as gated legs
 // (combo-lib otherLegOk / OTHER_TIERS). nbaDoubt marks a game whose key players are on the injury list.
 import { teamSim, splitTitle } from './today-lib.js?v=2';
-import { amerToDec, priceToDec, devig, learnedAdj, SPORT_TIERS, sportOf, sportAllowed } from './combo-lib.js?v=21';
+import { amerToDec, priceToDec, devig, learnedAdj, SPORT_TIERS, sportOf, sportAllowed } from './combo-lib.js?v=22';
 
 export const SPORT_ICON = { football: '⚽', basketball: '🏀', tennis: '🎾' };
 /** ESPN leagues read for each sport (path under /apis/site/v2/sports/). */

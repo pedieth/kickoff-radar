@@ -512,3 +512,33 @@ fallback. All v17 rules (fill order A-G, one match per tier, max 2 legs per leag
 
 ### 2026-12-31 run: no new candidate shipped
 Only 2 graded days (15 legs, 4 won); too few to test any selection rule held-out without overfitting. Most frequent causes (BTTS yes model-over-market, same match in two tiers, Scottish clustering) already addressed by v16-v17. Candidate for later (n>=60 legs): block BTTS no / under legs where ours < market. Not tried yet.
+
+## v22: pick window enforced in the selector; market-family cap built, backtested, kept OFF (2027-01-01, Pedi)
+Owner asks (2027-01-01): use the whole market menu with a cap on any one market's share of the day's 8 legs (BTTS was
+11 of 24 legs on Dec 29-31, about 3 of 10 graded won); picks only 13:00 to 06:00 Tehran.
+
+- Window (rules fix, shipped): the 2026-12-31 combo had two A-League legs kicking off 04:00 and 08:00 UTC on 1 Jan
+  (after 06:00 Tehran), from the old widen step (v21 already turned widening off). Now `selectCombo(..., { window: id })`
+  drops any match whose kick-off is outside `pickWindow(id)` = [09:30 UTC, 02:30 UTC next day], whatever pool it is
+  handed (also a build run before 09:30 UTC, when `eligible` starts at `now`). gatherCombo passes the combo day.
+  Backtest pools were already cut to this window (wide/sim.mjs), so the backtest numbers do not move. Tests: v22.test.js.
+- Market cap (`marketCap`, `capSkip`, `capFams`; MAX_MARKET_LEGS = 2): built and tested, production MARKET_CAP = 0.
+  `v22.mjs` (wide pool, as v17). Combo hit @ avg total (tickets); held = held out 25-07..26-08 + real PM prices Aug-Dec 26:
+
+| variant | Double | Medium | Hard | Extreme |
+|---|---|---|---|---|
+| before, train | 51.6% @2.00 (415) | 35.5% @2.88 (468) | 22.6% @4.61 (468) | 12.7% @8.19 (455) |
+| before, held | 52.5% @1.98 (265) | 37.1% @2.85 (334) | 18.8% @4.59 (335) | 11.9% @8.13 (318) |
+| cap 2 all tiers, train / held | 51.6 / 52.5 | 36.3 / 35.9 | 19.0 / 21.8 | 13.0 / 9.1 |
+| cap 3 all tiers | 51.6 / 52.5 | 35.5 / 36.8 | 23.3 / 20.9 | 11.0 / 11.9 |
+| cap 2, Extreme exempt | 51.6 / 52.5 | 36.3 / 35.9 | 19.0 / 21.8 | 12.1 / 11.7 |
+| cap 3, Extreme exempt | 51.6 / 52.5 | 35.5 / 36.8 | 23.3 / 20.9 | 12.1 / 12.9 |
+| cap 2 BTTS only | 51.6 / 52.5 | 35.9 / 36.5 | 20.3 / 19.7 | 12.3 / 12.9 |
+| cap 2 BTTS only, Extreme exempt | 51.6 / 52.5 | 35.9 / 36.5 | 20.3 / 19.7 | 12.7 / 12.9 |
+
+  Rejected: every variant lowers at least one tier on held out or train (closest, cap 3 with Extreme exempt: held Medium
+  37.1 -> 36.8, train Extreme 12.7 -> 12.1; Hard +2.1 held). Cap 2 on all tiers costs Extreme 2.8 pts held. Limits of
+  this test: the wide pool has no handicap (AH) prices and no BTTS form filter (support = true), so it can not show
+  the live BTTS over-use or whether +-1.5 handicaps would replace it. Next: price AH +-1.5 from football-data Pinnacle
+  AH closing lines / oddshistory.io (SOURCES.md #1-2), add them to the wide pool, rerun v22.mjs.
+- 1X2 / AH weight change: not attempted (no AH history in the pool; 1X2 is already whitelisted and unrestricted).

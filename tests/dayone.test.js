@@ -217,11 +217,11 @@ test('selection: a tier uses two unused matches when it can and reuses a match o
   // Easy takes m1 + m2; Medium's best leg is on m1, but m3 + m4 fit unused
   const mk = (withM4) => [an('m1', [['1X2:H', 1.42, 0.75], ['DC:1X', 1.7, 0.62]]), an('m2', [['1X2:H', 1.42, 0.74]]),
     an('m3', [['1X2:A', 1.7, 0.6]]), ...(withM4 ? [an('m4', [['OU:2.5:O', 1.72, 0.59]])] : [])];
-  const [e, m] = L.selectCombo(mk(true), { seed: 's', tiers: T });
+  const [e, m] = L.selectCombo(mk(true), { seed: 's', tiers: T, marketCap: 0 }); // match reuse only; v22 market cap in v22.test.js
   assert.deepEqual(e.legs.map((l) => l.matchId).sort(), ['m1', 'm2']);
   assert.deepEqual(m.legs.map((l) => l.matchId).sort(), ['m3', 'm4']);
   // without m4 Medium must share m1 to keep 2 legs
-  const [, m2] = L.selectCombo(mk(false), { seed: 's', tiers: T });
+  const [, m2] = L.selectCombo(mk(false), { seed: 's', tiers: T, marketCap: 0 });
   assert.deepEqual(m2.legs.map((l) => l.matchId).sort(), ['m1', 'm3']);
 });
 

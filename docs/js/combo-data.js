@@ -18,7 +18,7 @@ import {
   TIERS, eligible, comboDay, slimPm, pmOffers, parseCsv, londonToUtc, sharpFromFd,
   findMatch, parseClubElo, analyseMatch, selectCombo, ABSENCE_LEAGUES, absenceFactors, inLegBand, MIN_EV, sportLegOk, isReliable,
   finalScore, h2EventIds, halfSplit,
-} from './combo-lib.js?v=21';
+} from './combo-lib.js?v=22';
 import { ESPN_LEAGUES, PM_TAGS, parseNbaEvent, parseTennis, pmPairs, pmHomeProb, nbaSim, sameplayer, analyseOther, nbaDoubt } from './combo-sports.js?v=7';
 
 export const PM_TYPES = ['moneyline', 'totals', 'first_half_totals', 'both_teams_to_score', 'spreads', 'second_half_totals'];
@@ -280,7 +280,7 @@ export async function gatherCombo(src, { now = Date.now(), maxSummaries = 80, co
 
   const other = await settle(gatherOther(src, { now, end, learned, universe })) || [];
   const all = [...analyses, ...other];
-  const tiers = selectCombo(all, { seed: day, tiers: tierDefs });
+  const tiers = selectCombo(all, { seed: day, tiers: tierDefs, window: until ? null : day }); // v22: picks only 13:00-06:00 Tehran
   // how many priced legs (and matches) each tier could choose from: thin days show up here
   // (legs in the tier's per-leg band, or of its pattern keys for Extreme, with EV >= MIN_EV; `reliable` = of those,
   // from a reliable competition)
