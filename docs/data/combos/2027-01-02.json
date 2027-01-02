@@ -1,0 +1,496 @@
+{
+ "v": 1,
+ "date": "2027-01-02",
+ "publishedAt": 1798882200000,
+ "window": [
+  1798882200000,
+  1798943400000
+ ],
+ "tiers": [
+  {
+   "id": "banker",
+   "name": "Double",
+   "lo": 1.9,
+   "hi": 2.2,
+   "range": "total",
+   "n": 3,
+   "legLo": 1.15,
+   "legHi": 1.45,
+   "legs": [
+    {
+     "matchId": "401879184",
+     "league": "Premier League",
+     "home": "Brentford",
+     "away": "Crystal Palace",
+     "homeShort": "Brentford",
+     "awayShort": "C Palace",
+     "kickoff": 1798902000000,
+     "key": "DC:1X",
+     "market": "Double chance",
+     "pick": "Double chance 1X (Brentford or draw)",
+     "odds": 1.18,
+     "src": "Polymarket",
+     "prob": 0.849,
+     "ev": 0.005,
+     "reason": "Brentford 2W 2D 1L in last 5 · 6th v 19th in the table · C Palace: Mateta out, Kamada suspended · line moving our way · market 83%, model 84%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.826,
+      "injury": 0.015,
+      "weather": 0,
+      "line": 0.009,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1616616",
+      "1616672"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401875076",
+     "league": "Serie A",
+     "home": "AS Roma",
+     "away": "Frosinone",
+     "homeShort": "AS Roma",
+     "awayShort": "Frosinone",
+     "kickoff": 1798909200000,
+     "key": "AH:2.5:A",
+     "market": "Handicap",
+     "pick": "Frosinone +2.5 (handicap)",
+     "odds": 1.44,
+     "src": "Polymarket",
+     "prob": 0.71,
+     "ev": 0.021,
+     "reason": "Frosinone 2W 1D 2L in last 5 · 4th v 7th in the table · market 71%, model 79%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.71,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1616998",
+      "1617033"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401876360",
+     "league": "Ligue 1",
+     "home": "Troyes",
+     "away": "Stade Rennais",
+     "homeShort": "Troyes",
+     "awayShort": "Stade Rennais",
+     "kickoff": 1798920000000,
+     "key": "OU:1.5:O",
+     "market": "Total goals",
+     "pick": "Over 1.5 goals",
+     "odds": 1.18,
+     "src": "Polymarket",
+     "prob": 0.852,
+     "ev": 0.008,
+     "reason": "Over 1.5 in 4/5 Troyes and 5/5 Stade Rennais games · market 85%, model 86%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.852,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1617527",
+      "1617586"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 2.01,
+   "prob": 0.514,
+   "short": 0,
+   "quality": 0,
+   "fill": "A",
+   "result": "pending"
+  },
+  {
+   "id": "value",
+   "name": "Medium",
+   "lo": 2.6,
+   "hi": 3.5,
+   "range": "total",
+   "n": 3,
+   "legLo": 1.25,
+   "legHi": 1.8,
+   "legs": [
+    {
+     "matchId": "401889109",
+     "league": "English National League",
+     "home": "FC Halifax Town",
+     "away": "Southend United",
+     "homeShort": "Halifax",
+     "awayShort": "Southend United",
+     "kickoff": 1798902000000,
+     "key": "AH:1.5:H",
+     "market": "Handicap",
+     "pick": "Halifax +1.5 (handicap)",
+     "odds": 1.27,
+     "src": "Polymarket",
+     "prob": 0.8,
+     "ev": 0.013,
+     "reason": "Halifax 2W 1D 2L in last 5 · 10th v 2nd in the table · market 80%, model 85%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.8,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1621113",
+      "1625570"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401880019",
+     "league": "English League One",
+     "home": "Plymouth Argyle",
+     "away": "Luton Town",
+     "homeShort": "Plymouth",
+     "awayShort": "Luton",
+     "kickoff": 1798902000000,
+     "key": "DC:X2",
+     "market": "Double chance",
+     "pick": "Double chance X2 (Luton or draw)",
+     "odds": 1.34,
+     "src": "Polymarket",
+     "prob": 0.751,
+     "ev": 0.008,
+     "reason": "Luton 3W 1D 1L in last 5 · 13th v 4th in the table · line moving our way · market 74%, model 80%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.745,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.006,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1621220",
+      "1625001"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401883074",
+     "league": "LaLiga 2",
+     "home": "Granada",
+     "away": "Almería",
+     "homeShort": "Granada",
+     "awayShort": "Almería",
+     "kickoff": 1798920000000,
+     "key": "DC:1X",
+     "market": "Double chance",
+     "pick": "Double chance 1X (Granada or draw)",
+     "odds": 1.53,
+     "src": "Polymarket",
+     "prob": 0.665,
+     "ev": 0.016,
+     "reason": "Granada 0W 2D 3L in last 5 · 6th v 2nd in the table · market 67%, model 72%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.665,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1638166",
+      "1643429"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 2.6,
+   "prob": 0.4,
+   "short": 0,
+   "quality": 2,
+   "fill": "A",
+   "result": "pending"
+  },
+  {
+   "id": "bold",
+   "name": "Hard",
+   "lo": 4,
+   "hi": 6,
+   "range": "total",
+   "n": 3,
+   "legLo": 1.4,
+   "legHi": 2.3,
+   "legs": [
+    {
+     "matchId": "401878729",
+     "league": "Premier League",
+     "home": "AFC Bournemouth",
+     "away": "Aston Villa",
+     "homeShort": "Bournemouth",
+     "awayShort": "Aston Villa",
+     "kickoff": 1798911000000,
+     "key": "OU:2.5:O",
+     "market": "Total goals",
+     "pick": "Over 2.5 goals",
+     "odds": 1.63,
+     "src": "Polymarket",
+     "prob": 0.613,
+     "ev": 0,
+     "reason": "Over 2.5 in 2/5 Bournemouth and 2/5 Aston Villa games · market 61%, model 62%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.605,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1617032",
+      "1617072"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401876361",
+     "league": "Ligue 1",
+     "home": "Toulouse",
+     "away": "Angers",
+     "homeShort": "Toulouse",
+     "awayShort": "Angers",
+     "kickoff": 1798920000000,
+     "key": "AH:1.5:A",
+     "market": "Handicap",
+     "pick": "Angers +1.5 (handicap)",
+     "odds": 1.68,
+     "src": "Polymarket",
+     "prob": 0.595,
+     "ev": 0,
+     "reason": "Angers 1W 0D 4L in last 5 · 12th v 17th in the table · market 58%, model 60%",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.582,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1617518",
+      "1617587"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401885340",
+     "league": "Primeira Liga",
+     "home": "Sporting CP",
+     "away": "Santa Clara",
+     "homeShort": "Sporting",
+     "awayShort": "Santa Clara",
+     "kickoff": 1798921800000,
+     "key": "BTTS:Y",
+     "market": "Both teams to score",
+     "pick": "Both teams to score: yes",
+     "odds": 2.04,
+     "src": "Polymarket",
+     "prob": 0.49,
+     "ev": 0,
+     "reason": "Both scored in 3/5 Sporting and 2/5 Santa Clara games · market 48%, model 63%",
+     "basis": "Polymarket",
+     "sig": {
+      "market": 0.481,
+      "injury": 0,
+      "weather": 0,
+      "line": -0.001,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1617623",
+      "1620237"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 5.59,
+   "prob": 0.179,
+   "short": 0,
+   "quality": 0,
+   "fill": "A",
+   "result": "pending"
+  },
+  {
+   "id": "wild",
+   "name": "Extreme",
+   "lo": 7,
+   "hi": 10,
+   "range": "total",
+   "n": 3,
+   "legLo": 1.65,
+   "legHi": 2.7,
+   "legs": [
+    {
+     "matchId": "401889113",
+     "league": "English National League",
+     "home": "AFC Fylde",
+     "away": "Boreham Wood",
+     "homeShort": "AFC Fylde",
+     "awayShort": "Boreham Wood",
+     "kickoff": 1798902000000,
+     "key": "H1OU:1.5:O",
+     "market": "1st half goals",
+     "pick": "1st half over 1.5 goals",
+     "odds": 2.08,
+     "src": "Polymarket",
+     "prob": 0.5,
+     "ev": 0.042,
+     "reason": "AFC Fylde games avg 4.4 goals, Boreham Wood 3.2 · market 50%, model 46% · relaxed: model 4.1 pts under the market, smaller league",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.5,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1621104",
+      "1625579"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401882284",
+     "league": "LaLiga 2",
+     "home": "Real Valladolid",
+     "away": "Burgos",
+     "homeShort": "Valladolid",
+     "awayShort": "Burgos",
+     "kickoff": 1798911000000,
+     "key": "1X2:H",
+     "market": "Match result",
+     "pick": "Valladolid to win",
+     "odds": 1.87,
+     "src": "Polymarket",
+     "prob": 0.525,
+     "ev": -0.019,
+     "reason": "Valladolid 3W 0D 2L in last 5 · 9th v 3rd in the table · line moving our way · market 52%, model 49% · relaxed: price 1.9% under fair, model 2 pts under the market, smaller league",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.515,
+      "injury": 0,
+      "weather": 0,
+      "line": 0.01,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1637271",
+      "1637986"
+     ],
+     "result": "pending"
+    },
+    {
+     "matchId": "401876663",
+     "league": "Ligue 2",
+     "home": "Clermont Foot",
+     "away": "Pau",
+     "homeShort": "Clermont Foot",
+     "awayShort": "Pau",
+     "kickoff": 1798912800000,
+     "key": "OU:2.5:O",
+     "market": "Total goals",
+     "pick": "Over 2.5 goals",
+     "odds": 1.95,
+     "src": "DraftKings",
+     "prob": 0.494,
+     "ev": -0.035,
+     "reason": "Over 2.5 in 3/5 Clermont Foot and 4/5 Pau games · market 49%, model 65% · relaxed: price 3.5% under fair, smaller league",
+     "basis": "Betfair Exchange",
+     "sig": {
+      "market": 0.494,
+      "injury": 0,
+      "weather": 0,
+      "line": 0,
+      "learn": 0
+     },
+     "pmEvents": [
+      "1637583",
+      "1638414"
+     ],
+     "result": "pending"
+    }
+   ],
+   "total": 7.58,
+   "prob": 0.13,
+   "short": 0,
+   "quality": 6,
+   "fill": "E",
+   "relaxed": "Relaxed: best-supported pair left (nothing clearly against the picks)",
+   "result": "pending"
+  }
+ ],
+ "stats": {
+  "matches": 60,
+  "analysed": 96,
+  "universe": "polymarket",
+  "pmFixtures": 100,
+  "pmOnly": 42,
+  "pmOnlyListed": 42,
+  "sharp": 49,
+  "polymarket": 96,
+  "injuries": true,
+  "absences": 0,
+  "weather": 40,
+  "clubElo": false,
+  "learned": 0,
+  "basketball": 9,
+  "tennis": 0,
+  "counts": {
+   "banker": 3,
+   "value": 3,
+   "bold": 3,
+   "wild": 3
+  },
+  "quality": {
+   "banker": 0,
+   "value": 2,
+   "bold": 0,
+   "wild": 6
+  },
+  "candidates": {
+   "banker": {
+    "legs": 300,
+    "matches": 94,
+    "reliable": 104
+   },
+   "value": {
+    "legs": 392,
+    "matches": 96,
+    "reliable": 123
+   },
+   "bold": {
+    "legs": 412,
+    "matches": 98,
+    "reliable": 119
+   },
+   "wild": {
+    "legs": 341,
+    "matches": 98,
+    "reliable": 102
+   }
+  }
+ },
+ "label": "Sat 2 Jan 2027"
+}

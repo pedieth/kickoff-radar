@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updatedAt": 1798823790064,
+ "updatedAt": 1798879799253,
  "record": {
   "last30": {
    "days": 4,
@@ -22,6 +22,49 @@
   }
  },
  "days": [
+  {
+   "date": "2027-01-02",
+   "label": "Sat 2 Jan 2027",
+   "publishedAt": 1798882200000,
+   "tiers": [
+    {
+     "id": "banker",
+     "name": "Double",
+     "total": 2.01,
+     "legs": 3,
+     "won": 0,
+     "lost": 0,
+     "result": "pending"
+    },
+    {
+     "id": "value",
+     "name": "Medium",
+     "total": 2.6,
+     "legs": 3,
+     "won": 0,
+     "lost": 0,
+     "result": "pending"
+    },
+    {
+     "id": "bold",
+     "name": "Hard",
+     "total": 5.59,
+     "legs": 3,
+     "won": 0,
+     "lost": 0,
+     "result": "pending"
+    },
+    {
+     "id": "wild",
+     "name": "Extreme",
+     "total": 7.58,
+     "legs": 3,
+     "won": 0,
+     "lost": 0,
+     "result": "pending"
+    }
+   ]
+  },
   {
    "date": "2027-01-01",
    "label": "Fri 1 Jan 2027",
