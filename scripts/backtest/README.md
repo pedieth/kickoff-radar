@@ -691,3 +691,6 @@ PSH absent, BFE in 130 / 132 rows, Avg in 132 / 132), so only the market average
   Hard about a third of the time (0.76^4).
 - learn.yml: `evaluate` (scripts/learn/learn-lib.mjs) now scores with the production format (comboFormat(THREE_FROM):
   3-leg tiers + v23 mix) instead of the 2-leg tiers.
+
+### Run 2027-01-02 (10:00 Tehran)
+- Actions all green (combo, grade 03:46, test, pages); site 200 on all 4 paths. No new graded legs since v24 (index: 4 days, 14/31 legs), so no new evidence: attempt = none shipped, re-test waits for the 2027-01-02 3-leg day. Next data upgrade still Pinnacle +-1.5 / 1X2 closing.
